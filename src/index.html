@@ -75,6 +75,14 @@ svg.ic{width:16px;height:16px;flex:none}
 .row .c.name{display:flex;align-items:center;gap:6px;color:var(--text)}
 .row input,.node input{font:inherit;padding:1px 3px;border:1px solid var(--accent);outline:none;width:100%;min-width:120px}
 #empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.tsec{margin:8px 6px 2px;padding:2px 4px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6b7b90;border-bottom:1px solid var(--line2)}
+.tsec:first-child{margin-top:2px}
+.tinfo{margin:3px 8px 3px 22px;color:var(--muted);font-size:11.5px;line-height:1.4;-webkit-user-select:text;user-select:text}
+.tinfo.err{color:#a03a2a}
+.tinfo a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.spin{display:inline-block;width:10px;height:10px;margin-right:5px;border:2px solid #b9c7d8;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+body.busy,body.busy *{cursor:progress !important}
 .drop{background:#d9f0d9 !important;outline:1px dashed #3b8a3b;outline-offset:-2px}
 #listwrap.drop{outline-offset:-4px}
 
@@ -191,6 +199,7 @@ const ICON = {
   py:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#46698f"/><rect x="4.5" y="7" width="3.5" height="5" rx="1" fill="#3b73a8"/><rect x="8" y="7" width="3.5" height="5" rx="1" fill="#f2c230"/></svg>`,
   img:`<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#4d8a4d"/><circle cx="5" cy="6" r="1.4" fill="#f0b400"/><path d="M2 13l4-4.2 3 3 2-2 3.5 3.2z" fill="#5aa55a"/></svg>`,
   file:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#7b8796"/><path d="M9.8 1.5v3.2H13" fill="#e8ecf0" stroke="#7b8796"/><path d="M5 8h6M5 10h6M5 12h4" stroke="#b5bfca"/></svg>`,
+  pc:`<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="9" rx="1" fill="#dfe9f5" stroke="#4d6d96"/><rect x="3" y="3.5" width="10" height="6" fill="#6f9fd8"/><path d="M6 13.5h4M8 11v2.5" stroke="#4d6d96" stroke-width="1.4"/></svg>`,
   calc:`<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y=".8" width="9" height="14.4" rx="1.8" fill="#2b3a4e"/><rect x="4.7" y="2" width="6.6" height="4.8" rx=".4" fill="#bfe0ff"/><g fill="#9fb1c7"><circle cx="6" cy="9" r=".75"/><circle cx="8" cy="9" r=".75"/><circle cx="10" cy="9" r=".75"/><circle cx="6" cy="11.2" r=".75"/><circle cx="8" cy="11.2" r=".75"/><circle cx="10" cy="11.2" r=".75"/><circle cx="6" cy="13.3" r=".75"/><circle cx="8" cy="13.3" r=".75"/><circle cx="10" cy="13.3" r=".75"/></g></svg>`
 };
 const TYPES = {
@@ -202,19 +211,25 @@ const TYPES = {
 function typeOf(it){ if (it.dir) return ['Dateiordner','folder']; const e = ext(it.name); return TYPES[e] || [e ? e.toUpperCase() + '-Datei' : 'Datei', 'file']; }
 
 /* ---------- Zustand ---------- */
-const S = { root:null, cwd:null, items:[], vis:[], sel:new Set(), anchor:null, sort:{key:'name', dir:1}, filter:'',
+const CALC = 'nspire:';
+const isCalcPath = p => typeof p === 'string' && p.startsWith(CALC);
+const S = { calc:{state:'none'}, busy:0, root:null, cwd:null, items:[], vis:[], sel:new Set(), anchor:null, sort:{key:'name', dir:1}, filter:'',
   clip:null, hist:[], expanded:new Set(), tree:new Map(), drag:null, renaming:false };
 const itemByPath = p => S.items.find(i => i.path === p);
 const selItems = () => S.items.filter(i => S.sel.has(i.path));
 const hasSel = () => S.sel.size > 0;
+const rootOf = p => isCalcPath(p) && S.calc.root ? S.calc.root : S.root;
+const rootIcon = p => isCalcPath(p) ? ICON.calc : ICON.pc;
+const crossLoc = (paths, dest) => paths.some(x => isCalcPath(x) !== isCalcPath(dest));
+const calcReady = () => S.calc.state === 'ready' && !!S.calc.root;
 
 /* ---------- Befehle ---------- */
 const sortCmd = (key, label) => ({ label: () => (S.sort.key === key ? '✓ ' : '') + label, run: () => setSort(key) });
 const C = {
   back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
-  up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== S.root.path},
+  up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== rootOf(S.cwd).path},
   open:      {label:'Öffnen', key:'↩', run:openSel, on:hasSel},
-  reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE},
+  reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE && !isCalcPath(S.cwd)},
   newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder},
   rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1},
   duplicate: {label:'Duplizieren', key:'⌘D', run:duplicateSel, on:hasSel},
@@ -231,6 +246,9 @@ const C = {
   sortType:  sortCmd('type', 'Nach Typ sortieren'),
   sortSize:  sortCmd('size', 'Nach Größe sortieren'),
   sortDate:  sortCmd('mtime', 'Nach Datum sortieren'),
+  calcOpen:  {label:'Rechner öffnen', run:() => navigate(S.calc.root.path), on:calcReady},
+  calcInfo:  {label:'Rechner-Informationen …', run:showCalcInfo, on:calcReady},
+  calcReconnect: {label:'Erneut verbinden', run:() => api('calcReconnect'), on:() => ELECTRON},
   shortcuts: {label:'Tastenkürzel', run:showShortcuts},
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
 };
@@ -238,6 +256,7 @@ const MENUS = {
   'Datei':      ['newFolder','import','export','-','open','reveal','-','chooseRoot'],
   'Bearbeiten': ['cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
   'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','back','up'],
+  'Rechner':    ['calcOpen','calcInfo','-','calcReconnect'],
   'Hilfe':      ['shortcuts','about']
 };
 const enabled = id => !C[id].on || C[id].on();
@@ -252,6 +271,9 @@ async function init(){
     S.root = await api('root');
   } catch (e) { return error(e); }
   S.cwd = S.root.path; S.expanded.add(S.root.path);
+  try { S.calc = await api('calcStatus'); } catch (e) {}
+  if (S.calc.root) S.expanded.add(S.calc.root.path);
+  if (ELECTRON && window.nspire.onCalc) window.nspire.onCalc(onCalcStatus);
   buildMenubar();
   await load();
 }
@@ -262,6 +284,7 @@ async function load(keepSel){
     if (S.cwd !== S.root.path) { S.cwd = S.root.path; return load(); }
     S.items = []; error(e);
   }
+  if (isCalcPath(S.cwd) && !calcReady()) S.cwd = S.root.path;
   if (keepSel) { const ex = new Set(S.items.map(i => i.path)); for (const p of [...S.sel]) if (!ex.has(p)) S.sel.delete(p); }
   else S.sel.clear();
   S.tree.clear();
@@ -269,10 +292,25 @@ async function load(keepSel){
   await renderTree();
 }
 
+async function onCalcStatus(st){
+  const was = S.calc.state;
+  S.calc = st || {state:'none'};
+  if (S.calc.root) S.expanded.add(S.calc.root.path);
+  if (was !== 'ready' && S.calc.state === 'ready') toast('Rechner verbunden: ' + S.calc.root.name);
+  if (was === 'ready' && S.calc.state !== 'ready') {
+    toast('Rechner getrennt.');
+    if (S.clip) { S.clip.paths = S.clip.paths.filter(x => !isCalcPath(x)); if (!S.clip.paths.length) S.clip = null; }
+    S.hist = S.hist.filter(x => !isCalcPath(x));
+    if (isCalcPath(S.cwd)) { S.cwd = S.root.path; return load(); }
+  }
+  renderStatus(); updateToolbar();
+  await renderTree();
+}
+
 function cmp(a, b){
   if (a.dir !== b.dir) return a.dir ? -1 : 1;
   const k = S.sort.key; let r = 0;
-  if (k === 'size') r = (a.dir ? a.count : a.size) - (b.dir ? b.count : b.size);
+  if (k === 'size') r = (a.dir ? a.count || 0 : a.size) - (b.dir ? b.count || 0 : b.size);
   else if (k === 'mtime') r = a.mtime - b.mtime;
   else if (k === 'type') r = typeOf(a)[0].localeCompare(typeOf(b)[0], 'de');
   if (!r) r = a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'});
@@ -288,7 +326,7 @@ function renderList(){
     const r = el('div', 'row grid' + (S.sel.has(it.path) ? ' sel' : '') + (cut && cut.has(it.path) ? ' cut' : ''));
     r.dataset.path = it.path; r.draggable = true;
     r.innerHTML = `<div class="c name">${ICON[ic]}<span class="nm">${esc(it.name)}</span></div><div class="c">${esc(tn)}</div>`
-      + `<div class="c num">${it.dir ? plural(it.count, 'Objekt', 'Objekte') : fmtSize(it.size)}</div><div class="c">${fmtDate(it.mtime)}</div>`;
+      + `<div class="c num">${it.dir ? (it.count == null ? '' : plural(it.count, 'Objekt', 'Objekte')) : fmtSize(it.size)}</div><div class="c">${fmtDate(it.mtime)}</div>`;
     return r;
   }));
   const empty = $('#empty');
@@ -298,7 +336,7 @@ function renderList(){
     const k = h.dataset.sort; h.querySelector('.arrow')?.remove();
     if (k === S.sort.key) h.appendChild(el('span', 'arrow', S.sort.dir > 0 ? '▲' : '▼'));
   });
-  $('#chdr').innerHTML = ICON.folderOpen + ' Inhalt von: ' + esc(S.cwd === S.root.path ? S.root.name : base(S.cwd));
+  $('#chdr').innerHTML = ICON.folderOpen + ' Inhalt von: ' + esc(S.cwd === rootOf(S.cwd).path ? rootOf(S.cwd).name : base(S.cwd)) + (isCalcPath(S.cwd) ? ' <span style="font-weight:400;color:#5d6b7d">(auf dem Rechner)</span>' : '');
 }
 
 function updateSel(){
@@ -311,7 +349,12 @@ function renderStatus(){
   const sel = selItems();
   const size = sel.filter(i => !i.dir).reduce((s, i) => s + i.size, 0);
   $('#st2').textContent = sel.length ? `${sel.length} ausgewählt` + (size ? ` · ${fmtSize(size)}` : '') : '';
-  $('#st3').innerHTML = (NATIVE ? '' : '<span class="demo">Demo-Modus (Browser) · </span>') + esc(S.root.path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)/i, '~'));
+  if (S.busy) $('#st2').innerHTML = '<span class="spin"></span>Übertrage mit dem Rechner …';
+  const demo = NATIVE ? '' : '<span class="demo">Demo-Modus (Browser) · </span>';
+  if (isCalcPath(S.cwd) && S.calc.info) {
+    const i = S.calc.info;
+    $('#st3').innerHTML = demo + esc(`Rechner: ${S.calc.root.name} · OS ${i.os} · ${fmtSize(i.storageFree)} von ${fmtSize(i.storageTotal)} frei`);
+  } else $('#st3').innerHTML = demo + esc(S.root.path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)/i, '~'));
 }
 
 function updateToolbar(){
@@ -320,13 +363,14 @@ function updateToolbar(){
 
 function renderCrumbs(){
   const box = $('#crumbs'); box.replaceChildren();
-  const rel = S.cwd.slice(S.root.path.length).split('/').filter(Boolean);
-  let p = S.root.path;
+  const R = rootOf(S.cwd);
+  const rel = S.cwd.slice(R.path.length).split('/').filter(Boolean);
+  let p = R.path;
   const add = (path, name, icon) => {
     if (box.children.length) box.appendChild(el('span', 'csep', '›'));
     const c = el('span', 'crumb', icon + '<span>' + esc(name) + '</span>'); c.dataset.path = path; box.appendChild(c);
   };
-  add(p, S.root.name, ICON.calc);
+  add(p, R.name, rootIcon(S.cwd));
   for (const part of rel) { p += '/' + part; add(p, part, ICON.folder); }
 }
 
@@ -339,18 +383,29 @@ async function children(path){
   return S.tree.get(path);
 }
 
+let treeGen = 0;
 async function renderTree(){
+  const gen = ++treeGen;
   const frag = document.createDocumentFragment();
   async function add(path, name, depth, hasSub, isRoot){
     const open = S.expanded.has(path) && hasSub;
     const n = el('div', 'node' + (path === S.cwd ? ' cur' : ''));
     n.dataset.path = path; n.style.paddingLeft = (4 + depth * 16) + 'px';
-    n.innerHTML = `<span class="tw">${hasSub ? (open ? '▼' : '▶') : ''}</span>${isRoot ? ICON.calc : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
+    n.innerHTML = `<span class="tw">${hasSub ? (open ? '▼' : '▶') : ''}</span>${isRoot ? rootIcon(path) : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
     frag.appendChild(n);
     if (open) for (const c of await children(path)) await add(c.path, c.name, depth + 1, c.hasSub, false);
   }
+  frag.appendChild(el('div', 'tsec', 'Computer'));
   await add(S.root.path, S.root.name, 0, true, true);
-  $('#tree').replaceChildren(frag);
+  if (ELECTRON || !NATIVE) {
+    frag.appendChild(el('div', 'tsec', 'Rechner'));
+    const st = S.calc.state;
+    if (st === 'ready') await add(S.calc.root.path, S.calc.root.name, 0, true, true);
+    else if (st === 'connecting') frag.appendChild(el('div', 'tinfo', '<span class="spin"></span>Verbinde mit dem Rechner …'));
+    else if (st === 'error') frag.appendChild(el('div', 'tinfo err', esc(S.calc.message || 'Verbindung fehlgeschlagen.') + '<br><a data-act="reconnect">Erneut versuchen</a>'));
+    else frag.appendChild(el('div', 'tinfo', 'Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II per USB an und schalte ihn ein.'));
+  }
+  if (gen === treeGen) $('#tree').replaceChildren(frag);
 }
 
 /* ---------- Navigation ---------- */
@@ -358,18 +413,20 @@ function navigate(path, push = true){
   if (path === S.cwd) return;
   if (push) S.hist.push(S.cwd);
   S.cwd = path; S.expanded.add(path);
-  for (let p = path; p.length > S.root.path.length; p = parent(p)) S.expanded.add(parent(p));
+  const R = rootOf(path).path;
+  for (let p = path; p.length > R.length; p = parent(p)) S.expanded.add(parent(p));
   S.filter = ''; $('#search').value = '';
   return load();
 }
 function goBack(){ if (S.hist.length) return navigate(S.hist.pop(), false); }
-function goUp(){ if (S.cwd !== S.root.path) return navigate(parent(S.cwd)); }
+function goUp(){ if (S.cwd !== rootOf(S.cwd).path) return navigate(parent(S.cwd)); }
 
 async function openSel(){
   const sel = selItems(); if (!sel.length) return;
   if (sel.length === 1 && sel[0].dir) return navigate(sel[0].path);
   if (!NATIVE) return toast('Dateien öffnen geht nur in der App.');
   for (const it of sel) await api(it.dir ? 'reveal' : 'open', {path:it.path});
+  if (sel.some(i => isCalcPath(i.path))) toast('Eine Kopie vom Rechner wurde geöffnet. Änderungen daran landen nicht automatisch auf dem Rechner.');
 }
 async function revealSel(){ await api('reveal', {path: [...S.sel][0] || S.cwd}); }
 
@@ -426,7 +483,7 @@ async function transfer(paths, dest, copy, quiet){
   const out = await api(copy ? 'copy' : 'move', {paths, dest});
   if (!copy) for (let i = 0; i < paths.length; i++) fixClip(paths[i], out[i]);
   await load(true);
-  const where = dest === S.root.path ? S.root.name : base(dest);
+  const where = dest === rootOf(dest).path ? rootOf(dest).name : base(dest);
   toast(`${plural(out.length, 'Objekt', 'Objekte')} nach „${where}“ ${copy ? 'kopiert' : 'verschoben'}.`);
   return dest === S.cwd ? out : null;
 }
@@ -434,13 +491,15 @@ async function transfer(paths, dest, copy, quiet){
 async function trashSel(){
   const sel = selItems(); if (!sel.length) return;
   const what = sel.length === 1 ? `„${sel[0].name}“` : `diese ${sel.length} Objekte`;
-  const ok = await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
+  const onCalc = sel.some(i => isCalcPath(i.path));
+  const ok = onCalc ? await dialog({title:'Endgültig löschen', html:`Möchtest du ${esc(what)} <b>auf dem Rechner endgültig löschen</b>?<br><small style="color:#5d6b7d">Der Rechner hat keinen Papierkorb, das lässt sich nicht rückgängig machen.</small>`,
+    buttons:[{label:'Abbrechen', value:false}, {label:'Endgültig löschen', value:true, primary:true}]}) : await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'In den Papierkorb', value:true, primary:true}]});
   if (!ok) return;
   await api('trash', {paths:sel.map(i => i.path)});
   if (S.clip) S.clip.paths = S.clip.paths.filter(p => !sel.some(i => p === i.path || p.startsWith(i.path + '/')));
   await load();
-  toast(plural(sel.length, 'Objekt', 'Objekte') + ' in den Papierkorb gelegt.');
+  toast(plural(sel.length, 'Objekt', 'Objekte') + (onCalc ? ' auf dem Rechner gelöscht.' : ' in den Papierkorb gelegt.'));
 }
 
 async function importFiles(){
@@ -510,8 +569,16 @@ function showShortcuts(){
   for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
+async function showCalcInfo(){
+  let i = S.calc.info;
+  try { i = await api('calcInfo'); } catch (e) {}
+  const rows = [['Name', i.name], ['Betriebssystem', i.os], ['Speicher frei', `${fmtSize(i.storageFree)} von ${fmtSize(i.storageTotal)}`],
+    ['Arbeitsspeicher frei', `${fmtSize(i.ramFree)} von ${fmtSize(i.ramTotal)}`], ['Boot-Versionen', `${i.boot1} / ${i.boot2}`], ['Dateiendungen', `${i.fileExt}, ${i.osExt}`]];
+  return dialog({title:'Rechner-Informationen', html:'<table>' + rows.map(r => `<tr><td>${esc(r[0])}</td><td><b>${esc(r[1] ?? '')}</b></td></tr>`).join('') + '</table>',
+    buttons:[{label:'OK', value:true, primary:true}]});
+}
 function showAbout(){
-  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.0</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Mac.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.0</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 
@@ -584,6 +651,7 @@ document.addEventListener('contextmenu', e => {
 
 /* ---------- Ereignisse: Baum, Adresse, Werkzeugleiste ---------- */
 $('#tree').addEventListener('mousedown', e => {
+  if (e.target.closest('[data-act="reconnect"]')) { run('calcReconnect'); return; }
   const n = e.target.closest('.node'); if (!n || e.button !== 0) return;
   const p = n.dataset.path;
   if (e.target.closest('.tw') && e.target.closest('.tw').textContent) {
@@ -643,8 +711,9 @@ let springT = null, springP = null;
 document.addEventListener('dragover', e => {
   e.preventDefault();
   const d = destOf(e); clearDrop();
-  if (d && canDrop(d, copyMod(e))) {
-    e.dataTransfer.dropEffect = S.drag ? (copyMod(e) ? 'copy' : 'move') : 'copy';
+  const cp = copyMod(e) || (S.drag && d && crossLoc(S.drag, d.path));
+  if (d && canDrop(d, cp)) {
+    e.dataTransfer.dropEffect = S.drag ? (cp ? 'copy' : 'move') : 'copy';
     d.el.classList.add('drop');
     // Eingeklappte Ordner im Baum öffnen sich nach kurzem Verweilen
     if (d.el.classList.contains('node') && !S.expanded.has(d.path)) {
@@ -657,7 +726,7 @@ document.addEventListener('drop', async e => {
   const d = destOf(e); clearDrop();
   if (!d) return;
   try {
-    if (S.drag) { const paths = S.drag; S.drag = null; if (canDrop(d, copyMod(e))) { const out = await transfer(paths, d.path, copyMod(e)); if (out) selectOnly(out); } }
+    if (S.drag) { const paths = S.drag; S.drag = null; const cp = copyMod(e) || crossLoc(paths, d.path); if (canDrop(d, cp)) { const out = await transfer(paths, d.path, cp); if (out) selectOnly(out); } }
     else if (e.dataTransfer.files.length) await importDropped(e.dataTransfer, d.path);
   } catch (err) { error(err); }
 });
@@ -704,7 +773,12 @@ const mock = (() => {
   D('/Schule', 3); D('/Schule/Mathematik', 3); D('/Schule/Physik', 5); D('/Schule/Chemie', 8);
   F('/Schule/Mathematik/Funktionen.tns', 34816, 2); F('/Schule/Mathematik/Ableitungen.tns', 41984, 1); F('/Schule/Mathematik/Prüfung Integrale.tns', 28672, 4);
   F('/Schule/Physik/Kinematik.tns', 25600, 5); F('/Schule/Physik/Formeln.tns', 15360, 9);
-  const kids = p => [...fs.keys()].filter(k => k !== p && parent(k) === p);
+  // Demo-Rechner
+  const Cd = p => fs.set(CALC + p, {dir:true, mtime:0}), Cf = (p, size) => fs.set(CALC + p, {dir:false, size, mtime:0});
+  fs.set(CALC, {dir:true, mtime:0});
+  Cd('/Examples'); Cf('/Examples/Getting Started.tns', 184320); Cd('/Mathematik'); Cf('/Mathematik/4−Functions (y=ax+b).tns', 3913);
+  Cd('/MyLib'); Cf('/MyLib/linalgcas.tns', 22528); Cd('/MyWidgets'); Cd('/PyLib'); Cf('/themes.csv', 191);
+  const kids = p => [...fs.keys()].filter(k => k !== p && (isCalcPath(k) ? (k.slice(0, k.lastIndexOf('/')) || CALC) : parent(k)) === p);
   const sub = p => [...fs.keys()].filter(k => k === p || k.startsWith(p + '/'));
   const uniq = (dir, name) => { const e = ext(name) ? name.slice(name.lastIndexOf('.')) : '', stem = e ? name.slice(0, -e.length) : name; let n = name, i = 2; while (fs.has(dir + '/' + n)) n = `${stem} (${i++})${e}`; return dir + '/' + n; };
   const mv = (src, dst, keep) => { for (const k of sub(src)) { fs.set(dst + k.slice(src.length), {...fs.get(k)}); if (!keep) fs.delete(k); } };
@@ -714,6 +788,10 @@ const mock = (() => {
     await new Promise(r => setTimeout(r, 10));
     switch (cmd) {
       case 'root': return {path:R, name:base(R)};
+      case 'calcStatus': return {state:'ready', root:{path:CALC, name:'TI-Nspire CX II CAS (Demo)'},
+        info:{name:'TI-Nspire CX II CAS (Demo)', os:'6.30.119', storageFree:95916032, storageTotal:96862208, ramFree:29547896, ramTotal:35651704, boot1:'5.0.42', boot2:'6.20.7', fileExt:'.tns', osExt:'.tcc2'}};
+      case 'calcInfo': return (await mock('calcStatus')).info;
+      case 'calcReconnect': return true;
       case 'list': chk(a.path); return kids(a.path).map(k => { const v = fs.get(k), c = v.dir ? kids(k) : []; return {name:base(k), path:k, dir:v.dir, size:v.size || 0, mtime:v.mtime, count:c.length, hasSub:c.some(x => fs.get(x).dir)}; });
       case 'mkdir': { const p = uniq(a.parent, valid(a.name)); fs.set(p, {dir:true, mtime:Date.now()}); return p; }
       case 'rename': { chk(a.path); const n = valid(a.name), d = parent(a.path) + '/' + n; if (d === a.path) return d; if (fs.has(d)) throw new Error(`„${n}“ existiert hier bereits.`); mv(a.path, d, false); return d; }
@@ -735,12 +813,19 @@ const mock = (() => {
 })();
 
 async function api(cmd, args = {}){
+  const calcOp = cmd !== 'calcStatus' && JSON.stringify(args).includes('"' + CALC);
+  if (!calcOp) return apiRaw(cmd, args);
+  S.busy++; document.body.classList.add('busy'); renderStatus();
+  try { return await apiRaw(cmd, args); }
+  finally { if (!--S.busy) document.body.classList.remove('busy'); renderStatus(); }
+}
+async function apiRaw(cmd, args){
   if (ELECTRON) { const r = await window.nspire.call(cmd, args); if (!r.ok) throw new Error(r.error); return r.value; }
   if (WEBKIT) return window.webkit.messageHandlers.bridge.postMessage({cmd, args});
   return mock(cmd, args);
 }
 
-init();
+init().catch(e => console.error("INIT-FEHLER", e && e.stack || e));
 </script>
 </body>
 </html>

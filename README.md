@@ -1,10 +1,9 @@
 # Nspire Datei-Manager
 
-Eigene App für **macOS und Windows**, mit der du TI-Nspire-Dateien (`.tns` usw.) auf dem Computer verwaltest.
-Gedacht für den **TI-Nspire CX II-T CAS**. Die Oberfläche ist an die alte *TI-Nspire Computer Link Software* angelehnt.
-
-Die Verbindung zum Rechner übernimmt weiterhin die TI-Nspire CX CAS Schüler-Software.
-Diese App kümmert sich um das Ordnen der Dateien auf dem Computer.
+Eigene App für **macOS und Windows**, mit der du TI-Nspire-Dateien (`.tns` usw.) verwaltest:
+auf dem Computer **und direkt auf dem Rechner** über USB.
+Gedacht für den **TI-Nspire CX II-T CAS** (funktioniert mit allen CX-II-Modellen).
+Die Oberfläche ist an die alte *TI-Nspire Computer Link Software* angelehnt.
 
 ## Installieren
 
@@ -22,15 +21,38 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 **Windows:** Installer starten. Erscheint „Der Computer wurde durch Windows geschützt“, auf
 *„Weitere Informationen“ → „Trotzdem ausführen“* klicken. Danach gibt es eine Verknüpfung im Startmenü und auf dem Desktop.
 
+## Rechner verbinden
+
+1. Die **TI-Nspire-Software schließen** (sie belegt sonst die USB-Verbindung).
+2. Rechner per USB anschließen und einschalten.
+3. Er erscheint links im Ordnerbaum unter **„Rechner“** – mit Name, OS-Version und freiem Speicher in der Statusleiste.
+
+Danach funktioniert alles wie auf dem Computer: Ordner öffnen, Dateien zwischen Computer und Rechner hin- und herziehen
+(dabei wird immer kopiert), umbenennen, neue Ordner anlegen, löschen. **Achtung:** Der Rechner hat keinen Papierkorb –
+Löschen auf dem Rechner ist endgültig.
+
+### Nur Windows: einmalig den USB-Treiber einrichten
+
+Windows lässt Programme erst mit einem *WinUSB*-Treiber auf den Rechner zugreifen. Ohne ihn zeigt die App
+„Windows hat für den Rechner keinen passenden USB-Treiber“.
+
+1. [Zadig](https://zadig.akeo.ie) herunterladen und starten, Rechner angeschlossen und eingeschaltet lassen.
+2. *Options → List All Devices* anhaken, in der Liste **TI-Nspire CX II Handheld** wählen.
+3. Als Treiber **WinUSB** auswählen und *Replace Driver* / *Install Driver* klicken.
+
+Danach erkennt die App den Rechner. Hinweis: Damit wird der Treiber der TI-Software für den Rechner ersetzt. Willst du
+den Rechner wieder mit der TI-Software verbinden, im Geräte-Manager beim Gerät *Treiber → Gerät deinstallieren*
+wählen (mit Haken bei „Treibersoftware löschen“) und das Kabel neu einstecken.
+
 ## Funktionen
 
-- Startet im TI-Ordner `Dokumente/TI-Nspire CX`; anderer Arbeitsordner über „Ordner wählen“
-- Ordnerbaum, Dateiliste mit Name, Typ, Größe, Datum; Sortieren und Suchen
+- Ordnerbaum mit **Computer** (Standard: `Dokumente/TI-Nspire CX`) und **Rechner**
+- Dateiliste mit Name, Typ, Größe, Datum; Sortieren und Suchen
 - Verschieben per Ziehen und Ablegen (Mac: ⌥, Windows: Strg gedrückt = kopieren)
-- Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2)
-- Löschen in den Papierkorb
+- Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
 - Importieren (auch Dateien und Ordner per Ziehen aus Finder/Explorer) und Exportieren
-- Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software
+- Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software (vom Rechner als Kopie)
+- Menü *Rechner → Rechner-Informationen*: OS-Version, Speicher, Boot-Versionen
 
 ## Entwickeln
 
@@ -40,6 +62,7 @@ Benötigt [Node.js](https://nodejs.org) 20 oder neuer.
 npm install
 npm start            # App starten
 npm test             # Selbsttest der Dateibefehle mit einem Wegwerf-Ordner
+npm run test:calc    # Test mit angeschlossenem Rechner (legt kurz „zz_Test_Datei-Manager“ an und löscht ihn wieder)
 npm run dist:mac     # DMGs bauen (nur auf einem Mac)
 npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 ```
@@ -47,7 +70,9 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 | Datei | Inhalt |
 |---|---|
 | `src/index.html` | Komplette Oberfläche (HTML/CSS/JS). Im Browser geöffnet läuft sie im Demo-Modus. |
-| `electron/main.js` | Dateibefehle (Auflisten, Verschieben, Kopieren, Papierkorb …) und Fenster |
+| `electron/main.js` | Dateibefehle auf dem Computer, Fenster, Weiterleitung an den Rechner |
+| `electron/calc.js` | Rechner-Verbindung verwalten, Übertragungen Computer ⇄ Rechner |
+| `electron/nspire.js` | USB-Protokoll des TI-Nspire CX II (Portierung aus [libnspire](https://github.com/Vogtinator/libnspire)) |
 | `electron/preload.js` | Sichere Verbindung zwischen Oberfläche und Dateibefehlen |
 | `.github/workflows/build.yml` | Baut die Installer automatisch auf GitHub |
 
@@ -56,8 +81,12 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 Version in `package.json` erhöhen, dann:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
 GitHub baut dann die Installer für Mac und Windows und legt ein neues Release an.
+
+## Lizenz
+
+GPL-3.0-or-later, siehe [LICENSE](LICENSE). Das USB-Protokoll stammt aus libnspire von Fabian Vogt und Mitwirkenden.

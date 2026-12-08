@@ -25,6 +25,7 @@ jobs:
             target: win
             files: dist/*.exe
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,8 +45,10 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+  # Läuft auch, wenn ein Build fehlschlägt (z. B. kein freier Mac bei GitHub):
+  # dann kommen nur die fertigen Installer ins Release.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +60,7 @@ jobs:
         with:
           name: Nspire Datei-Manager ${{ github.ref_name }}
           files: installer/*
+          fail_on_unmatched_files: false
           body: |
             ## Installieren
 
@@ -69,3 +73,8 @@ jobs:
             **Windows:** `Nspire-Datei-Manager-…-win-x64.exe`
             Installer starten. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
+            Für die Verbindung zum Rechner braucht Windows einmalig den WinUSB-Treiber (Anleitung im README).
+
+            ## Rechner verbinden
+            TI-Nspire CX II / CX II-T / CX II CAS per USB anschließen und einschalten.
+            Er erscheint links unter „Rechner“. Die TI-Nspire-Software muss dabei geschlossen sein.
