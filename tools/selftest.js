@@ -28,6 +28,38 @@ const js = `
   try { await api("rename", {path:R + "/Mathe", name:"a/b"}); out.push("FEHLER: ungültiger Name erlaubt"); } catch (e) { out.push("ungültiger Name blockiert"); }
   return out.join("\\n");`;
 
+// Übersetzung von Formeln in Tastendrücke (ohne Rechner prüfbar)
+const { textToStrokes } = require('../electron/keys');
+const typed = (t, o) => { const r = textToStrokes(t, o); return r.bad.length ? 'BAD ' + r.bad.join('') : r.strokes.map(k => typeof k === 'string' ? `<${k}>` : String.fromCodePoint(k.cp)).join(''); };
+const keyCases = [
+  ['x^2+1', 'x^2<RIGHT>+1'],
+  ['x=(-b+√(b²-4ac))/(2a)', 'x=(<NEG>b+sqrt(b^2<RIGHT>-4ac))/(2a)'],
+  ['e^(-x^2)*2', 'e^<NEG>x^2<RIGHT><RIGHT>*2'],
+  ['(x+1)^(n+1)', '(x+1)^n+1<RIGHT>'],
+  ['2^10x', '2^10<RIGHT>x'],
+  ['5-3', '5-3'],
+  ['a\nb\n', 'a<ENTER>b'],
+  ['hi 🙂', 'BAD 🙂']
+];
+const keyFails = keyCases.filter(([t, want]) => typed(t) !== want);
+for (const [t, want] of keyFails) console.log(`✘ Tasten für ${JSON.stringify(t)}: ${typed(t)} statt ${want}`);
+if (typed('a^2-1', { mode: 'text' }) !== 'a^2-1') keyFails.push('text');
+const { isTiProcess } = require('../electron/calc');
+if (!isTiProcess('/Applications/TI-Nspire CX CAS Student Software.app/Contents/MacOS/JavaAppLauncher') || isTiProcess('/Users/x/TI-nspire Files/node'))
+  { console.log('✘ Erkennung der TI-Software'); keyFails.push('ti'); }
+
+// Jede Taste des Tastenfelds muss auf einen bekannten Tastencode zeigen
+const { KEYS } = require('../electron/keys');
+const keypad = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'tasten.js'), 'utf8') + '\nreturn KEYPAD.all;')();
+const unknown = [];
+const walk = a => {
+  if (typeof a === 'string') { if (!(a in KEYS)) unknown.push(a); }
+  else if (a && a.seq) a.seq.forEach(walk);
+  else if (a && a.pick) a.pick.forEach(([, x]) => walk(x));
+};
+keypad.forEach(d => [d.main, d.ctrl, d.shift].forEach(walk));
+if (unknown.length || keypad.length < 70) { console.log('✘ Tastenfeld:', keypad.length, 'Tasten, unbekannt:', unknown.join(' ')); keyFails.push('pad'); }
+
 const bin = process.argv[2] || require('electron');
 const args = process.argv[2] ? [] : ['.'];
 let output;
@@ -45,6 +77,6 @@ const expected = [
   'Vorlagen=Notizen.tns | Mathe=Funktionen (2).tns,Funktionen.tns | Physik=neu.tns | Ordner=x.tns',
   'self-move blockiert', 'ausserhalb blockiert', 'ungültiger Name blockiert'
 ];
-const ok = output.includes('SELFTEST OK') && expected.every(e => output.includes(e)) && !output.includes('FEHLER');
+const ok = !keyFails.length && output.includes('SELFTEST OK') && expected.every(e => output.includes(e)) && !output.includes('FEHLER');
 console.log(ok ? '\n✔ Alle Tests bestanden' : '\n✘ Test fehlgeschlagen');
 process.exit(ok ? 0 : 1);

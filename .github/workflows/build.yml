@@ -75,6 +75,10 @@ jobs:
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
             Für die Verbindung zum Rechner braucht Windows einmalig den WinUSB-Treiber (Anleitung im README).
 
+            ## Neu seit 1.2.0
+            Rechner steuern (Bildschirm, Tasten, Formeln, Aufnahme) und eine neue Oberfläche in Hell und Dunkel.
+            Alle Änderungen: CHANGELOG.md
+
             ## Rechner verbinden
             TI-Nspire CX II / CX II-T / CX II CAS per USB anschließen und einschalten – jederzeit, auch bei laufender App.
             Er erscheint links unter „Rechner“; Abziehen ist jederzeit möglich.

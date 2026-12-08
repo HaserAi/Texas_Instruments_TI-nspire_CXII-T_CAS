@@ -5,12 +5,14 @@
 // Diese Datei steht ebenfalls unter GPL-3.0-or-later.
 'use strict';
 const { findByIds } = require('usb');
+const { KEYS } = require('./keys');
 
 const VID = 0x0451, PID_CX2 = 0xE022, PID_CX = 0xE012;
 const NNSE_HDR = 12, NNSE_MAX = NNSE_HDR + 1472, NAV_HDR = 16, NAV_MAX_DATA = 1440;
 const ADDR_ALL = 0xFF, ADDR_ME = 0xFE, ADDR_CALC = 0x01, ACK = 0x80;
 const SVC = { ADDR: 0x01, TIME: 0x02, STREAM: 0x04, UNKNOWN: 0x08 };
 const SID_FILE = 0x4060, SID_INFO = 0x4020, SID_DISCONNECT = 0x40DE;
+const SID_SCREEN = 0x4024, SID_KEYS = 0x4042;
 
 class NspireError extends Error { constructor(msg, code){ super(msg); this.code = code; } }
 
@@ -64,6 +66,7 @@ class Calculator {
     this.seen = [];                   // Zuletzt empfangene Stream-Nummern (gegen doppelt gesendete Pakete)
     this.hostAddr = 0x6400; this.devAddr = 0x6401;
     this.hostSid = 0x4003; this.devSid = 0x4003;
+    this.keySid = 0;                    // offene Verbindung zum Tasten-Dienst (0 = keine)
     this.lock = Promise.resolve();
     this.closed = false;
     this.inflight = new Set();          // Abbruch-Funktionen laufender USB-Übertragungen
@@ -97,15 +100,20 @@ class Calculator {
     this.hostSid = 0x8000;
   }
 
+  // Liefert ein Versprechen, das erfüllt ist, wenn der Anschluss wirklich zu ist. Erst dann darf neu geöffnet werden:
+  // libusb liefert für denselben Rechner dasselbe Geräte-Objekt, ein verspätetes Schließen träfe die neue Verbindung.
   close(){
-    if (this.closed) return;
+    if (this.closed) return this.shut;
     this.closed = true;
     // Laufende Übertragungen sofort abbrechen, damit nichts hängen bleibt (z. B. wenn das Kabel gezogen wurde)
     for (const rej of this.inflight) rej(gone());
     this.inflight.clear();
-    try { this.iface && this.iface.release(true, () => { try { this.dev.close(); } catch {} }); }
-    catch { try { this.dev.close(); } catch {} }
-    setTimeout(() => { try { this.dev.close(); } catch {} }, 1500).unref?.();
+    return (this.shut = new Promise(resolve => {
+      let done = false, limit = null;
+      const finish = () => { if (done) return; done = true; clearTimeout(limit); try { this.dev.close(); } catch {} resolve(); };
+      limit = setTimeout(finish, 1500);
+      try { if (this.iface) this.iface.release(true, finish); else finish(); } catch { finish(); }
+    }));
   }
 
   // Jede USB-Übertragung bekommt zusätzlich eine eigene Zeitgrenze: kommt von libusb keine Antwort
@@ -292,12 +300,83 @@ class Calculator {
       try { return await fn(); }
       finally {
         try { await this.dataWrite(u16(this.hostSid), SID_DISCONNECT); } catch {}
-        this.hostSid = (this.hostSid + 1) & 0xFFFF;
+        this.hostSid = this.nextSid(this.hostSid);
       }
     };
+    return this.exclusive(run);
+  }
+
+  // Nur im Bereich 0x8000–0xFFFE bleiben: beim Bildschirm-Mitschnitt laufen zehntausende Aufrufe, und nach
+  // einem Überlauf bis 0 würden sich die Nummern mit den Diensten des Rechners (0x40xx) überschneiden
+  nextSid(sid){
+    do sid = sid >= 0xFFFE ? 0x8000 : sid + 1; while (sid === this.keySid);
+    return sid;
+  }
+
+  exclusive(run){
     const p = this.lock.then(run, run);
     this.lock = p.catch(() => {});
     return p;
+  }
+
+  // Aktueller Bildschirminhalt, so wie ihn der Rechner schickt (lauflängenkodiert)
+  screen(){
+    return this.service(SID_SCREEN, async () => {
+      await this.dataWrite(Buffer.from([0x00]));
+      const h = await this.dataRead();
+      if (h.length < 14) throw new NspireError('Der Rechner liefert kein Bild.', 'BAD_PACKET');
+      const size = h.readUInt32BE(1), width = h.readUInt16BE(9), height = h.readUInt16BE(11), bpp = h[13];
+      if (bpp !== 16 || !width || width > 320 || !height || height > 240 || size > 400000)
+        throw new NspireError('Der Rechner liefert ein unbekanntes Bildformat.', 'BAD_PACKET');
+      const parts = [];
+      for (let left = size; left > 0;) {
+        const b = await this.dataRead();
+        const c = b.subarray(1, 1 + Math.min(left, b.length - 1));
+        if (!c.length) throw new NspireError('Bildübertragung abgebrochen.', 'BAD_PACKET');
+        parts.push(c); left -= c.length;
+      }
+      return { width, height, rle: Buffer.concat(parts) };
+    });
+  }
+
+  // Ein Tastendruck: Tastenname aus keys.js oder { cp: Unicode-Nummer } für ein beliebiges Zeichen
+  sendKey(stroke){
+    const p = Buffer.alloc(26);               // p[0] = Befehl 0
+    p[4] = 0x08; p[5] = 0x02;
+    if (typeof stroke === 'string') {
+      const code = KEYS[stroke];
+      if (code === undefined) return Promise.reject(new NspireError('Unbekannte Taste: ' + stroke));
+      p[6] = (code >>> 16) & 0xFF; p[8] = (code >>> 8) & 0xFF; p[24] = code & 0xFF;
+    } else {
+      p[6] = stroke.cp & 0xFF; p[7] = (stroke.cp >>> 8) & 0xFF;
+    }
+    return this.onKeys(async () => {
+      await this.dataWrite(Buffer.from([0x01, 0x00, 0x00, 0x80]));
+      await this.dataWrite(p);
+    });
+  }
+
+  // Für alle Tasten EINE Verbindung offen halten. Der Rechner startet für jede Verbindung zum Tasten-Dienst einen
+  // eigenen Thread und räumt ihn erst verzögert weg: eine Verbindung pro Taste bringt ihn bei längerem Text zum
+  // Absturz (Neustart mit „pthread_create()=11“ in seinem Protokoll).
+  onKeys(fn){
+    return this.exclusive(async () => {
+      if (this.closed) throw gone();
+      if (!this.keySid) { this.keySid = this.hostSid; this.hostSid = this.nextSid(this.hostSid); }
+      const normal = this.hostSid;
+      this.hostSid = this.keySid; this.devSid = SID_KEYS;
+      try { return await fn(); } finally { this.hostSid = normal; }
+    });
+  }
+
+  // Tasten-Verbindung ordentlich schließen (vor dem Freigeben des Anschlusses)
+  closeKeys(){
+    return this.exclusive(async () => {
+      if (!this.keySid || this.closed) return;
+      const normal = this.hostSid;
+      this.hostSid = this.keySid; this.devSid = SID_KEYS; this.keySid = 0;
+      try { await this.dataWrite(u16(this.hostSid), SID_DISCONNECT); } catch {} finally { this.hostSid = normal; }
+    });
   }
 
   info(){
@@ -411,6 +490,24 @@ class Calculator {
 }
 
 const base = p => p.slice(p.lastIndexOf('/') + 1);
+
+// Lauflängenkodierung des Bildschirms aufheben (Einheit: zwei Pixel = 4 Bytes, RGB565)
+function decodeScreen({ width, height, rle }){
+  const out = Buffer.alloc(width * height * 2), unit = 4;
+  let i = 0, o = 0;
+  while (i < rle.length - 1 && o < out.length) {
+    const len = rle.readInt8(i++);
+    if (len < 0) {
+      const n = Math.min((-len + 1) * unit, out.length - o, rle.length - i);
+      rle.copy(out, o, i, i + n); i += n; o += n;
+    } else {
+      if (i + unit > rle.length) break;
+      for (let k = 0; k <= len && o + unit <= out.length; k++, o += unit) rle.copy(out, o, i, i + unit);
+      i += unit;
+    }
+  }
+  return out;
+}
 const gone = () => new NspireError('Der Rechner wurde getrennt.', 'GONE');
 const isTimeout = e => e && (e.errno === -7 || /TIMED_OUT|TIMEOUT/i.test(String(e.message)));
 function usbError(e){
@@ -423,5 +520,5 @@ function usbError(e){
   return new NspireError('USB-Fehler: ' + m, 'USB');
 }
 
-module.exports = { Calculator, NspireError, VID, PID_CX2, wait,
+module.exports = { Calculator, NspireError, VID, PID_CX2, wait, decodeScreen,
   _test: { onesSum, navDataChecksum, padStr, readPadStr } };

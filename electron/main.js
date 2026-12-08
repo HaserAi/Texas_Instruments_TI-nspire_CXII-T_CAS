@@ -1,18 +1,19 @@
 // Nspire Datei-Manager – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
-const K = require('./calc');
-const { isCalc, cpath, cui, cjoin, cparent, cbase, NspireError } = K;
+const { CalcHost, HostError } = require('./host');
+const { textToStrokes } = require('./keys');
 
 const IS_MAC = process.platform === 'darwin';
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
-const calc = new K.CalcManager(st => { if (win && !win.isDestroyed()) win.webContents.send('calc', st); });
+const calc = new CalcHost((event, data) => { if (win && !win.isDestroyed()) win.webContents.send(event === 'status' ? 'calc' : event, data); });
+const isCalc = p => typeof p === 'string' && p.startsWith('nspire:');
 
 /* ---------- Einstellungen (Arbeitsordner, Fenstergröße) ---------- */
 const settingsFile = () => path.join(app.getPath('userData'), 'einstellungen.json');
@@ -23,6 +24,8 @@ function saveSettings(patch){
 }
 
 const SELFTEST_ROOT = process.env.NSPIRE_SELFTEST_ROOT || null;
+// Selbsttest mit eigenem Profil, damit er neben der geöffneten App laufen kann
+if (SELFTEST_ROOT) app.setPath('userData', path.join(SELFTEST_ROOT, '..', path.basename(SELFTEST_ROOT) + '-profil'));
 function rootDir(){
   if (SELFTEST_ROOT) return path.resolve(SELFTEST_ROOT);
   const saved = loadSettings().root;
@@ -98,55 +101,63 @@ async function transfer(paths, destP, copy){
 }
 
 // Übertragungen, an denen der Rechner beteiligt ist (Rechner ⇄ Rechner, Computer ⇄ Rechner)
-function transferCalc(paths, destP, copy){
-  return calc.run(async c => {
-    const destC = isCalc(destP), dest = destC ? cpath(destP) : checked(destP), out = [];
-    for (const p of paths) {
-      if (isCalc(p)) {
-        const s = cpath(p);
-        if (s === '/') throw new UserError('Der Rechner selbst kann nicht verschoben werden.');
-        if (destC) {
-          if (dest === s || dest.startsWith(s + '/')) throw new UserError(`„${cbase(s)}“ kann nicht in sich selbst ${copy ? 'kopiert' : 'verschoben'} werden.`);
-          if (!copy && cparent(s) === dest) { out.push(p); continue; }
-          const t = await K.uniqueName(c, dest, cbase(s));
-          if (copy) await K.copyTree(c, s, t); else await c.move(s, t);
-          out.push(cui(t));
-        } else {
-          const isDir = (await K.stat(c, s)).dir;
-          const t = unique(dest, K.localName(cbase(s)));
-          await K.download(c, s, t, isDir);
-          if (!copy) await K.deleteTree(c, s, isDir);
-          out.push(ui(t));
-        }
-      } else {
-        const src = checked(p);
-        if (isRoot(src)) throw new UserError('Der Arbeitsordner selbst kann nicht übertragen werden.');
-        const t = await K.uniqueName(c, dest, path.basename(src));
-        await K.upload(c, src, t);
-        if (!copy) await shell.trashItem(src);
-        out.push(cui(t));
-      }
-    }
-    return out;
+async function transferCalc(paths, destP, copy){
+  const dest = isCalc(destP) ? destP : checked(destP);
+  const local = paths.map(p => {
+    if (isCalc(p)) return p;
+    const src = checked(p);
+    if (isRoot(src)) throw new UserError('Der Arbeitsordner selbst kann nicht übertragen werden.');
+    return src;
   });
+  const r = await calc.call('transfer', { paths: local, dest, copy });
+  for (const src of r.trash) await shell.trashItem(src);
+  return r.out;
 }
 
-function uploadPaths(list, destP){
-  const dest = cpath(destP);
-  return calc.run(async c => {
-    const out = [];
-    for (const p of list) { const src = path.resolve(String(p)); const t = await K.uniqueName(c, dest, path.basename(src)); await K.upload(c, src, t); out.push(cui(t)); }
-    return out;
-  });
-}
+const uploadPaths = (list, dest) => calc.call('upload', { files: list.map(p => path.resolve(String(p))), dest });
 
 function needPaths(a){
   if (!Array.isArray(a.paths) || !a.paths.length) throw new UserError('Keine Objekte ausgewählt.');
   return a.paths.map(checked);
 }
 
+/* ---------- Bildschirmaufnahme ----------
+   Die Daten laufen während der Aufnahme in eine Zwischendatei; am Ende fragt die App, wohin damit. */
+let recording = null;
+const stampName = () => 'Rechner ' + new Date().toLocaleString('sv-SE').replace(/:/g, '.');
+function videoDir(){
+  if (SELFTEST_ROOT) return rootDir();
+  try { return app.getPath('videos'); } catch { return rootDir(); }
+}
+function moveFile(from, to){
+  try { fs.renameSync(from, to); }
+  catch (e) { if (e.code !== 'EXDEV') throw e; fs.copyFileSync(from, to); fs.unlinkSync(from); }   // anderes Laufwerk
+}
+// Beim Beenden mitten in einer Aufnahme: nichts verlieren, sondern ohne Rückfrage sichern
+function rescueRecording(){
+  if (!recording) return;
+  try {
+    if (fs.statSync(recording.file).size) moveFile(recording.file, path.join(videoDir(), `${stampName()}.${recording.ext}`));
+    else fs.unlinkSync(recording.file);
+  } catch (e) { console.error('[aufnahme]', e.message); }
+  recording = null;
+}
+
 /* ---------- Befehle ---------- */
 const handlers = {
+  async appearance(a){
+    if (THEMES.includes(a.theme)) { nativeTheme.themeSource = a.theme; saveSettings({ theme: a.theme }); buildMenu(); }
+    return { theme: a.theme || savedTheme(), accent: accentColor() };
+  },
+  async menuState(a){ return menuState(a); },
+  // Nur im Selbsttest: USB-Hintergrundprozess abschießen, um den Neustart zu prüfen
+  ...(SELFTEST_ROOT ? {
+    async debugKillHost(){ calc.kill(); return true; },
+    async debugQuit(){ setTimeout(() => app.quit(), 100); return true; },
+    async debugInput(a){ win.focus(); win.webContents.focus(); win.webContents.sendInputEvent(a.event); return true; },
+    async debugFreezeHost(){ process.kill(calc.child.pid, 'SIGSTOP'); return true; }
+  } : {}),
+
   async root(){ const r = rootDir(); return { path: ui(r), name: path.basename(r) }; },
 
   async chooseRoot(){
@@ -157,40 +168,80 @@ const handlers = {
     return { path: ui(r.filePaths[0]), name: path.basename(r.filePaths[0]) };
   },
 
-  async calcStatus(){ return calc.status(); },
-  async calcReconnect(){ await calc.reconnect(); return calc.status(); },
-  async calcInfo(){ return calc.refreshInfo(); },
+  async calcStatus(){ return calc.status; },
+  async calcReconnect(){ return calc.call('reconnect'); },
+  async calcInfo(){ return calc.call('info'); },
+
+  // Steuern: Bildschirm und Tastatur des Rechners
+  async calcScreen(a){ return calc.call('screen', { since: a.since }); },
+  async calcKeys(a){ return calc.call('keys', { keys: a.keys }); },
+  async calcCheck(a){ const r = textToStrokes(a.text || '', a); return { count: r.strokes.length, bad: r.bad }; },
+  async calcType(a){ return calc.call('type', { text: String(a.text || ''), mode: a.mode, enterAtEnd: !!a.enterAtEnd }); },
+  async calcStopTyping(){ return calc.call('stopTyping'); },
+  async calcRelease(){ return calc.call('release'); },
+
+  async screenshotCopy(a){
+    const png = nativeImage.createFromDataURL(String(a.png)).toPNG();
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+    if (!await clipboard.has('image/png')) throw new UserError('Das Bild konnte nicht in die Zwischenablage kopiert werden.');
+    return true;
+  },
+  async screenshotSave(a){
+    const stamp = new Date().toLocaleString('sv-SE').replace(/:/g, '.');
+    const r = await dialog.showSaveDialog(win, { title: 'Bildschirm speichern', defaultPath: path.join(rootDir(), `Rechner ${stamp}.png`),
+      filters: [{ name: 'PNG-Bild', extensions: ['png'] }] });
+    if (r.canceled || !r.filePath) return null;
+    await fsp.writeFile(r.filePath, nativeImage.createFromDataURL(String(a.png)).toPNG());
+    return path.basename(r.filePath);
+  },
+
+  async recStart(a){
+    rescueRecording();
+    const ext = a.ext === 'webm' ? 'webm' : 'mp4';
+    const file = path.join(app.getPath('temp'), `nspire-aufnahme-${Date.now()}.${ext}`);
+    await fsp.writeFile(file, Buffer.alloc(0));
+    recording = { file, ext };
+    win.webContents.setBackgroundThrottling(false);   // auch verdeckt oder minimiert weiter aufnehmen
+    return true;
+  },
+  async recChunk(a){
+    if (!recording) throw new UserError('Es läuft keine Aufnahme.');
+    await fsp.appendFile(recording.file, Buffer.from(a.data));
+    return true;
+  },
+  async recStop(){
+    const r = recording; if (!r) return null;
+    if (!SELFTEST_ROOT) win.webContents.setBackgroundThrottling(true);
+    if (!(await fsp.stat(r.file)).size) { recording = null; await fsp.unlink(r.file); throw new UserError('Die Aufnahme ist leer.'); }
+    let target = SELFTEST_ROOT ? path.join(videoDir(), `${stampName()}.${r.ext}`) : null;
+    while (!target) {
+      const s = await dialog.showSaveDialog(win, { title: 'Aufnahme speichern', defaultPath: path.join(videoDir(), `${stampName()}.${r.ext}`),
+        filters: [{ name: 'Video', extensions: [r.ext] }] });
+      if (!s.canceled && s.filePath) { target = s.filePath; break; }
+      const q = await dialog.showMessageBox(win, { type: 'question', message: 'Aufnahme verwerfen?', buttons: ['Speichern …', 'Verwerfen'], defaultId: 0, cancelId: 0 });
+      if (q.response === 1) { await fsp.unlink(r.file); recording = null; return null; }
+    }
+    moveFile(r.file, target);
+    recording = null;
+    return path.basename(target);
+  },
 
   async list(a){
-    if (isCalc(a.path)) return K.list(calc, a.path);
+    if (isCalc(a.path)) return calc.call('list', { path: a.path });
     const dir = checked(a.path);
     const names = (await fsp.readdir(dir)).filter(visible);
     return (await Promise.all(names.map(n => entry(dir, n)))).filter(Boolean);
   },
 
   async mkdir(a){
-    if (isCalc(a.parent)) {
-      const name = validName(a.name), dir = cpath(a.parent);
-      return calc.run(async c => { const t = await K.uniqueName(c, dir, name); await c.mkdir(t); return cui(t); });
-    }
+    if (isCalc(a.parent)) return calc.call('mkdir', { parent: a.parent, name: validName(a.name) });
     const t = unique(checked(a.parent), validName(a.name));
     await fsp.mkdir(t);
     return ui(t);
   },
 
   async rename(a){
-    if (isCalc(a.path)) {
-      const s = cpath(a.path);
-      if (s === '/') throw new UserError('Den Rechner kannst du hier nicht umbenennen.');
-      const name = validName(a.name), t = cjoin(cparent(s), name);
-      if (t === s) return a.path;
-      return calc.run(async c => {
-        const exists = (await c.list(cparent(s))).some(i => i.name.toLowerCase() === name.toLowerCase());
-        if (exists && t.toLowerCase() !== s.toLowerCase()) throw new UserError(`„${name}“ existiert hier bereits.`);
-        await c.move(s, t);
-        return cui(t);
-      });
-    }
+    if (isCalc(a.path)) return calc.call('rename', { path: a.path, name: validName(a.name) });
     const src = checked(a.path);
     if (isRoot(src)) throw new UserError('Den Arbeitsordner kannst du hier nicht umbenennen.');
     const name = validName(a.name), t = path.join(path.dirname(src), name);
@@ -206,7 +257,7 @@ const handlers = {
   async trash(a){
     const onCalc = (a.paths || []).filter(isCalc);
     if (onCalc.length) {
-      await calc.run(async c => { for (const p of onCalc) { const s = cpath(p); if (s === '/') throw new UserError('Der Rechner selbst kann nicht gelöscht werden.'); await K.deleteTree(c, s); } });
+      await calc.call('remove', { paths: onCalc });
       a = { ...a, paths: a.paths.filter(p => !isCalc(p)) };
       if (!a.paths.length) return true;
     }
@@ -220,12 +271,11 @@ const handlers = {
   async open(a){
     if (isCalc(a.path)) {
       // Kopie in einen temporären Ordner laden und dort öffnen
-      const s = cpath(a.path);
-      const data = await calc.run(async c => { if ((await K.stat(c, s)).dir) throw new UserError('Ordner auf dem Rechner öffnest du direkt hier in der App.'); return c.readFile(s); });
+      const file = await calc.call('read', { path: a.path });
       const dir = path.join(os.tmpdir(), 'Nspire-Datei-Manager', String(Date.now()));
       await fsp.mkdir(dir, { recursive: true });
-      const t = path.join(dir, K.localName(cbase(s)));
-      await fsp.writeFile(t, data);
+      const t = path.join(dir, file.name);
+      await fsp.writeFile(t, file.data);
       const err = await shell.openPath(t); if (err) throw new UserError(err);
       return true;
     }
@@ -244,10 +294,7 @@ const handlers = {
   async importPaths(a){ return isCalc(a.dest) ? uploadPaths(a.paths || [], a.dest) : importPaths(a.paths || [], checked(a.dest)); },
 
   async importData(a){
-    if (isCalc(a.dest)) {
-      const name = validName(a.name), dir = cpath(a.dest), buf = Buffer.from(String(a.data || ''), 'base64');
-      return calc.run(async c => { const t = await K.uniqueName(c, dir, name); await c.writeFile(t, buf); return cui(t); });
-    }
+    if (isCalc(a.dest)) return calc.call('write', { dest: a.dest, name: validName(a.name), data: String(a.data || '') });
     const t = unique(checked(a.dest), validName(a.name));
     await fsp.writeFile(t, Buffer.from(String(a.data || ''), 'base64'));
     return ui(t);
@@ -262,9 +309,7 @@ const handlers = {
       properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
     for (const s of srcs) await copyAny(s, unique(r.filePaths[0], path.basename(s)));
-    if (calcSrcs.length) await calc.run(async c => {
-      for (const p of calcSrcs) { const s = cpath(p); await K.download(c, s, unique(r.filePaths[0], K.localName(cbase(s)))); }
-    });
+    if (calcSrcs.length) await calc.call('download', { paths: calcSrcs, dir: r.filePaths[0] });
     return ui(r.filePaths[0]);
   }
 };
@@ -289,32 +334,78 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
   const h = Object.prototype.hasOwnProperty.call(handlers, cmd) && handlers[cmd];
   if (!h) return { ok: false, error: 'Unbekannter Befehl: ' + cmd };
   try { return { ok: true, value: await h(args || {}) }; }
-  catch (e) { return { ok: false, error: (e instanceof UserError || e instanceof NspireError) ? e.message : (CODES[e.code] || e.message) }; }
+  catch (e) { return { ok: false, code: e.code, error: CODES[e.code] || e.message }; }
 });
+
+/* ---------- Erscheinungsbild ---------- */
+const THEMES = ['system', 'light', 'dark'];
+const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSettings().theme; return THEMES.includes(t) ? t : 'system'; };
+function accentColor(){
+  try { const c = systemPreferences.getAccentColor(); return /^[0-9a-f]{8}$/i.test(c) ? '#' + c.slice(0, 6) : null; } catch { return null; }
+}
 
 /* ---------- Fenster & Menü ---------- */
 function buildMenu(){
   if (!IS_MAC) { Menu.setApplicationMenu(null); return; }   // Windows: Menüleiste ist Teil der Oberfläche
+  // Befehle führt die Oberfläche aus; hier stehen nur Name und Kürzel
+  const send = (id, e) => { if (win && !win.isDestroyed()) win.webContents.send('menu', { id, key: !!(e && e.triggeredByAccelerator) }); };
+  const cmd = (id, label, accelerator, extra) => ({ id, label, accelerator, click: (_i, _w, e) => send(id, e), ...extra });
+  const radio = (id, label, checked) => cmd(id, label, undefined, { type: 'radio', checked });
+  const sep = { type: 'separator' };
+  const theme = savedTheme();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: app.name, submenu: [
-      { role: 'about', label: 'Über Nspire Datei-Manager' }, { type: 'separator' },
-      { role: 'hide', label: 'Nspire Datei-Manager ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { type: 'separator' },
+      { role: 'about', label: 'Über Nspire Datei-Manager' }, sep,
+      { role: 'hide', label: 'Nspire Datei-Manager ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, sep,
       { role: 'quit', label: 'Nspire Datei-Manager beenden' } ] },
+    { label: 'Ablage', submenu: [
+      cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('reveal', 'Im Finder zeigen'), sep,
+      cmd('import', 'Importieren …', 'Cmd+I'), cmd('export', 'Exportieren …', 'Cmd+E'), sep,
+      cmd('rename', 'Umbenennen'), cmd('duplicate', 'Duplizieren', 'Cmd+D'), cmd('trash', 'In den Papierkorb legen', 'Cmd+Backspace'), sep,
+      cmd('chooseRoot', 'Arbeitsordner wählen …', 'Cmd+O') ] },
     { label: 'Bearbeiten', submenu: [
-      { role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' },
+      { role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, sep,
       { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' },
       { role: 'selectAll', label: 'Alles auswählen' } ] },
-    { label: 'Fenster', role: 'window', submenu: [ { role: 'minimize', label: 'Im Dock ablegen' }, { role: 'close', label: 'Schließen' } ] }
+    { label: 'Darstellung', submenu: [
+      cmd('refresh', 'Aktualisieren', 'Cmd+R'), sep,
+      radio('sortName', 'Nach Name sortieren', true), radio('sortType', 'Nach Typ sortieren', false),
+      radio('sortSize', 'Nach Größe sortieren', false), radio('sortDate', 'Nach Datum sortieren', false), sep,
+      { label: 'Erscheinungsbild', submenu: [
+        radio('themeAuto', 'Automatisch', theme === 'system'), radio('themeLight', 'Hell', theme === 'light'), radio('themeDark', 'Dunkel', theme === 'dark') ] },
+      sep, cmd('back', 'Zurück', 'Cmd+['), cmd('up', 'Übergeordneter Ordner', 'Cmd+Up') ] },
+    { label: 'Rechner', submenu: [
+      cmd('control', 'Rechner steuern', 'Cmd+T'), cmd('calcOpen', 'Rechner öffnen'), cmd('calcInfo', 'Rechner-Informationen …'), sep,
+      cmd('calcReconnect', 'Erneut verbinden') ] },
+    { label: 'Fenster', role: 'window', submenu: [
+      { role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { role: 'togglefullscreen', label: 'Vollbild' }, sep,
+      { role: 'close', label: 'Schließen' } ] },
+    { label: 'Hilfe', role: 'help', submenu: [ cmd('shortcuts', 'Tastenkürzel') ] }
   ]));
+}
+// Ausgegraute Einträge und Sortier-Häkchen an die Oberfläche angleichen
+function menuState({ off, sort }){
+  const menu = Menu.getApplicationMenu();
+  if (!menu) return false;
+  const walk = items => { for (const it of items) { if (it.submenu) walk(it.submenu.items); if (it.id && Array.isArray(off)) it.enabled = !off.includes(it.id); } };
+  walk(menu.items);
+  const s = typeof sort === 'string' && menu.getMenuItemById(sort);
+  if (s) s.checked = true;
+  return true;
 }
 
 function createWindow(){
   const b = loadSettings().bounds || {};
   win = new BrowserWindow({
     width: b.width || 1120, height: b.height || 720, x: b.x, y: b.y, minWidth: 780, minHeight: 460,
-    title: 'Nspire Datei-Manager', backgroundColor: '#e9eef5', show: false,
+    title: 'Nspire Datei-Manager', show: false,
+    // macOS: Titelleiste in der Oberfläche und das durchscheinende Fenstermaterial des Systems
+    ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 22, y: 22 }, vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000' }
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#262628' : '#ececef' }),
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+      // Im Selbsttest läuft das Fenster oft verdeckt – dann Zeitgeber nicht drosseln
+      backgroundThrottling: !SELFTEST_ROOT }
   });
   win.webContents.on('will-navigate', e => e.preventDefault());           // hineingezogene Dateien nicht „öffnen“
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -329,6 +420,7 @@ function createWindow(){
       if (process.env.NSPIRE_SELFTEST_SHOT) {
         try { fs.writeFileSync(process.env.NSPIRE_SELFTEST_SHOT, (await win.webContents.capturePage()).toPNG()); } catch (e) { console.log('SHOT FAIL', e.message); }
       }
+      await calc.stop();
       app.exit(0);
     });
   }
@@ -339,9 +431,17 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.setAboutPanelOptions({ applicationName: 'Nspire Datei-Manager', copyright: 'Dateiverwaltung für TI-Nspire-Dokumente' });
   app.whenReady().then(() => {
+    nativeTheme.themeSource = savedTheme();
     buildMenu(); createWindow();
     if (!SELFTEST_ROOT || process.env.NSPIRE_SELFTEST_CALC) calc.start();
   });
-  app.on('before-quit', () => calc.stop());
+  // Erst den Rechner freigeben, dann beenden
+  let released = false;
+  app.on('before-quit', e => {
+    rescueRecording();
+    if (released) return;
+    e.preventDefault();
+    calc.stop().then(() => { released = true; app.quit(); });
+  });
   app.on('window-all-closed', () => app.quit());
 }

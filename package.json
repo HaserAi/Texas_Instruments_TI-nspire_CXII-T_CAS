@@ -1,7 +1,7 @@
 {
   "name": "nspire-datei-manager",
   "productName": "Nspire Datei-Manager",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Datei-Manager für den TI-Nspire CX II: Dateien auf dem Computer und direkt auf dem Rechner verwalten",
   "main": "electron/main.js",
   "author": "HaserAi",
@@ -25,7 +25,7 @@
     "artifactName": "Nspire-Datei-Manager-${version}-${os}-${arch}.${ext}",
     "files": [
       "electron/**",
-      "src/index.html",
+      "src/**",
       "assets/icon.png",
       "package.json",
       "LICENSE"

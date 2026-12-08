@@ -1,0 +1,85 @@
+# Technische Notizen
+
+Was man wissen muss, bevor man an der Verbindung zum Rechner etwas ändert.
+Geprüft mit einem TI-Nspire CX II-T CAS, OS 6.30.119, unter macOS.
+
+## Aufbau
+
+```
+Oberfläche (src/)  →  preload.js  →  main.js  →  host.js  ⇢  usb-host.js → calcops.js → calc.js → nspire.js → USB
+                                                 (überwacht)  (eigener Prozess)
+```
+
+- `main.js` fasst USB nie selbst an. Hängt oder stürzt der USB-Prozess, bleibt das Fenster bedienbar.
+- `host.js` schickt alle 3 s ein Lebenszeichen; nach 15 s ohne Antwort wird der Prozess beendet und neu gestartet.
+  Nach mehr als vier Abstürzen in einer Minute wartet er 30 s.
+- Zum Beenden gibt der USB-Prozess den Rechner frei und beendet sich dann mit `SIGKILL`: beim normalen Beenden
+  stürzt die USB-Bibliothek ab, weil ihr Thread noch läuft.
+- `calc.js` führt Vorgänge einzeln aus: Tasten vor Dateien vor Bildschirm. Nach 30 s ohne Antwort gilt der Rechner
+  als hängend.
+
+## Dienste des Rechners
+
+| Dienst | Nummer | Zweck |
+|---|---|---|
+| Info | `0x4020` | Name, OS, Speicher |
+| Bildschirm | `0x4024` | 320 × 240, RGB565, lauflängenkodiert, etwa 75–100 ms pro Bild |
+| Tasten | `0x4042` | Tastendrücke |
+| Dateien | `0x4060` | Auflisten, lesen, schreiben, löschen |
+
+## Tasten
+
+Vor jedem Tastendruck steht `01 00 00 80`, danach folgen 26 Bytes mit `p[4] = 0x08`, `p[5] = 0x02`:
+
+- benannte Taste: `p[6] = code >> 16`, `p[8] = code >> 8`, `p[24] = code & 0xFF`
+- Unicode-Zeichen: `p[6]` und `p[7]` (Low-Byte zuerst)
+
+Die Codes stehen in `electron/keys.js` (Grundlage: `keysnsp.h` aus tilibs).
+
+### Fallen
+
+- **Nur eine Tasten-Verbindung offen halten.** Der Rechner startet pro Verbindung einen Thread und räumt ihn erst
+  verzögert weg. Eine Verbindung pro Taste führte zum Neustart des Rechners.
+- **`CTRL_BACK_SPACE` ist `0x00E300`.** Mit dem Code aus `keysnsp.h` (`0x00E304`) bleibt ctrl auf dem Rechner eingerastet.
+- Ein am Rechner selbst eingerastetes ctrl wirkt nicht auf Tasten, die über das Kabel kommen.
+- `CTRL_HOME` ist die Taste „doc“, `0x00E100` öffnet die Vorlagen-Auswahl.
+- Jedes neue Verbinden schließt offene Menüs und Dialoge auf dem Rechner.
+- Auf dem Startbildschirm lösen Ziffern und Buchstaben Menüpunkte aus.
+
+### Kein Mauszeiger
+
+Die Positionsfelder des Tastenpakets haben keine Wirkung, und eine eigene Zeiger-Nachricht ist nicht dokumentiert.
+`src/maus.js` bildet die Maus deshalb mit Tasten nach: In Menüs wird die blaue Markierung im Bild gesucht und mit
+Pfeiltasten zur angeklickten Zeile bewegt; Enter folgt nur, wenn sie dort angekommen ist.
+
+## Verbindung freigeben
+
+- Die App gibt den Rechner nach 8 s ohne Vorgang wieder frei (`IDLE_MS`), damit die TI-Software und andere
+  Programme ihn nutzen können.
+- `Calculator.close()` ist erst erfüllt, wenn das Gerät wirklich zu ist. libusb liefert dasselbe Geräte-Objekt erneut;
+  ein verspätetes Schließen würde sonst die nächste Verbindung treffen.
+
+## Oberfläche
+
+- Aufnahme: Chromium gibt MP4-Daten nur an Schlüsselbildern heraus, daher `videoKeyFrameIntervalDuration: 2000`.
+- macOS: Fenstermaterial (`vibrancy`) hinter einer durchsichtigen Seite; ein eigenes „Liquid Glass“ von Apple bietet
+  Electron nicht an, die Glasflächen sind mit CSS nachgebaut.
+- Die Menüleiste von macOS schickt nur Befehlsnamen an die Oberfläche; ausgeführt wird alles dort (`C` in `index.html`).
+- Ein aufwendigeres Hochrechnen des Bildes wurde ausprobiert und verworfen: Es sah schlechter aus als das
+  jetzige Glätten.
+
+## Testen
+
+| Befehl | Braucht Rechner | Prüft |
+|---|---|---|
+| `npm test` | nein | Dateibefehle, Formel → Tasten, Tastenfeld-Definition, Erkennung der TI-Software |
+| `npm run test:calc` | ja | Übertragungen; hinterlässt auf dem Rechner eine Meldung „Document Deleted“ |
+| `npm run test:usb` | ja | Freigabe des Anschlusses, Abbrüche |
+
+Tests mit Tastendrücken nur durchführen, wenn auf dem Rechner kein ungespeichertes Dokument offen ist.
+
+## Nicht getestet
+
+- Windows mit angeschlossenem Rechner
+- Abziehen des Kabels während einer Aufnahme
+- Aufnahme bei minimiertem Fenster

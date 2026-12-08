@@ -3,7 +3,9 @@
 Eigene App für **macOS und Windows**, mit der du TI-Nspire-Dateien (`.tns` usw.) verwaltest:
 auf dem Computer **und direkt auf dem Rechner** über USB.
 Gedacht für den **TI-Nspire CX II-T CAS** (funktioniert mit allen CX-II-Modellen).
-Die Oberfläche ist an die alte *TI-Nspire Computer Link Software* angelehnt.
+Die Oberfläche passt sich dem System an: auf dem Mac mit durchscheinender Seitenleiste, Glasflächen und den Menüs
+oben am Bildschirm, in Hell oder Dunkel (automatisch, oder fest unter *Darstellung → Erscheinungsbild*; unter
+Windows im Menü *Ansicht*). Die Akzentfarbe kommt aus den Systemeinstellungen.
 
 ## Installieren
 
@@ -48,9 +50,37 @@ Danach erkennt die App den Rechner. Hinweis: Damit wird der Treiber der TI-Softw
 den Rechner wieder mit der TI-Software verbinden, im Geräte-Manager beim Gerät *Treiber → Gerät deinstallieren*
 wählen (mit Haken bei „Treibersoftware löschen“) und das Kabel neu einstecken.
 
+## Rechner steuern
+
+Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T):
+
+- **Live-Bildschirm** des Rechners, in der Anzeige geglättet vergrößert (abschaltbar mit „glätten“).
+  „Bild kopieren“ und „Bild speichern“ liefern 1280 × 960 Pixel. Der Rechner selbst zeigt unverändert 320 × 240.
+- **Aufnehmen:** Video des Bildschirms (MP4, 1280 × 960, ohne Ton); beim Stoppen wählst du, wohin es gespeichert wird.
+- **Maus und Trackpad:** Klick auf einen Menüpunkt oder eine Listenzeile wählt ihn aus, Ziehen und Scrollen wirken
+  wie die Pfeiltasten, Rechtsklick öffnet das Kontextmenü. Sonst ist ein Klick der Touchpad-Klick.
+- **Tastenfeld** wie auf dem Rechner, mit den roten ctrl-Funktionen. trig, π, ?!, ∞β° und Vorlagen öffnen
+  eine Auswahl in der App.
+  **ctrl/shift der Computertastatur** gelten dafür mit: halten und klicken; ctrl kurz antippen rastet es ein.
+- **Tippen mit der Computertastatur:** auf den Bildschirm klicken. Enter, Escape, Tab, Pfeile und Löschtaste
+  entsprechen den Tasten des Rechners; ⌘C/⌘X/⌘Z (Windows: Strg) wirken wie ctrl auf dem Rechner.
+- **Formel schreiben:** Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und
+  Vorzeichen richtig gesetzt (z. B. `x=(-b+√(b^2-4ac))/(2a)`), im Modus *Text* wird genau so getippt (für Notes).
+  Häufige Formeln lassen sich mit „Merken“ speichern.
+
+Gut zu wissen:
+
+- Getippt wird dort, wo der Rechner gerade steht – vorher also das passende Feld öffnen (z. B. Scratchpad oder Notes,
+  in Notes mit „Mathe-Feld“ ein Rechenfeld einfügen). Auf dem Startbildschirm würden Ziffern Menüpunkte auslösen.
+- Der Rechner nimmt über das Kabel nur Tasten an, keinen Mauszeiger. Klicken auf Symbole, in Graphen oder auf
+  Dialogknöpfe geht deshalb nicht direkt – dort mit tab, Pfeilen und Enter.
+- Nicht über das Kabel möglich sind die roten Funktionen „?“ (über trig) und „capture“.
+- Wird das Kabel gezogen, bricht das Tippen ab. Nichts wird später nachgeholt oder doppelt gesendet.
+
 ## Funktionen
 
-- Ordnerbaum mit **Computer** (Standard: `Dokumente/TI-Nspire CX`) und **Rechner**
+- Ordnerbaum mit **Computer** (Standard: `Dokumente/TI-Nspire CX`) und **Rechner**; geöffnete Ordner zeigen auch ihre Dateien
+- Feste Leiste oben mit allen Dateifunktionen; beim Darüberfahren erscheinen Erklärung und Tastenkürzel
 - Dateiliste mit Name, Typ, Größe, Datum; Sortieren und Suchen
 - Verschieben per Ziehen und Ablegen (Mac: ⌥, Windows: Strg gedrückt = kopieren)
 - Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
@@ -75,19 +105,27 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 | Datei | Inhalt |
 |---|---|
 | `src/index.html` | Komplette Oberfläche (HTML/CSS/JS). Im Browser geöffnet läuft sie im Demo-Modus. |
+| `src/steuern.js` | Ansicht „Rechner steuern“ |
+| `src/tasten.js` · `src/maus.js` · `src/bild.js` | Tastenfeld · Maus/Trackpad · Vergrößern und Aufnahme |
 | `electron/main.js` | Dateibefehle auf dem Computer, Fenster, Weiterleitung an den Rechner |
+| `electron/host.js` | Startet und überwacht den USB-Hintergrundprozess |
+| `electron/usb-host.js`, `electron/calcops.js` | USB-Hintergrundprozess und seine Befehle |
+| `electron/keys.js` | Tasten des Rechners, Text → Tastendrücke |
 | `electron/calc.js` | Rechner-Verbindung verwalten, Übertragungen Computer ⇄ Rechner |
 | `electron/nspire.js` | USB-Protokoll des TI-Nspire CX II (Portierung aus [libnspire](https://github.com/Vogtinator/libnspire)) |
 | `electron/preload.js` | Sichere Verbindung zwischen Oberfläche und Dateibefehlen |
 | `.github/workflows/build.yml` | Baut die Installer automatisch auf GitHub |
 
+Hintergründe zur USB-Verbindung und bekannte Fallen: [docs/TECHNIK.md](docs/TECHNIK.md).
+Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md).
+
 ## Neue Version veröffentlichen
 
-Version in `package.json` erhöhen, dann:
+Version in `package.json` erhöhen und `CHANGELOG.md` ergänzen, dann:
 
 ```bash
-git tag v1.1.2
-git push origin v1.1.2
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 GitHub baut dann die Installer für Mac und Windows und legt ein neues Release an.

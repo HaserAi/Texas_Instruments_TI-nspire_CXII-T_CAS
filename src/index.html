@@ -4,118 +4,322 @@
 <meta charset="utf-8">
 <title>Nspire Datei-Manager</title>
 <style>
+/* ---------- Farben: Hell und Dunkel folgen dem System (oder der Wahl unter „Ansicht“) ---------- */
 :root{
-  --bg:#e9eef5; --panel:#fff; --line:#9fb2c8; --line2:#d0d9e4;
-  --tb1:#fbfcfe; --tb2:#d9e3f0; --hdr1:#f8fafc; --hdr2:#e1e8f1;
-  --sel:#cce2f8; --selb:#7aa3d2; --hover:#e7f0fb; --text:#1b2533; --muted:#5d6b7d;
-  --accent:#2a5d9f;
+  color-scheme:light dark;
+  --accent:#007aff; --on-accent:#fff; --text:#1d1d1f; --muted:#6e6e73; --faint:#a1a1a6;
+  --win:#ececef; --content:#fff; --stripe:rgba(0,0,0,.028);
+  --sep:rgba(0,0,0,.1); --fill:rgba(118,118,128,.1); --fill2:rgba(118,118,128,.2);
+  --glass:rgba(255,255,255,.55); --glass2:rgba(252,252,253,.78); --side:rgba(255,255,255,.5);
+  --rim:rgba(255,255,255,.9); --edge:rgba(0,0,0,.09); --seg:#fff;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.09);
+  --shadow2:0 2px 8px rgba(0,0,0,.08),0 18px 48px rgba(0,0,0,.22);
+  --danger:#d70015; --warn:#a14d00;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --text:#f5f5f7; --muted:#a1a1a6; --faint:#6e6e73;
+    --win:#262628; --content:#1c1c1e; --stripe:rgba(255,255,255,.032);
+    --sep:rgba(255,255,255,.11); --fill:rgba(118,118,128,.22); --fill2:rgba(118,118,128,.38);
+    --glass:rgba(80,80,88,.38); --glass2:rgba(44,44,48,.78); --side:rgba(70,70,78,.24);
+    --rim:rgba(255,255,255,.14); --edge:rgba(0,0,0,.55); --seg:rgba(255,255,255,.2);
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.35);
+    --shadow2:0 2px 10px rgba(0,0,0,.35),0 20px 56px rgba(0,0,0,.6);
+    --danger:#ff6961; --warn:#ffb340;
+  }
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:12px/1.35 "Segoe UI",Tahoma,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text);background:var(--bg);
-  display:flex;flex-direction:column;overflow:hidden;cursor:default;-webkit-user-select:none;user-select:none}
-button{font:inherit;color:inherit}
-svg.ic{width:16px;height:16px;flex:none}
+body{font:12.5px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--text);background:var(--win);
+  overflow:hidden;cursor:default;-webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
+body.mac{background:transparent}   /* dahinter liegt das Fenstermaterial von macOS */
+button,input,select,textarea{font:inherit;color:inherit}
+input[type=checkbox]{accent-color:var(--accent)}
+svg.ic{width:17px;height:17px;flex:none}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-thumb{background:var(--fill2);border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
 
-/* Menüleiste */
-#menubar{display:flex;gap:1px;padding:2px 4px;background:linear-gradient(#fdfdfe,#eef2f8);border-bottom:1px solid var(--line2)}
-.mb{padding:2px 9px;border:1px solid transparent;border-radius:2px}
-.mb:hover,.mb.open{background:var(--sel);border-color:var(--selb)}
+/* ---------- Glas: Unschärfe, Lichtkante, weicher Schatten ---------- */
+.glass,.menu,.dlg,.pick,#toast,#tip{
+  background:var(--glass2);-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);
+  border:.5px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 .5px var(--rim),var(--shadow);
+}
+.glass{background:var(--glass)}
 
-/* Werkzeugleiste */
-#toolbar{display:flex;align-items:stretch;gap:2px;padding:4px 6px;background:linear-gradient(var(--tb1),var(--tb2));border-bottom:1px solid var(--line)}
-.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;padding:3px 5px;
-  border:1px solid transparent;border-radius:3px;background:none;font-size:11px}
-.tb svg{width:24px;height:24px}
-.tb:hover:not(:disabled){border-color:var(--selb);background:linear-gradient(#f5faff,#d5e7fb)}
-.tb:active:not(:disabled){background:linear-gradient(#cfe2f8,#e6f1fd)}
-.tb:disabled{opacity:.38}
-.tsep{width:1px;margin:3px 4px;background:var(--line);box-shadow:1px 0 #fff}
+/* ---------- Aufbau: schwebende Seitenleiste links, Inhalt rechts ---------- */
+body{display:grid;grid-template-columns:auto 8px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
+  grid-template-areas:"menu menu menu" "side split bar" "side split task" "side split list" "side split addr" "side split status"}
+#menubar{grid-area:menu}
+#toolbar{grid-area:bar}
+#taskbar{grid-area:task}
+#main{display:contents}
+#side{grid-area:side}
+#split{grid-area:split}
+#content{grid-area:list}
+#addr{grid-area:addr}
+#status{grid-area:status}
+body.mac #menubar{display:none}   /* macOS hat die Menüs oben am Bildschirm */
+#toolbar,#taskbar,#content,#addr,#status{background:var(--content)}
+#toolbar,#taskbar,#addr,#status{border-left:.5px solid var(--sep)}
+#content{border-left:.5px solid var(--sep)}
+
+/* Menüleiste (nur Windows) */
+#menubar{display:flex;gap:2px;padding:4px 8px 0}
+.mb{padding:3px 10px;border-radius:7px}
+.mb:hover,.mb.open{background:var(--fill)}
+
+/* ---------- Werkzeugleiste ---------- */
+#toolbar{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;min-width:0}
+body.mac #toolbar,body.mac .dragbar{-webkit-app-region:drag}
+button,input,select,textarea,label,.crumb,.menu,.modal,.pick,#toast{-webkit-app-region:no-drag}
+.cap{display:flex;align-items:center;gap:1px;padding:3px;border-radius:999px;flex:none}
+.tb{display:flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0;border:0;border-radius:999px;background:none}
+.tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tb:hover:not(:disabled){background:var(--fill)}
+.tb:active:not(:disabled){background:var(--fill2);transform:scale(.94)}
+.tb:disabled{opacity:.3}
+.csp{width:1px;height:16px;margin:0 4px;background:var(--sep)}
+#chdr{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chdr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted)}
+#search{width:180px;min-width:0;flex:0 1 180px;height:32px;padding:0 12px 0 30px;border:.5px solid var(--edge);border-radius:999px;outline:none;
+  background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5' fill='none' stroke='%238e8e93' stroke-width='1.6'/%3E%3Cpath d='M10 10l4 4' stroke='%238e8e93' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") 11px center/13px no-repeat}
+#search:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 40%,transparent)}
+/* Hauptaktion: Rechner steuern */
+.tb.prime{flex:none;width:auto;height:34px;gap:8px;padding:0 17px 0 14px;font-weight:600;font-size:13px;white-space:nowrap;color:var(--on-accent);
+  background:linear-gradient(color-mix(in srgb,var(--accent) 82%,#fff),var(--accent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 .5px rgba(255,255,255,.25),0 4px 14px color-mix(in srgb,var(--accent) 45%,transparent)}
+.tb.prime:hover:not(:disabled){background:linear-gradient(color-mix(in srgb,var(--accent) 70%,#fff),color-mix(in srgb,var(--accent) 92%,#fff))}
+.tb.prime:active:not(:disabled){background:var(--accent);transform:scale(.97)}
+.tb.prime:disabled{opacity:1;color:var(--muted);background:var(--fill);box-shadow:inset 0 0 0 .5px var(--edge)}
 .grow{flex:1}
-#search{align-self:center;width:200px;padding:4px 8px 4px 24px;border:1px solid var(--line);border-radius:2px;font:inherit;
-  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5' fill='none' stroke='%23667' stroke-width='1.5'/%3E%3Cpath d='M10 10l4 4' stroke='%23667' stroke-width='1.6'/%3E%3C/svg%3E") 6px center/12px no-repeat}
-#search:focus{outline:none;border-color:var(--accent)}
+@media (max-width:860px){.tb.prime span{display:none}.tb.prime{padding:0 14px}}
 
-/* Adressleiste */
-#addr{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#f2f5f9;border-bottom:1px solid var(--line2)}
-#addr .lbl{color:var(--muted)}
-#crumbs{flex:1;display:flex;align-items:center;height:24px;padding:0 4px;background:#fff;border:1px solid var(--line);overflow:hidden;white-space:nowrap}
-.crumb{display:flex;align-items:center;gap:4px;padding:1px 5px;border:1px solid transparent;border-radius:2px}
-.crumb:hover{background:var(--hover);border-color:var(--selb)}
-.csep{color:#8494a8;padding:0 1px}
+/* ---------- Aufgabenleiste: alle Dateifunktionen, immer sichtbar ---------- */
+#taskbar{display:flex;align-items:center;gap:8px;padding:0 12px 8px;min-width:0}
+#taskbar .tb{width:36px;height:28px}
+#content{display:flex;flex-direction:column;min-width:0;min-height:0}
+#tip{position:fixed;z-index:120;max-width:260px;padding:7px 11px;border-radius:10px;pointer-events:none;line-height:1.4}
+#tip b{display:flex;justify-content:space-between;gap:14px}
+#tip b span{font-weight:400;color:var(--muted)}
+#tip div{color:var(--muted);font-size:11.5px}
+#tip[hidden]{display:none}
 
-/* Hauptbereich */
-#main{flex:1;display:flex;min-height:0;padding:6px}
-.pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);min-width:0}
-.phdr{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;font-weight:600;color:#26415f;
-  background:linear-gradient(var(--hdr1),var(--hdr2));border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden}
-#side{width:240px;flex:none}
-#split{width:6px;flex:none;cursor:col-resize}
-#content{flex:1}
-#tree{flex:1;overflow:auto;padding:3px 0}
-.node{display:flex;align-items:center;gap:4px;height:21px;padding-right:8px;white-space:nowrap;border:1px solid transparent;margin:0 3px}
-.node:hover{background:var(--hover)}
-.node.cur{background:var(--sel);border-color:var(--selb)}
-.tw{width:12px;flex:none;text-align:center;color:#55657a;font-size:10px}
+/* ---------- Seitenleiste ---------- */
+#side{display:flex;flex-direction:column;width:230px;min-height:0;margin:8px 0 8px 8px;border-radius:18px;background:var(--side);
+  border:.5px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 .5px var(--rim),var(--shadow);overflow:hidden}
+body:not(.mac) #side{margin-top:6px}
+.dragbar{height:14px;flex:none}
+body.mac .dragbar{height:46px}   /* Platz für die Ampelknöpfe */
+#split{cursor:col-resize}
+#tree{flex:1;overflow:auto;padding:0 8px 8px}
+.node{display:flex;align-items:center;gap:6px;height:28px;padding-right:8px;white-space:nowrap;border-radius:8px}
+.node svg.ic{color:var(--accent)}
+.node:hover{background:var(--fill)}
+.node.cur{background:var(--fill2);font-weight:600}
+.node.picked{background:var(--accent);color:var(--on-accent)}
+.tnone{height:22px;color:var(--faint);font-size:11.5px;line-height:22px}
+.tw{width:12px;flex:none;text-align:center;color:var(--muted);font-size:15px;line-height:1}
+.tw span{display:block;transition:transform .15s}
+.tw.open span{transform:rotate(90deg)}
 .nm{overflow:hidden;text-overflow:ellipsis}
-
-/* Dateiliste */
-#listwrap{flex:1;overflow:auto;position:relative}
-.grid{display:grid;grid-template-columns:minmax(220px,1fr) 170px 90px 140px}
-#lhdr{position:sticky;top:0;z-index:2;background:linear-gradient(var(--hdr1),var(--hdr2));border-bottom:1px solid var(--line2)}
-#lhdr div{padding:4px 8px;border-right:1px solid var(--line2);white-space:nowrap}
-#lhdr div:hover{background:linear-gradient(#f3f8fe,#d9e8f8)}
-#lhdr .num,.row .num{text-align:right}
-.arrow{color:var(--accent);font-size:9px;margin-left:4px}
-.row{height:22px;align-items:center;border:1px solid transparent;margin:0 2px}
-.row:hover{background:var(--hover)}
-.row.sel{background:var(--sel);border-color:var(--selb)}
-.row.cut{opacity:.45}
-.row .c{padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
-.row .c.name{display:flex;align-items:center;gap:6px;color:var(--text)}
-.row input,.node input{font:inherit;padding:1px 3px;border:1px solid var(--accent);outline:none;width:100%;min-width:120px}
-#empty{padding:40px 20px;text-align:center;color:var(--muted)}
-.tsec{margin:8px 6px 2px;padding:2px 4px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6b7b90;border-bottom:1px solid var(--line2)}
-.tsec:first-child{margin-top:2px}
-.tinfo{margin:3px 8px 3px 22px;color:var(--muted);font-size:11.5px;line-height:1.4;-webkit-user-select:text;user-select:text}
-.tinfo.err{color:#a03a2a}
+.tsec{margin:14px 8px 4px;font-size:11px;font-weight:700;color:var(--muted)}
+.tsec:first-child{margin-top:0}
+.tinfo{margin:3px 8px 3px 20px;color:var(--muted);font-size:11.5px;line-height:1.45;-webkit-user-select:text;user-select:text}
+.tinfo.err{color:var(--danger)}
 .tinfo a{color:var(--accent);cursor:pointer;text-decoration:underline}
-.spin{display:inline-block;width:10px;height:10px;margin-right:5px;border:2px solid #b9c7d8;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+
+/* ---------- Dateiliste ---------- */
+#listwrap{flex:1;overflow:auto;position:relative;padding-bottom:8px;border-top:.5px solid var(--sep)}
+.grid{display:grid;grid-template-columns:minmax(190px,1fr) 150px 92px 138px}
+@media (max-width:980px){.grid{grid-template-columns:minmax(130px,1fr) 142px 90px 136px}#side{max-width:220px}#search{flex-basis:130px}}
+#lhdr{position:sticky;top:0;z-index:2;padding:0 8px;background:color-mix(in srgb,var(--content) 72%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:.5px solid var(--sep)}
+#lhdr div{padding:5px 8px;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+#lhdr div + div{border-left:.5px solid var(--sep)}
+#lhdr div:hover{color:var(--text)}
+#lhdr .num,.row .num{text-align:right}
+.arrow{font-size:8px;margin-left:5px}
+#rows{padding:4px 8px 0}
+.row{height:26px;align-items:center;border-radius:7px}
+.row:nth-child(even){background:var(--stripe)}
+.row .c{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.row .c.name{display:flex;align-items:center;gap:7px;color:var(--text)}
+.row.sel{background:var(--accent)}
+.row.sel .c,.row.sel .c.name{color:var(--on-accent)}
+body.inactive .row.sel{background:var(--fill2)}
+body.inactive .row.sel .c{color:var(--muted)}
+body.inactive .row.sel .c.name{color:var(--text)}
+.row.cut{opacity:.45}
+.row input,.node input{color:var(--text);background:var(--content);padding:1px 5px;border:0;border-radius:5px;outline:none;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent);width:100%;min-width:120px}
+#empty{padding:48px 20px;text-align:center;color:var(--muted)}
+.spin{display:inline-block;width:10px;height:10px;margin-right:5px;border:2px solid var(--fill2);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
 @keyframes sp{to{transform:rotate(360deg)}}
 body.busy,body.busy *{cursor:progress !important}
-.drop{background:#d9f0d9 !important;outline:1px dashed #3b8a3b;outline-offset:-2px}
+.drop{background:color-mix(in srgb,var(--accent) 18%,transparent) !important;outline:2px solid var(--accent);outline-offset:-2px}
 #listwrap.drop{outline-offset:-4px}
 
-/* Statusleiste */
-#status{display:flex;gap:16px;padding:3px 10px;background:linear-gradient(#f3f6fa,#e2e9f2);border-top:1px solid var(--line);color:#38485c;white-space:nowrap}
+/* ---------- Pfad- und Statuszeile ---------- */
+#addr{display:flex;align-items:center;height:28px;padding:0 10px;border-top:.5px solid var(--sep);min-width:0}
+#crumbs{flex:1;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--muted)}
+.crumb{display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px}
+.crumb svg.ic{width:14px;height:14px}
+.crumb:hover{background:var(--fill);color:var(--text)}
+.csep{color:var(--faint);padding:0 1px;font-size:13px}
+#status{display:flex;gap:16px;height:24px;align-items:center;padding:0 16px 4px;color:var(--muted);font-size:11.5px;white-space:nowrap;min-width:0}
 #status .r{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
-.demo{color:#a14d00;font-weight:600}
+.demo{color:var(--warn);font-weight:600}
 
-/* Menüs */
-.menu{position:fixed;z-index:50;min-width:230px;padding:2px;background:#fbfcfd;border:1px solid #8c9cb1;box-shadow:2px 3px 9px rgba(0,0,0,.25)}
-.mi{display:flex;justify-content:space-between;gap:24px;padding:4px 14px 4px 26px;border:1px solid transparent;white-space:nowrap}
-.mi:hover:not(.dis){background:var(--sel);border-color:var(--selb)}
-.mi.dis{color:#a2abb7}
+/* ---------- Menüs ---------- */
+.menu{position:fixed;z-index:50;min-width:230px;padding:5px;border-radius:13px;box-shadow:inset 0 1px 0 var(--rim),var(--shadow2)}
+.mi{display:flex;justify-content:space-between;gap:24px;padding:4px 10px 4px 14px;border-radius:8px;white-space:nowrap}
+.mi:hover:not(.dis){background:var(--accent);color:var(--on-accent)}
+.mi.dis{color:var(--faint)}
 .mi .k{color:var(--muted)}
-.msep{height:1px;margin:3px 2px 3px 24px;background:var(--line2)}
+.mi.dis .k{color:var(--faint)}
+.mi:hover:not(.dis) .k{color:var(--on-accent)}
+.msep{height:1px;margin:5px 12px;background:var(--sep)}
 
-/* Dialoge */
-.modal{position:fixed;inset:0;z-index:100;background:rgba(20,30,45,.18);display:flex;align-items:center;justify-content:center}
-.dlg{min-width:340px;max-width:520px;background:#f4f6f9;border:1px solid #4f6f99;box-shadow:0 8px 30px rgba(0,0,0,.35)}
-.dt{padding:6px 10px;color:#fff;font-weight:600;background:linear-gradient(#5b8fd0,#2f62a6)}
-.db{padding:16px 16px 8px;line-height:1.5;-webkit-user-select:text;user-select:text}
+/* ---------- Dialoge ---------- */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;animation:fade .15s ease-out}
+.dlg{min-width:340px;max-width:520px;padding:20px 22px 18px;border-radius:22px;box-shadow:inset 0 1px 0 var(--rim),var(--shadow2);animation:pop .2s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+.dt{font-size:15px;font-weight:700;margin-bottom:10px}
+.db{line-height:1.5;-webkit-user-select:text;user-select:text}
+.db small{color:var(--muted)}
 .db table{border-collapse:collapse}
 .db td{padding:2px 14px 2px 0}
-.db kbd{font:11px ui-monospace,Menlo,monospace;padding:1px 5px;border:1px solid #b4c0cf;border-radius:3px;background:#fff}
-.dbt{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px 14px}
-.btn{min-width:84px;padding:4px 12px;border:1px solid #8193ab;border-radius:3px;background:linear-gradient(#fff,#e3e9f1)}
-.btn:hover{border-color:#3c78c3;background:linear-gradient(#f5faff,#d2e5fa)}
-.btn.pri{border-color:#3c78c3}
-.btn:focus{outline:1px dotted #333;outline-offset:-4px}
+.db kbd{font:11px ui-monospace,Menlo,monospace;padding:1px 6px;border-radius:5px;background:var(--fill)}
+.dbt{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.btn{min-width:84px;padding:5px 14px;border:0;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--edge),inset 0 1px 0 var(--rim)}
+.btn:hover{background:var(--fill2)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--accent);color:var(--on-accent);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.pri:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+.btn:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:1px}
 
-#toast{position:fixed;right:16px;bottom:34px;z-index:90;max-width:420px;padding:8px 14px;background:#2a3b52;color:#fff;border-radius:3px;
-  box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
-#toast.show{opacity:1;transform:none}
+#toast{position:fixed;left:50%;bottom:66px;z-index:90;max-width:460px;width:max-content;padding:9px 18px;border-radius:999px;font-weight:500;
+  box-shadow:inset 0 1px 0 var(--rim),var(--shadow2);opacity:0;transform:translate(-50%,10px) scale(.96);transition:.25s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- Rechner steuern ---------- */
+body.ctl{display:flex;flex-direction:column}
+body.ctl #menubar{flex:none}
+body.ctl #toolbar,body.ctl #taskbar,body.ctl #addr,body.ctl #main,body.ctl #status{display:none}
+#control{flex:1;display:flex;gap:8px;min-height:0;padding:8px}
+#control[hidden]{display:none}
+.pane{display:flex;flex-direction:column;min-width:0;border-radius:18px;border:.5px solid var(--edge);overflow:hidden;
+  box-shadow:inset 0 1px 0 var(--rim),var(--shadow)}
+.phdr{display:flex;align-items:center;gap:8px;height:48px;flex:none;padding:0 10px;font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden}
+.phdr .btn{min-width:0;padding:5px 12px;font-size:12.5px;font-weight:500;white-space:nowrap;flex:none}
+#screenpane{flex:1;min-width:0;background:var(--content)}
+body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
+#screenpane .phdr label{white-space:nowrap}
+#ctltitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:1060px){#ctltitle{display:none}#screenpane .phdr .btn{padding:5px 9px}}
+@media (max-width:900px){#screenpane .phdr{gap:5px;padding-right:8px}#screenpane .phdr .wide{display:none}#screenpane .phdr .verb::first-letter{text-transform:uppercase}#screenpane .phdr .verb{display:inline-block}}
+#screenarea{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;padding:12px;container-type:size;
+  background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%)}
+#screenbox{cursor:pointer;touch-action:none;position:relative;width:min(100cqw - 36px,(100cqh - 76px) * 4 / 3);aspect-ratio:4/3;background:#000;
+  border:9px solid #101114;border-radius:18px;box-sizing:content-box;box-shadow:0 0 0 .5px var(--rim),var(--shadow2);transition:box-shadow .15s}
+#screenbox.focus{box-shadow:0 0 0 3px var(--accent),var(--shadow2)}
+#screen{display:block;width:100%;height:100%;border-radius:9px}
+#screenbox.stale #screen{opacity:.25}
+#screenmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;font-size:13px}
+#screenmsg[hidden]{display:none}
+#kbd{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}
+.hint{color:var(--muted);text-align:center;font-size:12px}
+#screenbox:not(.focus) ~ .hint .on,#screenbox.focus ~ .hint .off{display:none}
+.ripple{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #ffb300;border-radius:50%;pointer-events:none;animation:ripple .45s ease-out forwards}
+@keyframes ripple{from{transform:scale(.3);opacity:1}to{transform:scale(1.3);opacity:0}}
+.phdr label{display:flex;align-items:center;gap:4px;font-weight:500;font-size:12.5px}
+#rec.on{background:#e0383e;color:#fff;font-variant-numeric:tabular-nums}
+#tools{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--side)}
+/* Umschalter wie ein Segment-Regler */
+#tabs{justify-content:center}
+#tabs .seg{display:flex;padding:3px;border-radius:999px;background:var(--fill);-webkit-app-region:no-drag}
+#tabs button{height:26px;padding:0 16px;border:0;border-radius:999px;background:none;font-size:12.5px;font-weight:500}
+#tabs button.on{background:var(--seg);font-weight:600;box-shadow:inset 0 1px 0 var(--rim),0 1px 4px rgba(0,0,0,.18)}
+
+/* Tastenfeld wie auf dem Rechner; alles in em, damit es sich der Fenstergröße anpasst */
+#padwrap{flex:1;min-height:0;container-type:size;display:flex;justify-content:center;align-items:flex-start;padding:6px;overflow:auto}
+#padwrap[hidden],#fbox[hidden]{display:none}
+#pad{flex:none;box-shadow:0 0 0 .5px var(--rim),var(--shadow);width:30em;font-size:max(6.5px,min(100cqw / 30,100cqh / 51));background:#0c0d10;border-radius:1.6em;padding:1em 1.1em 1.3em}
+#pad button{font:inherit;font-weight:700;color:#14161a;background:#fff;border:1px solid #c9cdd4;border-radius:.55em;padding:0;white-space:nowrap;overflow:hidden;min-width:0;width:100%;cursor:pointer}
+#pad button:hover{background:#d9e8fb}
+#pad button:active{background:#9fc2ee;transform:translateY(1px)}
+#pad button.dark{background:#50545c;border-color:#c9cdd4;color:#fff}
+#pad button.dark:hover{background:#62708a}
+#pad button.on{background:#ffd54a;border-color:#ffd54a;color:#14161a}
+#pad button.ctrlkey{background:#e0555c;border-color:#e0555c;color:#fff}
+#pad button.ctrlkey.on{background:#ffd54a;color:#14161a}
+#pad button svg{width:1.7em;height:1.35em;vertical-align:middle}
+#pad .red{display:block;height:1.35em;line-height:1.35em;font-size:.82em;color:#ef6a70;text-align:center;white-space:nowrap;font-weight:600}
+#pad.ctrl .red{color:#ffd54a}
+.kw{min-width:0}
+.ktop{display:grid;grid-template-columns:6.2em 1fr 6.2em;gap:.4em}
+.kcol{display:flex;flex-direction:column;justify-content:space-between;gap:.2em}
+.kcol button{height:2.7em;font-size:1.05em}
+.touch{position:relative}
+.touch .face{position:absolute;left:1.7em;right:1.7em;top:1.4em;bottom:1.4em;background:#fff;border-radius:2em}
+#pad .face button{position:absolute;width:3.6em;height:3em;border:0;background:none}
+#pad .face button:hover{background:#d9e8fb}
+#pad .face .t-up{top:.1em;left:calc(50% - 1.8em)}
+#pad .face .t-down{bottom:.1em;left:calc(50% - 1.8em)}
+#pad .face .t-left{left:.1em;top:calc(50% - 1.5em)}
+#pad .face .t-right{right:.1em;top:calc(50% - 1.5em)}
+#pad .face .t-click{left:calc(50% - 2.1em);top:calc(50% - 2.1em);width:4.2em;height:4.2em;border:2px solid #14161a;border-radius:1em;font-size:1em}
+.tred{position:absolute;width:2.4em}
+.tred.r-up{top:0;left:calc(50% - 1.2em)}
+.tred.r-down{bottom:0;left:calc(50% - 1.2em)}
+.tred.r-left{left:-.4em;top:calc(50% - .7em)}
+.tred.r-right{right:-.4em;top:calc(50% - .7em)}
+#pad .face .t-click .red{height:1.4em;line-height:1.4em;color:#d9474e}
+.kmid{display:grid;grid-template-columns:6.2em 1fr 1fr 1fr 6.2em;column-gap:.75em;row-gap:.2em;margin-top:.7em;align-items:end}
+.kmid button{height:2.7em;font-size:1.1em}
+.kmid button.dark{font-size:1.35em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1px}
+#pad .pair .kw:first-child button{border-radius:.55em 0 0 .55em}
+#pad .pair .kw:last-child button{border-radius:0 .55em .55em 0}
+#pad button.pi{font-family:'Times New Roman',serif;font-size:1.25em}
+#pad button.small{font-size:.75em;height:3.96em}
+.kabc{display:grid;grid-template-columns:repeat(9,1fr);column-gap:.55em;row-gap:.5em;margin-top:1.1em}
+.kabc .red{display:none}
+.kabc button{height:2.2em;font-size:.95em}
+.pick{position:fixed;z-index:90;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;max-height:70vh;overflow:auto;box-shadow:inset 0 1px 0 var(--rim),var(--shadow2)}
+.pick.grid{display:grid;grid-template-columns:repeat(5,34px)}
+.pick button{font-size:14px;padding:4px 12px;border:0;border-radius:8px;background:var(--fill);text-align:center}
+.pick.grid button{padding:4px 0}
+.pick button:hover{background:var(--accent);color:var(--on-accent)}
+
+#fbox{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 12px 12px}
+#formula{width:100%;height:76px;flex:none;resize:vertical;padding:8px 10px;border:.5px solid var(--edge);border-radius:12px;background:var(--content);
+  font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
+#formula:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frow .btn{min-width:0}
+.btn:disabled{opacity:.4;pointer-events:none}
+#fmode{padding:3px 6px;border-radius:8px;border:.5px solid var(--edge);background:var(--fill)}
+#finfo{color:var(--muted);min-height:16px}
+#finfo.err{color:var(--danger)}
+#fprog{width:100%;height:8px;accent-color:var(--accent)}
+#flist{border-top:.5px solid var(--sep);padding-top:6px}
+.fitem{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fitem:hover{background:var(--fill)}
+.fitem .nm{flex:1;white-space:nowrap}
+.fitem .x{border:0;background:none;color:var(--muted);font-size:14px}
+.fempty{color:var(--muted)}
+@media (max-width:900px){#tools{width:290px}}
+
+/* Windows und „Transparenz reduzieren“: ruhige, deckende Flächen */
+@media (prefers-reduced-transparency:reduce){
+  body.mac{background:var(--win)}
+  .glass,.menu,.dlg,.pick,#toast,#lhdr{background:var(--content);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #side,#tools{background:var(--win)}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:0s !important;transition:none !important}}
 </style>
 </head>
 <body>
@@ -123,36 +327,28 @@ body.busy,body.busy *{cursor:progress !important}
 <div id="menubar"></div>
 
 <div id="toolbar">
-  <button class="tb" data-cmd="back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="#2a5d9f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Zurück</button>
-  <button class="tb" data-cmd="up"><svg viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" fill="none" stroke="#2a5d9f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Nach oben</button>
-  <div class="tsep"></div>
-  <button class="tb" data-cmd="newFolder"><svg viewBox="0 0 24 24"><path d="M2.5 5h6l2 2h9.5v12h-17.5z" fill="#fcd268" stroke="#c9952a"/><path d="M15 10.5v6M12 13.5h6" stroke="#2f8a2f" stroke-width="2.2" stroke-linecap="round"/></svg>Neuer Ordner</button>
-  <button class="tb" data-cmd="rename"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19z" fill="#f2c56b" stroke="#8a6a2a"/><path d="M15.5 5l3.5 3.5" stroke="#d05050" stroke-width="2.4"/><path d="M4 20l1-4.5 3.5 3.5z" fill="#333"/></svg>Umbenennen</button>
-  <button class="tb" data-cmd="trash"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7z" fill="#e8edf3" stroke="#4d5d72"/><path d="M4.5 7h15M9.5 4.5h5" stroke="#4d5d72" stroke-width="1.6" stroke-linecap="round"/><path d="M10 10v7M14 10v7" stroke="#c23b3b" stroke-width="1.5"/></svg>Löschen</button>
-  <div class="tsep"></div>
-  <button class="tb" data-cmd="cut"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="3" fill="none" stroke="#2a5d9f" stroke-width="1.8"/><circle cx="17" cy="17.5" r="3" fill="none" stroke="#2a5d9f" stroke-width="1.8"/><path d="M9 15.5L17 3.5M15 15.5L7 3.5" stroke="#4d5d72" stroke-width="1.8"/></svg>Ausschneiden</button>
-  <button class="tb" data-cmd="copy"><svg viewBox="0 0 24 24"><path d="M4 3.5h9v12H4z" fill="#fff" stroke="#4d6d96"/><path d="M10 8.5h9v12h-9z" fill="#eaf2fc" stroke="#2a5d9f"/></svg>Kopieren</button>
-  <button class="tb" data-cmd="paste"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v16H5z" fill="#d9b47a" stroke="#8a6a2a"/><path d="M9 3h6v3H9z" fill="#8a95a5"/><path d="M8.5 9h10v10h-10z" fill="#fff" stroke="#2a5d9f"/></svg>Einfügen</button>
-  <div class="tsep"></div>
-  <button class="tb" data-cmd="import"><svg viewBox="0 0 24 24"><path d="M3.5 14.5v5h17v-5" fill="none" stroke="#4d5d72" stroke-width="1.8"/><path d="M12 3v11M7.5 10L12 14.5 16.5 10" fill="none" stroke="#2f8a2f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Importieren</button>
-  <button class="tb" data-cmd="export"><svg viewBox="0 0 24 24"><path d="M3.5 14.5v5h17v-5" fill="none" stroke="#4d5d72" stroke-width="1.8"/><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" fill="none" stroke="#2a5d9f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Exportieren</button>
-  <div class="tsep"></div>
-  <button class="tb" data-cmd="refresh"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="#2a5d9f" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 3.5v4.2h-4.2" fill="none" stroke="#2a5d9f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Aktualisieren</button>
-  <button class="tb" data-cmd="chooseRoot"><svg viewBox="0 0 24 24"><path d="M2.5 5h6l2 2h9.5v12h-17.5z" fill="#e8b33a"/><path d="M5 10h17l-2.5 9h-17z" fill="#fcd268" stroke="#c9952a"/></svg>Ordner wählen</button>
-  <div class="grow"></div>
-  <input id="search" type="search" placeholder="In diesem Ordner suchen" spellcheck="false">
+  <div class="cap glass"><button class="tb" data-cmd="back" data-tip="Zum vorher geöffneten Ordner" data-key="⌘[" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="tb" data-cmd="up" data-tip="Zum übergeordneten Ordner" data-key="⌘↑" aria-label="Nach oben"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+  <div id="chdr">Inhalt</div>
+  <input id="search" type="search" placeholder="Suchen" spellcheck="false">
+  <button class="tb prime" data-cmd="control" data-tip="Bildschirm sehen und den Rechner bedienen" data-key="⌘T" aria-label="Rechner steuern"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M10 7.8v5.4l4.6-2.7zM8 20.5h8"/></svg><span>Rechner steuern</span></button>
 </div>
 
-<div id="addr"><span class="lbl">Adresse:</span><div id="crumbs"></div></div>
+<div id="taskbar">
+  <div class="cap glass"><button class="tb" data-cmd="newFolder" data-tip="Legt hier einen neuen Ordner an" data-key="⇧⌘N" aria-label="Neuer Ordner"><svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button><button class="tb" data-cmd="rename" data-tip="Gibt der Auswahl einen neuen Namen" data-key="F2" aria-label="Umbenennen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L15.6 5.2a2.1 2.1 0 0 1 3 3L8.4 18.8zM13.8 7l3.2 3.2"/></svg></button><button class="tb" data-cmd="trash" data-tip="Legt die Auswahl in den Papierkorb. Auf dem Rechner wird sie endgültig gelöscht." data-key="⌘⌫" aria-label="Löschen"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M10 4h4M6.5 7l.9 11.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8L17.5 7M10 11v5M14 11v5"/></svg></button></div>
+  <div class="cap glass"><button class="tb" data-cmd="cut" data-tip="Merkt die Auswahl zum Verschieben" data-key="⌘X" aria-label="Ausschneiden"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="2.6"/><circle cx="17" cy="17.5" r="2.6"/><path d="M8.6 15.4L17 4M15.4 15.4L7 4"/></svg></button><button class="tb" data-cmd="copy" data-tip="Merkt die Auswahl zum Kopieren" data-key="⌘C" aria-label="Kopieren"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 6V6a2.5 2.5 0 0 0-2.5-2h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6 15"/></svg></button><button class="tb" data-cmd="paste" data-tip="Fügt das Gemerkte in diesen Ordner ein" data-key="⌘V" aria-label="Einfügen"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.5"/></svg></button></div>
+  <div class="cap glass"><button class="tb" data-cmd="import" data-tip="Holt Dateien vom Computer in diesen Ordner" data-key="⌘I" aria-label="Importieren"><svg viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></button><button class="tb" data-cmd="export" data-tip="Speichert eine Kopie der Auswahl an einem anderen Ort" data-key="⌘E" aria-label="Exportieren"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+  <div class="cap glass"><button class="tb" data-cmd="refresh" data-tip="Liest den Ordner neu ein" data-key="⌘R" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M18.5 3.8v4h-4"/></svg></button><button class="tb" data-cmd="chooseRoot" data-tip="Welcher Ordner links unter „Computer“ erscheint" data-key="⌘O" aria-label="Arbeitsordner wählen"><svg viewBox="0 0 24 24"><path d="M3 17V7.5a2 2 0 0 1 2-2h4l2 2h6.5a2 2 0 0 1 2 2V11M3 17l2.6-5.4a1 1 0 0 1 .9-.6H20a1 1 0 0 1 .9 1.4L18.6 17a2.5 2.5 0 0 1-2.3 2H5a2 2 0 0 1-2-2z"/></svg></button></div>
+</div>
+
+<div id="addr"><div id="crumbs"></div></div>
 
 <div id="main">
-  <div class="pane" id="side">
-    <div class="phdr">Ordner</div>
+  <div id="side">
+    <div class="dragbar"></div>
     <div id="tree"></div>
   </div>
   <div id="split"></div>
-  <div class="pane" id="content">
-    <div class="phdr" id="chdr">Inhalt</div>
+  <div id="content">
     <div id="listwrap">
       <div class="grid" id="lhdr">
         <div data-sort="name">Name</div><div data-sort="type">Typ</div><div data-sort="size" class="num">Größe</div><div data-sort="mtime">Geändert am</div>
@@ -163,8 +359,43 @@ body.busy,body.busy *{cursor:progress !important}
   </div>
 </div>
 
+<div id="control" hidden>
+  <div class="pane" id="screenpane">
+    <div class="phdr dragbar">
+      <button class="btn" id="ctlback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button> <span id="ctltitle">Rechner steuern</span> <span class="grow"></span>
+      <label title="Weiche Kanten statt sichtbarer Bildpunkte"><input type="checkbox" id="soft">glätten</label>
+      <button class="btn" id="rec">● Aufnehmen</button><button class="btn" id="shotcopy" title="Bild kopieren"><span class="wide">Bild </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bild speichern"><span class="wide">Bild </span><span class="verb">speichern …</span></button>
+    </div>
+    <div id="screenarea">
+      <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
+      <div class="hint"><span class="on">Tastatur und Maus gehen an den Rechner: klicken, ziehen oder scrollen, Rechtsklick = Kontextmenü.</span><span class="off">Auf den Bildschirm klicken, um auf dem Rechner zu tippen.</span></div>
+    </div>
+  </div>
+  <div class="pane" id="tools">
+    <div class="phdr dragbar" id="tabs"><div class="seg"><button class="on" data-tab="pad">Tasten</button><button data-tab="formula">Formel schreiben</button></div></div>
+    <div id="padwrap"><div id="pad"></div></div>
+    <div id="fbox" hidden>
+      <textarea id="formula" spellcheck="false" placeholder="z. B.  x=(-b+√(b^2-4ac))/(2a)"></textarea>
+      <div class="frow">
+        <select id="fmode" title="Rechnung: Potenzen und Vorzeichen werden richtig gesetzt. Text: genau so tippen."><option value="math">Rechnung</option><option value="text">Text</option></select>
+        <label><input type="checkbox" id="fenter"> danach Enter</label>
+      </div>
+      <div class="frow">
+        <button class="btn pri" id="fsend" title="⌘↩" disabled>An Rechner senden</button>
+        <button class="btn" id="fstop" disabled>Stopp</button>
+        <button class="btn" id="fsave">Merken</button>
+      </div>
+      <div id="finfo"></div>
+      <div class="frow"><button class="btn" id="mathbox" title="In Notes: ein Feld für Rechnungen einfügen (ctrl+M)">Mathe-Feld einfügen (Notes)</button></div>
+      <progress id="fprog" hidden></progress>
+      <div id="flist"></div>
+    </div>
+  </div>
+</div>
+
 <div id="status"><span id="st1"></span><span id="st2"></span><span class="r" id="st3"></span></div>
 <div id="toast"></div>
+<div id="tip" hidden></div>
 <input type="file" id="filepick" multiple hidden>
 
 <script>
@@ -175,6 +406,10 @@ const ELECTRON = !!(window.nspire && window.nspire.call);
 const NATIVE = WEBKIT || ELECTRON;
 const IS_MAC = ELECTRON ? window.nspire.platform === 'darwin' : /Mac/i.test(navigator.platform);
 const FILEMGR = IS_MAC ? 'Finder' : 'Explorer';
+// „mac“ nur in der App: dort scheint das Fenstermaterial durch
+document.body.classList.toggle('mac', ELECTRON && IS_MAC);
+window.addEventListener('blur', () => document.body.classList.add('inactive'));
+window.addEventListener('focus', () => document.body.classList.remove('inactive'));
 // Tastenkürzel für Windows umschreiben (⌘ → Strg usw.)
 const kl = k => IS_MAC || !k ? (k || '') : k === '⌘⌫' ? 'Entf' : k.replace('⇧⌘', 'Strg+Umschalt+').replace(/⌘/g, 'Strg+').replace(/⌥/g, 'Alt').replace(/↩/g, 'Enter').replace(/⌫/g, 'Rücktaste');
 const copyMod = e => IS_MAC ? e.altKey : e.ctrlKey;
@@ -192,15 +427,15 @@ function fmtDate(ms){ if (!ms) return ''; return new Date(ms).toLocaleString('de
 
 /* ---------- Symbole ---------- */
 const ICON = {
-  folder:`<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 3h4.3l1.4 1.5h7.3V13h-13z" fill="#e3ac34"/><path d="M1.5 5.6h13V13h-13z" fill="#fcd268" stroke="#c9952a" stroke-width=".8"/></svg>`,
-  folderOpen:`<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 3h4.3l1.4 1.5h6.3V13h-12z" fill="#e3ac34"/><path d="M3.3 7h12.2l-2 6H1.5z" fill="#fcd268" stroke="#c9952a" stroke-width=".8"/></svg>`,
-  tns:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#3d6fb0"/><path d="M9.8 1.5v3.2H13" fill="#d6e4f5" stroke="#3d6fb0"/><rect x="4.6" y="6.6" width="6.8" height="5.6" fill="#3d6fb0"/><path d="M5.4 11.2l1.7-2.2 1.3 1.2 2.1-2.6" stroke="#fff" fill="none" stroke-width=".9"/></svg>`,
-  os:`<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="#55667c"/><rect x="5.5" y="5.5" width="5" height="5" fill="#8fd18f"/><path d="M5 1.5v2M8 1.5v2M11 1.5v2M5 12.5v2M8 12.5v2M11 12.5v2M1.5 5h2M1.5 8h2M1.5 11h2M12.5 5h2M12.5 8h2M12.5 11h2" stroke="#55667c"/></svg>`,
-  py:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#46698f"/><rect x="4.5" y="7" width="3.5" height="5" rx="1" fill="#3b73a8"/><rect x="8" y="7" width="3.5" height="5" rx="1" fill="#f2c230"/></svg>`,
-  img:`<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#4d8a4d"/><circle cx="5" cy="6" r="1.4" fill="#f0b400"/><path d="M2 13l4-4.2 3 3 2-2 3.5 3.2z" fill="#5aa55a"/></svg>`,
-  file:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#7b8796"/><path d="M9.8 1.5v3.2H13" fill="#e8ecf0" stroke="#7b8796"/><path d="M5 8h6M5 10h6M5 12h4" stroke="#b5bfca"/></svg>`,
-  pc:`<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="9" rx="1" fill="#dfe9f5" stroke="#4d6d96"/><rect x="3" y="3.5" width="10" height="6" fill="#6f9fd8"/><path d="M6 13.5h4M8 11v2.5" stroke="#4d6d96" stroke-width="1.4"/></svg>`,
-  calc:`<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y=".8" width="9" height="14.4" rx="1.8" fill="#2b3a4e"/><rect x="4.7" y="2" width="6.6" height="4.8" rx=".4" fill="#bfe0ff"/><g fill="#9fb1c7"><circle cx="6" cy="9" r=".75"/><circle cx="8" cy="9" r=".75"/><circle cx="10" cy="9" r=".75"/><circle cx="6" cy="11.2" r=".75"/><circle cx="8" cy="11.2" r=".75"/><circle cx="10" cy="11.2" r=".75"/><circle cx="6" cy="13.3" r=".75"/><circle cx="8" cy="13.3" r=".75"/><circle cx="10" cy="13.3" r=".75"/></g></svg>`
+  folder:`<svg class="ic" viewBox="0 0 16 16"><path d="M1 4c0-.8.6-1.4 1.4-1.4h3.3c.4 0 .8.2 1.1.5l.9.9h5.9c.8 0 1.4.6 1.4 1.4v6.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#3a9fe8"/><path d="M1 6.4c0-.6.5-1.1 1.1-1.1h11.8c.6 0 1.1.5 1.1 1.1v5.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#6cc4f8"/></svg>`,
+  tns:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><rect x="4.7" y="7" width="6.6" height="5.4" rx="1.2" fill="#0a7aff"/><path d="M5.6 11.2l1.6-1.9 1.3 1 1.9-2.2" stroke="#fff" fill="none" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  os:`<svg class="ic" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.2" fill="#8e8e93"/><rect x="5.6" y="5.6" width="4.8" height="4.8" rx="1" fill="#fff"/><path d="M5.5 1.5V3M8 1.5V3M10.5 1.5V3M5.5 13v1.5M8 13v1.5M10.5 13v1.5M1.5 5.5H3M1.5 8H3M1.5 10.5H3M13 5.5h1.5M13 8h1.5M13 10.5h1.5" stroke="#8e8e93" stroke-width="1" stroke-linecap="round"/></svg>`,
+  py:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><rect x="4.7" y="7.4" width="3.7" height="5" rx="1.4" fill="#3b7dc4"/><rect x="7.6" y="7.4" width="3.7" height="5" rx="1.4" fill="#f5c32c"/></svg>`,
+  img:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><circle cx="6.2" cy="7.8" r="1" fill="#ff9f0a"/><path d="M4.4 12.6l2.5-2.7 1.7 1.7 1.3-1.3 1.8 2.3z" fill="#34a853"/></svg>`,
+  file:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><path d="M5 7.5h6M5 9.5h6M5 11.5h4" stroke="#b4b4bb" stroke-width=".8" stroke-linecap="round"/></svg>`,
+  pc:`<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="3" width="10.4" height="7.4" rx="1.4"/><path d="M1.4 12.8h13.2"/></svg>`,
+  calc:`<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="1.4" width="8.8" height="13.2" rx="2"/><path d="M5.8 4h4.4v3H5.8zM6 9.6h.01M8 9.6h.01M10 9.6h.01M6 11.9h.01M8 11.9h.01M10 11.9h.01"/></svg>`,
+  folderOpen:`<svg class="ic" viewBox="0 0 16 16"><path d="M1 4c0-.8.6-1.4 1.4-1.4h3.3c.4 0 .8.2 1.1.5l.9.9h5.9c.8 0 1.4.6 1.4 1.4v6.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#3a9fe8"/><path d="M1 6.4c0-.6.5-1.1 1.1-1.1h11.8c.6 0 1.1.5 1.1 1.1v5.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#6cc4f8"/></svg>`,
 };
 const TYPES = {
   tns:['TI-Nspire Dokument','tns'], tnsp:['TI-Nspire Dokument','tns'], tno:['TI-Nspire Dokument (alt)','tns'], tnc:['TI-Nspire Dokument (alt)','tns'],
@@ -225,6 +460,14 @@ const calcReady = () => S.calc.state === 'ready' && !!S.calc.root;
 
 /* ---------- Befehle ---------- */
 const sortCmd = (key, label) => ({ label: () => (S.sort.key === key ? '✓ ' : '') + label, run: () => setSort(key) });
+const themeCmd = (theme, label) => ({ label: () => (S.theme === theme ? '✓ ' : '') + label, run: () => appearance(theme), on:() => ELECTRON });
+// Erscheinungsbild und Akzentfarbe des Systems übernehmen
+async function appearance(theme){
+  if (!ELECTRON) return;
+  const a = await api('appearance', {theme});
+  S.theme = a.theme;
+  if (a.accent) document.documentElement.style.setProperty('--accent', a.accent);
+}
 const C = {
   back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
   up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== rootOf(S.cwd).path},
@@ -246,20 +489,25 @@ const C = {
   sortType:  sortCmd('type', 'Nach Typ sortieren'),
   sortSize:  sortCmd('size', 'Nach Größe sortieren'),
   sortDate:  sortCmd('mtime', 'Nach Datum sortieren'),
+  control:   {label:'Rechner steuern', key:'⌘T', run:() => CTL.show(), on:calcReady},
   calcOpen:  {label:'Rechner öffnen', run:() => navigate(S.calc.root.path), on:calcReady},
   calcInfo:  {label:'Rechner-Informationen …', run:showCalcInfo, on:calcReady},
   calcReconnect: {label:'Erneut verbinden', run:() => api('calcReconnect'), on:() => ELECTRON},
+  themeAuto: themeCmd('system', 'Erscheinungsbild: Automatisch'),
+  themeLight:themeCmd('light', 'Erscheinungsbild: Hell'),
+  themeDark: themeCmd('dark', 'Erscheinungsbild: Dunkel'),
   shortcuts: {label:'Tastenkürzel', run:showShortcuts},
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
 };
 const MENUS = {
   'Datei':      ['newFolder','import','export','-','open','reveal','-','chooseRoot'],
   'Bearbeiten': ['cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
-  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','back','up'],
-  'Rechner':    ['calcOpen','calcInfo','-','calcReconnect'],
+  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','-','back','up'],
+  'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
   'Hilfe':      ['shortcuts','about']
 };
-const enabled = id => !C[id].on || C[id].on();
+// In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner
+const enabled = id => (!CTL.open || ['control','calcInfo','calcReconnect','shortcuts','about','themeAuto','themeLight','themeDark'].includes(id)) && (!C[id].on || C[id].on());
 async function run(id){
   if (!enabled(id)) return;
   try { await C[id].run(); } catch (e) { error(e); }
@@ -295,6 +543,7 @@ async function load(keepSel){
 async function onCalcStatus(st){
   const was = S.calc.state;
   S.calc = st || {state:'none'};
+  CTL.statusChanged();
   if (S.calc.root) S.expanded.add(S.calc.root.path);
   if (was !== 'ready' && S.calc.state === 'ready') toast('Rechner verbunden: ' + S.calc.root.name);
   if (was === 'ready' && S.calc.state !== 'ready') {
@@ -336,11 +585,12 @@ function renderList(){
     const k = h.dataset.sort; h.querySelector('.arrow')?.remove();
     if (k === S.sort.key) h.appendChild(el('span', 'arrow', S.sort.dir > 0 ? '▲' : '▼'));
   });
-  $('#chdr').innerHTML = ICON.folderOpen + ' Inhalt von: ' + esc(S.cwd === rootOf(S.cwd).path ? rootOf(S.cwd).name : base(S.cwd)) + (isCalcPath(S.cwd) ? ' <span style="font-weight:400;color:#5d6b7d">(auf dem Rechner)</span>' : '');
+  $('#chdr').innerHTML = esc(S.cwd === rootOf(S.cwd).path ? rootOf(S.cwd).name : base(S.cwd)) + (isCalcPath(S.cwd) ? '<small>auf dem Rechner</small>' : '');
 }
 
 function updateSel(){
   document.querySelectorAll('#rows .row').forEach(r => r.classList.toggle('sel', S.sel.has(r.dataset.path)));
+  document.querySelectorAll('#tree .node.file').forEach(n => n.classList.toggle('picked', S.sel.has(n.dataset.path)));
   renderStatus(); updateToolbar();
 }
 
@@ -359,6 +609,15 @@ function renderStatus(){
 
 function updateToolbar(){
   document.querySelectorAll('.tb[data-cmd]').forEach(b => b.disabled = !enabled(b.dataset.cmd));
+  syncMenu();
+}
+// Menüleiste von macOS: nur melden, wenn sich etwas geändert hat
+let menuSent = '';
+function syncMenu(){
+  if (!ELECTRON || !IS_MAC || !S.root) return;
+  const state = {off: Object.keys(C).filter(id => !enabled(id)), sort: {name:'sortName', type:'sortType', size:'sortSize', mtime:'sortDate'}[S.sort.key]};
+  const key = JSON.stringify(state);
+  if (key !== menuSent) { menuSent = key; api('menuState', state).catch(() => {}); }
 }
 
 function renderCrumbs(){
@@ -378,7 +637,7 @@ async function children(path){
   if (!S.tree.has(path)) {
     let l = [];
     try { l = await api('list', {path}); } catch (e) {}
-    S.tree.set(path, l.filter(i => i.dir).sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'})));
+    S.tree.set(path, l.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'})));
   }
   return S.tree.get(path);
 }
@@ -390,10 +649,20 @@ async function renderTree(){
   async function add(path, name, depth, hasSub, isRoot){
     const open = S.expanded.has(path) && hasSub;
     const n = el('div', 'node' + (path === S.cwd ? ' cur' : ''));
-    n.dataset.path = path; n.style.paddingLeft = (4 + depth * 16) + 'px';
-    n.innerHTML = `<span class="tw">${hasSub ? (open ? '▼' : '▶') : ''}</span>${isRoot ? rootIcon(path) : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
+    n.dataset.path = path; n.style.paddingLeft = (4 + depth * 14) + 'px';
+    n.innerHTML = `<span class="tw${open ? ' open' : ''}">${hasSub ? '<span>›</span>' : ''}</span>${isRoot ? rootIcon(path) : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
     frag.appendChild(n);
-    if (open) for (const c of await children(path)) await add(c.path, c.name, depth + 1, c.hasSub, false);
+    if (!open) return;
+    const kids = await children(path);
+    for (const c of kids) {
+      if (c.dir) await add(c.path, c.name, depth + 1, c.count == null || c.count > 0, false);
+      else {
+        const f = el('div', 'node file' + (S.sel.has(c.path) ? ' picked' : ''), `<span class="tw"></span>${ICON[typeOf(c)[1]]}<span class="nm">${esc(c.name)}</span>`);
+        f.dataset.path = c.path; f.title = c.name; f.style.paddingLeft = (4 + (depth + 1) * 14) + 'px';
+        frag.appendChild(f);
+      }
+    }
+    if (!kids.length) { const none = el('div', 'tnone', 'leer'); none.style.paddingLeft = (22 + (depth + 1) * 14) + 'px'; frag.appendChild(none); }
   }
   frag.appendChild(el('div', 'tsec', 'Computer'));
   await add(S.root.path, S.root.name, 0, true, true);
@@ -433,7 +702,7 @@ async function revealSel(){ await api('reveal', {path: [...S.sel][0] || S.cwd});
 function selectOnly(paths){ S.sel = new Set(paths); S.anchor = paths[paths.length - 1] || null; updateSel(); scrollToSel(); }
 function scrollToSel(){ const r = document.querySelector('#rows .row.sel'); if (r) r.scrollIntoView({block:'nearest'}); }
 function selectAll(){ S.sel = new Set(S.vis.map(i => i.path)); updateSel(); }
-function setSort(key){ S.sort = S.sort.key === key ? {key, dir:-S.sort.dir} : {key, dir:1}; renderList(); }
+function setSort(key){ S.sort = S.sort.key === key ? {key, dir:-S.sort.dir} : {key, dir:1}; renderList(); syncMenu(); }
 
 /* ---------- Dateioperationen ---------- */
 async function newFolder(){
@@ -492,8 +761,8 @@ async function trashSel(){
   const sel = selItems(); if (!sel.length) return;
   const what = sel.length === 1 ? `„${sel[0].name}“` : `diese ${sel.length} Objekte`;
   const onCalc = sel.some(i => isCalcPath(i.path));
-  const ok = onCalc ? await dialog({title:'Endgültig löschen', html:`Möchtest du ${esc(what)} <b>auf dem Rechner endgültig löschen</b>?<br><small style="color:#5d6b7d">Der Rechner hat keinen Papierkorb, das lässt sich nicht rückgängig machen.</small>`,
-    buttons:[{label:'Abbrechen', value:false}, {label:'Endgültig löschen', value:true, primary:true}]}) : await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
+  const ok = onCalc ? await dialog({title:'Endgültig löschen', html:`Möchtest du ${esc(what)} <b>auf dem Rechner endgültig löschen</b>?<br><small>Der Rechner hat keinen Papierkorb, das lässt sich nicht rückgängig machen.</small>`,
+    buttons:[{label:'Abbrechen', value:false}, {label:'Endgültig löschen', value:true, primary:true}]}) : await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small>Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'In den Papierkorb', value:true, primary:true}]});
   if (!ok) return;
   await api('trash', {paths:sel.map(i => i.path)});
@@ -565,7 +834,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 function showShortcuts(){
   const rows = [['Öffnen','↩ oder Doppelklick'],['Umbenennen','F2'],['Neuer Ordner','⇧⌘N'],['Kopieren / Ausschneiden / Einfügen','⌘C / ⌘X / ⌘V'],
     ['Duplizieren','⌘D'],['In den Papierkorb','⌘⌫ oder Entf'],['Alles auswählen','⌘A'],['Zurück / Nach oben','⌘[ / ⌘↑'],['Suchen','⌘F'],
-    ['Importieren / Exportieren','⌘I / ⌘E'],['Aktualisieren','⌘R'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
+    ['Importieren / Exportieren','⌘I / ⌘E'],['Aktualisieren','⌘R'],['Rechner steuern','⌘T'],['Formel an den Rechner senden','⌘↩'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
   for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
@@ -578,7 +847,7 @@ async function showCalcInfo(){
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 function showAbout(){
-  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.0</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.2</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 
@@ -614,6 +883,28 @@ function buildMenubar(){
   }
 }
 document.addEventListener('mousedown', closeMenu);
+/* Erklärung zum Knopf, über dem der Mauszeiger ruht */
+(() => {
+  const tip = $('#tip'); let over = null, timer = 0, hidden = 0;
+  const hide = () => { clearTimeout(timer); if (!tip.hidden) hidden = Date.now(); tip.hidden = true; };
+  const show = b => {
+    tip.innerHTML = `<b>${esc(b.getAttribute('aria-label'))}<span>${esc(kl(b.dataset.key))}</span></b><div>${esc(b.dataset.tip)}</div>`;
+    tip.hidden = false;
+    const r = b.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = (r.bottom + 8) + 'px';
+  };
+  document.addEventListener('pointerover', e => {
+    const b = e.target.closest && e.target.closest('[data-tip]');
+    if (b === over) return;
+    hide(); over = b;
+    // Beim Weiterfahren zum nächsten Knopf nicht erneut warten
+    if (b) timer = setTimeout(() => show(b), Date.now() - hidden < 400 ? 0 : 400);
+  });
+  document.documentElement.addEventListener('pointerleave', () => { hide(); over = null; });
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(ev, hide, true);
+  window.addEventListener('blur', () => { hide(); over = null; });
+})();
 window.addEventListener('blur', closeMenu);
 
 /* ---------- Ereignisse: Liste ---------- */
@@ -641,10 +932,15 @@ wrap.addEventListener('mousedown', e => { if (!e.target.closest('.row') && !e.ta
 $('#lhdr').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (h) setSort(h.dataset.sort); });
 
 document.addEventListener('contextmenu', e => {
+  if (CTL.open) return;
   e.preventDefault();
   if (e.target.closest('input')) return;
   if (e.target.closest('.row')) return showMenu(['open','reveal','-','cut','copy','paste','duplicate','-','rename','export','trash'], e.clientX, e.clientY);
   const n = e.target.closest('.node');
+  if (n && n.classList.contains('file')) {
+    const x = e.clientX, y = e.clientY;
+    return void pickInTree(n.dataset.path).then(() => showMenu(['open','reveal','-','cut','copy','duplicate','-','rename','export','trash'], x, y));
+  }
   if (n) { navigate(n.dataset.path); return showMenu(['newFolder','paste','import','-','reveal'], e.clientX, e.clientY); }
   if (e.target.closest('#listwrap')) { S.sel.clear(); updateSel(); return showMenu(['newFolder','paste','import','-','refresh','sortName','sortType','sortSize','sortDate'], e.clientX, e.clientY); }
 });
@@ -654,14 +950,21 @@ $('#tree').addEventListener('mousedown', e => {
   if (e.target.closest('[data-act="reconnect"]')) { run('calcReconnect'); return; }
   const n = e.target.closest('.node'); if (!n || e.button !== 0) return;
   const p = n.dataset.path;
+  if (n.classList.contains('file')) return void pickInTree(p);
   if (e.target.closest('.tw') && e.target.closest('.tw').textContent) {
     S.expanded.has(p) ? S.expanded.delete(p) : S.expanded.add(p);
     if (S.expanded.has(p) || !S.cwd.startsWith(p + '/')) return renderTree();
   }
   if (p !== S.cwd) { S.expanded.add(p); navigate(p); }
 });
-$('#tree').addEventListener('dblclick', e => {
+// Datei im Baum: ihren Ordner zeigen und sie dort auswählen
+async function pickInTree(p){
+  await navigate(parent(p));
+  if (itemByPath(p)) selectOnly([p]);
+}
+$('#tree').addEventListener('dblclick', async e => {
   const n = e.target.closest('.node'); if (!n || e.target.closest('.tw')) return;
+  if (n.classList.contains('file')) { await pickInTree(n.dataset.path); return run('open'); }
   const p = n.dataset.path; S.expanded.has(p) ? S.expanded.delete(p) : S.expanded.add(p); renderTree();
 });
 $('#crumbs').addEventListener('click', e => { const c = e.target.closest('.crumb'); if (c) navigate(c.dataset.path); });
@@ -698,7 +1001,7 @@ function clearDrop(){ document.querySelectorAll('.drop').forEach(x => x.classLis
 function destOf(e){
   const row = e.target.closest('.row');
   if (row) { const it = itemByPath(row.dataset.path); if (it && it.dir) return {el:row, path:it.path}; }
-  const n = e.target.closest('.node, .crumb'); if (n) return {el:n, path:n.dataset.path};
+  const n = e.target.closest('.node:not(.file), .crumb'); if (n) return {el:n, path:n.dataset.path};
   if (e.target.closest('#listwrap')) return {el:wrap, path:S.cwd};
   return null;
 }
@@ -733,10 +1036,10 @@ document.addEventListener('drop', async e => {
 
 /* ---------- Tastatur ---------- */
 document.addEventListener('keydown', e => {
-  if (document.querySelector('.modal') || S.renaming) return;
+  if (CTL.open || document.querySelector('.modal') || S.renaming) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, m = e.metaKey || e.ctrlKey;
   if (k === 'Escape') { if (openMenu) closeMenu(); else { S.sel.clear(); updateSel(); } return; }
-  const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', i:'import', e:'export', o:'chooseRoot', r:'refresh',
+  const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', t:'control', i:'import', e:'export', o:'chooseRoot', r:'refresh',
                    '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null}
                 : {Enter:'open', F2:'rename', Delete:'trash'};
   if (e.altKey && !m && (k === 'ArrowLeft' || k === 'ArrowUp')) { e.preventDefault(); run(k === 'ArrowLeft' ? 'back' : 'up'); return; }
@@ -753,10 +1056,20 @@ document.addEventListener('keydown', e => {
 });
 for (const [ev, id] of [['copy','copy'], ['cut','cut'], ['paste','paste']])
   document.addEventListener(ev, e => {
-    if (e.target.closest && e.target.closest('input') || document.querySelector('.modal') || S.renaming) return;
+    if (CTL.open || e.target.closest && e.target.closest('input') || document.querySelector('.modal') || S.renaming) return;
     e.preventDefault(); run(id);
   });
-window.addEventListener('focus', () => { if (!S.renaming && !document.querySelector('.modal') && S.root) load(true); });
+if (ELECTRON) {
+  window.nspire.onMenu(({id, key}) => {
+    if (!C[id] || document.querySelector('.modal') || S.renaming) return;
+    // Tastenkürzel in einem Textfeld gelten dem Text, nicht den Dateien
+    if (key && !CTL.open && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    closeMenu(); run(id);
+  });
+  appearance().catch(() => {});
+  window.addEventListener('focus', () => appearance().catch(() => {}));
+}
+window.addEventListener('focus', () => { if (!CTL.open && !S.renaming && !document.querySelector('.modal') && S.root) load(true); });
 
 /* ---------- Demo-Dateisystem für den Browser ---------- */
 const mock = (() => {
@@ -792,6 +1105,16 @@ const mock = (() => {
         info:{name:'TI-Nspire CX II CAS (Demo)', os:'6.30.119', storageFree:95916032, storageTotal:96862208, ramFree:29547896, ramTotal:35651704, boot1:'5.0.42', boot2:'6.20.7', fileExt:'.tns', osExt:'.tcc2'}};
       case 'calcInfo': return (await mock('calcStatus')).info;
       case 'calcReconnect': return true;
+      case 'calcScreen': {
+        if (a.since === 'demo') return {hash:'demo', unchanged:true};
+        const pixels = new Uint8Array(320 * 240 * 2);
+        for (let y = 0; y < 240; y++) for (let x = 0; x < 320; x++) { const v = y < 22 ? 0x2104 : (x % 32 === 0 || y % 32 === 0) ? 0xC618 : 0xFFFF; pixels[(y * 320 + x) * 2] = v & 255; pixels[(y * 320 + x) * 2 + 1] = v >> 8; }
+        return {hash:'demo', width:320, height:240, pixels};
+      }
+      case 'calcCheck': return {count:[...(a.text || '')].length, bad:[]};
+      case 'calcKeys': case 'calcRelease': case 'calcStopTyping': case 'recStart': case 'recChunk': return true;
+      case 'recStop': return null;
+      case 'calcType': return {done:a.text.length, total:a.text.length, stopped:false};
       case 'list': chk(a.path); return kids(a.path).map(k => { const v = fs.get(k), c = v.dir ? kids(k) : []; return {name:base(k), path:k, dir:v.dir, size:v.size || 0, mtime:v.mtime, count:c.length, hasSub:c.some(x => fs.get(x).dir)}; });
       case 'mkdir': { const p = uniq(a.parent, valid(a.name)); fs.set(p, {dir:true, mtime:Date.now()}); return p; }
       case 'rename': { chk(a.path); const n = valid(a.name), d = parent(a.path) + '/' + n; if (d === a.path) return d; if (fs.has(d)) throw new Error(`„${n}“ existiert hier bereits.`); mv(a.path, d, false); return d; }
@@ -825,6 +1148,13 @@ async function apiRaw(cmd, args){
   return mock(cmd, args);
 }
 
+</script>
+<script src="tasten.js"></script>
+<script src="bild.js"></script>
+<script src="maus.js"></script>
+<script src="steuern.js"></script>
+<script>
+'use strict';
 init().catch(e => console.error("INIT-FEHLER", e && e.stack || e));
 </script>
 </body>
