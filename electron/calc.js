@@ -24,20 +24,73 @@ const cbase = s => s.slice(s.lastIndexOf('/') + 1);
 const localName = n => n.replace(/[\\/:*?"<>|]/g, '_');          // Windows verträgt nicht alle Zeichen
 const visible = n => !n.startsWith('.') && !['desktop.ini', 'thumbs.db'].includes(n.toLowerCase());
 
+// Die USB-Verbindung wird nur während eines Vorgangs gehalten und danach freigegeben, damit der Rechner nie
+// dauerhaft belegt ist (z. B. für die TI-Nspire-Software). Anstecken/Abziehen wird über USB-Ereignisse erkannt.
+const IDLE_MS = 8000;
+const TI_OPEN = 'Die TI-Nspire-Software ist geöffnet und benutzt den Rechner. Schließe sie, dann erscheint der Rechner hier automatisch.';
+
+// Läuft die TI-Nspire-Software? Dann den Rechner nicht anfassen: das Öffnen über libusb könnte sie stören.
+function tiRunning(){
+  const cmd = process.platform === 'win32' ? ['tasklist', ['/fo', 'csv', '/nh']] : ['ps', ['-axo', 'comm=']];
+  return new Promise(res => {
+    try {
+      require('child_process').execFile(cmd[0], cmd[1], { timeout: 4000, windowsHide: true, maxBuffer: 8 << 20 },
+        (e, out) => res(!e && /TI-Nspire/i.test(String(out))));
+    } catch { res(false); }
+  });
+}
+
 class CalcManager {
   constructor(onChange){
     this.onChange = onChange;
     this.state = 'none'; this.message = ''; this.info = null;
-    this.c = null; this.retryAt = 0; this.queue = Promise.resolve();
+    this.c = null; this.retryAt = 0; this.queue = Promise.resolve(); this.busy = 0;
   }
-  start(ms = 1500){ this.poll(); this.timer = setInterval(() => this.poll(), ms); }
-  stop(){ clearInterval(this.timer); this.drop(); }
+  start(ms = 1500){
+    try {                                    // Sofort reagieren, wenn ein USB-Gerät an- oder abgesteckt wird
+      const { usb } = require('usb');
+      this.usb = usb;
+      this.onAttach = () => { if (this.state !== 'ready') this.retryAt = 0; setTimeout(() => this.poll(), 400); };
+      this.onDetach = () => setTimeout(() => this.poll(), 50);
+      usb.on('attach', this.onAttach); usb.on('detach', this.onDetach);
+      usb.unrefHotplugEvents();
+    } catch {}
+    this.poll(); this.timer = setInterval(() => this.poll(), ms);
+  }
+  stop(){
+    clearInterval(this.timer);
+    if (this.usb) { try { this.usb.off('attach', this.onAttach); this.usb.off('detach', this.onDetach); } catch {} }
+    this.drop();
+  }
   status(){
     return { state: this.state, message: this.message, info: this.info,
       root: this.state === 'ready' ? { path: CALC, name: (this.info && this.info.name) || 'TI-Nspire' } : null };
   }
-  set(patch){ Object.assign(this, patch); try { this.onChange(this.status()); } catch {} }
-  drop(){ if (this.c) { try { this.c.close(); } catch {} } this.c = null; }
+  set(patch){
+    const before = JSON.stringify(this.status());
+    Object.assign(this, patch);
+    const now = this.status();
+    if (JSON.stringify(now) !== before) { try { this.onChange(now); } catch {} }
+  }
+  drop(){ clearTimeout(this.idleTimer); if (this.c) { try { this.c.close(); } catch {} } this.c = null; }
+  armIdle(){ clearTimeout(this.idleTimer); if (this.c && !this.busy) this.idleTimer = setTimeout(() => { if (!this.busy) this.drop(); }, IDLE_MS); }
+
+  async connect(){
+    if (await tiRunning()) throw new NspireError(TI_OPEN, 'TI_OPEN');
+    const f = Calculator.find();
+    if (!f) throw new NspireError('Der Rechner wurde getrennt.', 'GONE');
+    const c = new Calculator(f.dev);
+    try { await c.open(); } catch (e) { try { c.close(); } catch {} throw e; }
+    return c;
+  }
+
+  // Fehlerbild anzeigen; bei BUSY/Treiberproblemen erst nach neuem Anstecken oder „Neu verbinden“ wieder versuchen
+  fail(e){
+    this.drop();
+    const wait = e.code === 'TI_OPEN' ? 0 : (e.code === 'BUSY' || e.code === 'DRIVER') ? Infinity : 8000;
+    this.retryAt = Date.now() + wait;
+    this.set({ state: 'error', info: null, message: e.message });
+  }
 
   async poll(){
     if (this.polling) return;
@@ -45,46 +98,52 @@ class CalcManager {
     try {
       let f = null;
       try { f = Calculator.find(); } catch {}
-      if (!f) {
+      if (!f) {                              // abgezogen: offene Verbindung sofort schließen (laufende Vorgänge brechen ab)
         this.retryAt = 0;
-        if (this.state !== 'none') { this.drop(); this.set({ state: 'none', info: null, message: '' }); }
+        if (this.state !== 'none' || this.c) { this.drop(); this.set({ state: 'none', info: null, message: '' }); }
         return;
       }
-      if (this.state === 'ready' || this.state === 'connecting') return;
+      if (this.state === 'ready') {
+        // TI-Software wurde geöffnet → Rechner freigeben, sobald nichts mehr läuft
+        if (this.c && !this.busy && await tiRunning()) this.drop();
+        return;
+      }
       if (Date.now() < this.retryAt) return;
       if (f.model !== 'cx2') {
         this.retryAt = Infinity;
         return this.set({ state: 'error', message: 'Dieses Modell wird nicht unterstützt. Die App funktioniert mit dem TI-Nspire CX II, CX II-T und CX II CAS.' });
       }
-      this.set({ state: 'connecting', message: '' });
-      const c = new Calculator(f.dev);
+      if (this.state !== 'error' || this.message !== TI_OPEN) this.set({ state: 'connecting', message: '' });
+      this.busy++;
       try {
-        await c.open();
-        const info = await c.info();
+        const c = await this.connect();
         this.c = c;
+        const info = await c.info();
         this.set({ state: 'ready', info, message: '' });
       } catch (e) {
-        try { c.close(); } catch {}
-        this.retryAt = Date.now() + 8000;      // nicht pausenlos neu versuchen
-        this.set({ state: 'error', message: e.message });
-      }
+        this.fail(e instanceof NspireError ? e : new NspireError(e.message, 'USB'));
+      } finally { this.busy--; this.armIdle(); }
     } finally { this.polling = false; }
   }
 
   reconnect(){ this.drop(); this.retryAt = 0; this.set({ state: 'none', info: null, message: '' }); return this.poll(); }
 
-  // Führt Rechner-Vorgänge nacheinander aus; bei Verbindungsfehlern wird neu verbunden.
+  // Führt Rechner-Vorgänge nacheinander aus; verbindet bei Bedarf und gibt den Rechner danach wieder frei.
   run(fn){
     const job = async () => {
-      if (this.state !== 'ready' || !this.c) throw new NspireError('Kein Rechner verbunden.');
-      try { return await fn(this.c); }
-      catch (e) {
-        if (e instanceof NspireError && RESET_CODES.has(e.code)) {
-          this.drop(); this.set({ state: 'none', info: null });
+      if (this.state !== 'ready') throw new NspireError('Kein Rechner verbunden.');
+      this.busy++; clearTimeout(this.idleTimer);
+      try {
+        if (!this.c) this.c = await this.connect();
+        return await fn(this.c);
+      } catch (e) {
+        if (e instanceof NspireError && e.code === 'TI_OPEN') this.fail(e);
+        else if (e instanceof NspireError && RESET_CODES.has(e.code)) {
+          this.drop(); this.set({ state: 'none', info: null, message: '' });
           setTimeout(() => this.poll(), 500);
         }
         throw e;
-      }
+      } finally { this.busy--; this.armIdle(); }
     };
     const p = this.queue.then(job, job);
     this.queue = p.catch(() => {});

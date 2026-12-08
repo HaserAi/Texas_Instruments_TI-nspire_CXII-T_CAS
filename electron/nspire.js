@@ -66,6 +66,7 @@ class Calculator {
     this.hostSid = 0x4003; this.devSid = 0x4003;
     this.lock = Promise.resolve();
     this.closed = false;
+    this.inflight = new Set();          // Abbruch-Funktionen laufender USB-Übertragungen
   }
 
   static find(){
@@ -97,22 +98,34 @@ class Calculator {
   }
 
   close(){
+    if (this.closed) return;
     this.closed = true;
+    // Laufende Übertragungen sofort abbrechen, damit nichts hängen bleibt (z. B. wenn das Kabel gezogen wurde)
+    for (const rej of this.inflight) rej(gone());
+    this.inflight.clear();
     try { this.iface && this.iface.release(true, () => { try { this.dev.close(); } catch {} }); }
     catch { try { this.dev.close(); } catch {} }
+    setTimeout(() => { try { this.dev.close(); } catch {} }, 1500).unref?.();
   }
 
-  xferIn(len, timeout){
+  // Jede USB-Übertragung bekommt zusätzlich eine eigene Zeitgrenze: kommt von libusb keine Antwort
+  // (z. B. nach dem Abziehen), wird sie trotzdem beendet.
+  xfer(start, timeout){
+    if (this.closed) return Promise.reject(gone());
     return new Promise((res, rej) => {
-      this.inEp.timeout = timeout;
-      this.inEp.transfer(len, (e, data) => e ? rej(e) : res(data));
+      let done = false;
+      const fin = (f, v) => { if (done) return; done = true; clearTimeout(t); this.inflight.delete(fail); f(v); };
+      const fail = e => fin(rej, e);
+      const t = setTimeout(() => fail(new NspireError('Der Rechner antwortet nicht mehr.', 'USB')), timeout + 2000);
+      this.inflight.add(fail);
+      try { start((e, d) => e ? fail(e) : fin(res, d)); } catch (e) { fail(e); }
     });
   }
+  xferIn(len, timeout){
+    return this.xfer(cb => { this.inEp.timeout = timeout; this.inEp.transfer(len, cb); }, timeout);
+  }
   xferOut(buf){
-    return new Promise((res, rej) => {
-      this.outEp.timeout = 2000;
-      this.outEp.transfer(buf, e => e ? rej(usbError(e)) : res());
-    });
+    return this.xfer(cb => { this.outEp.timeout = 2000; this.outEp.transfer(buf, cb); }, 2000).catch(e => { throw usbError(e); });
   }
 
   /* ---------- NavNet SE (Hülle des CX II) ---------- */
@@ -398,6 +411,7 @@ class Calculator {
 }
 
 const base = p => p.slice(p.lastIndexOf('/') + 1);
+const gone = () => new NspireError('Der Rechner wurde getrennt.', 'GONE');
 const isTimeout = e => e && (e.errno === -7 || /TIMED_OUT|TIMEOUT/i.test(String(e.message)));
 function usbError(e){
   const m = String(e && e.message || e);

@@ -23,9 +23,13 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 
 ## Rechner verbinden
 
-1. Die **TI-Nspire-Software schließen** (sie belegt sonst die USB-Verbindung).
-2. Rechner per USB anschließen und einschalten.
-3. Er erscheint links im Ordnerbaum unter **„Rechner“** – mit Name, OS-Version und freiem Speicher in der Statusleiste.
+1. Rechner per USB anschließen und einschalten – auch während die App schon läuft.
+2. Er erscheint nach etwa einer Sekunde links im Ordnerbaum unter **„Rechner“** – mit Name, OS-Version und freiem Speicher in der Statusleiste.
+3. Abziehen geht jederzeit. Läuft gerade eine Übertragung, bricht sie mit einer Meldung ab; nichts bleibt hängen.
+
+Die App belegt den Rechner nur, während sie etwas mit ihm macht, und gibt ihn danach wieder frei.
+Ist die **TI-Nspire-Software** geöffnet, lässt die App den Rechner in Ruhe und zeigt einen Hinweis.
+Sobald du die TI-Software schließt, erscheint der Rechner von selbst.
 
 Danach funktioniert alles wie auf dem Computer: Ordner öffnen, Dateien zwischen Computer und Rechner hin- und herziehen
 (dabei wird immer kopiert), umbenennen, neue Ordner anlegen, löschen. **Achtung:** Der Rechner hat keinen Papierkorb –
@@ -63,6 +67,7 @@ npm install
 npm start            # App starten
 npm test             # Selbsttest der Dateibefehle mit einem Wegwerf-Ordner
 npm run test:calc    # Test mit angeschlossenem Rechner (legt kurz „zz_Test_Datei-Manager“ an und löscht ihn wieder)
+npm run test:usb     # Prüft, dass der Rechner freigegeben wird und Abbrüche nichts blockieren
 npm run dist:mac     # DMGs bauen (nur auf einem Mac)
 npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 ```
@@ -81,8 +86,8 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 Version in `package.json` erhöhen, dann:
 
 ```bash
-git tag v1.1.1
-git push origin v1.1.1
+git tag v1.1.2
+git push origin v1.1.2
 ```
 
 GitHub baut dann die Installer für Mac und Windows und legt ein neues Release an.

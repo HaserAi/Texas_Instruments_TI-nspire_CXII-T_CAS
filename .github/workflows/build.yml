@@ -76,5 +76,7 @@ jobs:
             Für die Verbindung zum Rechner braucht Windows einmalig den WinUSB-Treiber (Anleitung im README).
 
             ## Rechner verbinden
-            TI-Nspire CX II / CX II-T / CX II CAS per USB anschließen und einschalten.
-            Er erscheint links unter „Rechner“. Die TI-Nspire-Software muss dabei geschlossen sein.
+            TI-Nspire CX II / CX II-T / CX II CAS per USB anschließen und einschalten – jederzeit, auch bei laufender App.
+            Er erscheint links unter „Rechner“; Abziehen ist jederzeit möglich.
+            Die App belegt den Rechner nur während einer Übertragung. Ist die TI-Nspire-Software geöffnet,
+            wartet die App, bis sie geschlossen wird.
