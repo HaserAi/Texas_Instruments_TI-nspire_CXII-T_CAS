@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Nspire Datei-Manager</title>
+<style>
+:root{
+  --bg:#e9eef5; --panel:#fff; --line:#9fb2c8; --line2:#d0d9e4;
+  --tb1:#fbfcfe; --tb2:#d9e3f0; --hdr1:#f8fafc; --hdr2:#e1e8f1;
+  --sel:#cce2f8; --selb:#7aa3d2; --hover:#e7f0fb; --text:#1b2533; --muted:#5d6b7d;
+  --accent:#2a5d9f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:12px/1.35 "Segoe UI",Tahoma,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text);background:var(--bg);
+  display:flex;flex-direction:column;overflow:hidden;cursor:default;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit}
+svg.ic{width:16px;height:16px;flex:none}
+
+/* Menüleiste */
+#menubar{display:flex;gap:1px;padding:2px 4px;background:linear-gradient(#fdfdfe,#eef2f8);border-bottom:1px solid var(--line2)}
+.mb{padding:2px 9px;border:1px solid transparent;border-radius:2px}
+.mb:hover,.mb.open{background:var(--sel);border-color:var(--selb)}
+
+/* Werkzeugleiste */
+#toolbar{display:flex;align-items:stretch;gap:2px;padding:4px 6px;background:linear-gradient(var(--tb1),var(--tb2));border-bottom:1px solid var(--line)}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;padding:3px 5px;
+  border:1px solid transparent;border-radius:3px;background:none;font-size:11px}
+.tb svg{width:24px;height:24px}
+.tb:hover:not(:disabled){border-color:var(--selb);background:linear-gradient(#f5faff,#d5e7fb)}
+.tb:active:not(:disabled){background:linear-gradient(#cfe2f8,#e6f1fd)}
+.tb:disabled{opacity:.38}
+.tsep{width:1px;margin:3px 4px;background:var(--line);box-shadow:1px 0 #fff}
+.grow{flex:1}
+#search{align-self:center;width:200px;padding:4px 8px 4px 24px;border:1px solid var(--line);border-radius:2px;font:inherit;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5' fill='none' stroke='%23667' stroke-width='1.5'/%3E%3Cpath d='M10 10l4 4' stroke='%23667' stroke-width='1.6'/%3E%3C/svg%3E") 6px center/12px no-repeat}
+#search:focus{outline:none;border-color:var(--accent)}
+
+/* Adressleiste */
+#addr{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#f2f5f9;border-bottom:1px solid var(--line2)}
+#addr .lbl{color:var(--muted)}
+#crumbs{flex:1;display:flex;align-items:center;height:24px;padding:0 4px;background:#fff;border:1px solid var(--line);overflow:hidden;white-space:nowrap}
+.crumb{display:flex;align-items:center;gap:4px;padding:1px 5px;border:1px solid transparent;border-radius:2px}
+.crumb:hover{background:var(--hover);border-color:var(--selb)}
+.csep{color:#8494a8;padding:0 1px}
+
+/* Hauptbereich */
+#main{flex:1;display:flex;min-height:0;padding:6px}
+.pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);min-width:0}
+.phdr{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;font-weight:600;color:#26415f;
+  background:linear-gradient(var(--hdr1),var(--hdr2));border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden}
+#side{width:240px;flex:none}
+#split{width:6px;flex:none;cursor:col-resize}
+#content{flex:1}
+#tree{flex:1;overflow:auto;padding:3px 0}
+.node{display:flex;align-items:center;gap:4px;height:21px;padding-right:8px;white-space:nowrap;border:1px solid transparent;margin:0 3px}
+.node:hover{background:var(--hover)}
+.node.cur{background:var(--sel);border-color:var(--selb)}
+.tw{width:12px;flex:none;text-align:center;color:#55657a;font-size:10px}
+.nm{overflow:hidden;text-overflow:ellipsis}
+
+/* Dateiliste */
+#listwrap{flex:1;overflow:auto;position:relative}
+.grid{display:grid;grid-template-columns:minmax(220px,1fr) 170px 90px 140px}
+#lhdr{position:sticky;top:0;z-index:2;background:linear-gradient(var(--hdr1),var(--hdr2));border-bottom:1px solid var(--line2)}
+#lhdr div{padding:4px 8px;border-right:1px solid var(--line2);white-space:nowrap}
+#lhdr div:hover{background:linear-gradient(#f3f8fe,#d9e8f8)}
+#lhdr .num,.row .num{text-align:right}
+.arrow{color:var(--accent);font-size:9px;margin-left:4px}
+.row{height:22px;align-items:center;border:1px solid transparent;margin:0 2px}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel);border-color:var(--selb)}
+.row.cut{opacity:.45}
+.row .c{padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.row .c.name{display:flex;align-items:center;gap:6px;color:var(--text)}
+.row input,.node input{font:inherit;padding:1px 3px;border:1px solid var(--accent);outline:none;width:100%;min-width:120px}
+#empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.drop{background:#d9f0d9 !important;outline:1px dashed #3b8a3b;outline-offset:-2px}
+#listwrap.drop{outline-offset:-4px}
+
+/* Statusleiste */
+#status{display:flex;gap:16px;padding:3px 10px;background:linear-gradient(#f3f6fa,#e2e9f2);border-top:1px solid var(--line);color:#38485c;white-space:nowrap}
+#status .r{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+.demo{color:#a14d00;font-weight:600}
+
+/* Menüs */
+.menu{position:fixed;z-index:50;min-width:230px;padding:2px;background:#fbfcfd;border:1px solid #8c9cb1;box-shadow:2px 3px 9px rgba(0,0,0,.25)}
+.mi{display:flex;justify-content:space-between;gap:24px;padding:4px 14px 4px 26px;border:1px solid transparent;white-space:nowrap}
+.mi:hover:not(.dis){background:var(--sel);border-color:var(--selb)}
+.mi.dis{color:#a2abb7}
+.mi .k{color:var(--muted)}
+.msep{height:1px;margin:3px 2px 3px 24px;background:var(--line2)}
+
+/* Dialoge */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(20,30,45,.18);display:flex;align-items:center;justify-content:center}
+.dlg{min-width:340px;max-width:520px;background:#f4f6f9;border:1px solid #4f6f99;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.dt{padding:6px 10px;color:#fff;font-weight:600;background:linear-gradient(#5b8fd0,#2f62a6)}
+.db{padding:16px 16px 8px;line-height:1.5;-webkit-user-select:text;user-select:text}
+.db table{border-collapse:collapse}
+.db td{padding:2px 14px 2px 0}
+.db kbd{font:11px ui-monospace,Menlo,monospace;padding:1px 5px;border:1px solid #b4c0cf;border-radius:3px;background:#fff}
+.dbt{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px 14px}
+.btn{min-width:84px;padding:4px 12px;border:1px solid #8193ab;border-radius:3px;background:linear-gradient(#fff,#e3e9f1)}
+.btn:hover{border-color:#3c78c3;background:linear-gradient(#f5faff,#d2e5fa)}
+.btn.pri{border-color:#3c78c3}
+.btn:focus{outline:1px dotted #333;outline-offset:-4px}
+
+#toast{position:fixed;right:16px;bottom:34px;z-index:90;max-width:420px;padding:8px 14px;background:#2a3b52;color:#fff;border-radius:3px;
+  box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
+#toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<div id="menubar"></div>
+
+<div id="toolbar">
+  <button class="tb" data-cmd="back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="#2a5d9f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Zurück</button>
+  <button class="tb" data-cmd="up"><svg viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" fill="none" stroke="#2a5d9f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Nach oben</button>
+  <div class="tsep"></div>
+  <button class="tb" data-cmd="newFolder"><svg viewBox="0 0 24 24"><path d="M2.5 5h6l2 2h9.5v12h-17.5z" fill="#fcd268" stroke="#c9952a"/><path d="M15 10.5v6M12 13.5h6" stroke="#2f8a2f" stroke-width="2.2" stroke-linecap="round"/></svg>Neuer Ordner</button>
+  <button class="tb" data-cmd="rename"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19z" fill="#f2c56b" stroke="#8a6a2a"/><path d="M15.5 5l3.5 3.5" stroke="#d05050" stroke-width="2.4"/><path d="M4 20l1-4.5 3.5 3.5z" fill="#333"/></svg>Umbenennen</button>
+  <button class="tb" data-cmd="trash"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7z" fill="#e8edf3" stroke="#4d5d72"/><path d="M4.5 7h15M9.5 4.5h5" stroke="#4d5d72" stroke-width="1.6" stroke-linecap="round"/><path d="M10 10v7M14 10v7" stroke="#c23b3b" stroke-width="1.5"/></svg>Löschen</button>
+  <div class="tsep"></div>
+  <button class="tb" data-cmd="cut"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="3" fill="none" stroke="#2a5d9f" stroke-width="1.8"/><circle cx="17" cy="17.5" r="3" fill="none" stroke="#2a5d9f" stroke-width="1.8"/><path d="M9 15.5L17 3.5M15 15.5L7 3.5" stroke="#4d5d72" stroke-width="1.8"/></svg>Ausschneiden</button>
+  <button class="tb" data-cmd="copy"><svg viewBox="0 0 24 24"><path d="M4 3.5h9v12H4z" fill="#fff" stroke="#4d6d96"/><path d="M10 8.5h9v12h-9z" fill="#eaf2fc" stroke="#2a5d9f"/></svg>Kopieren</button>
+  <button class="tb" data-cmd="paste"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v16H5z" fill="#d9b47a" stroke="#8a6a2a"/><path d="M9 3h6v3H9z" fill="#8a95a5"/><path d="M8.5 9h10v10h-10z" fill="#fff" stroke="#2a5d9f"/></svg>Einfügen</button>
+  <div class="tsep"></div>
+  <button class="tb" data-cmd="import"><svg viewBox="0 0 24 24"><path d="M3.5 14.5v5h17v-5" fill="none" stroke="#4d5d72" stroke-width="1.8"/><path d="M12 3v11M7.5 10L12 14.5 16.5 10" fill="none" stroke="#2f8a2f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Importieren</button>
+  <button class="tb" data-cmd="export"><svg viewBox="0 0 24 24"><path d="M3.5 14.5v5h17v-5" fill="none" stroke="#4d5d72" stroke-width="1.8"/><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" fill="none" stroke="#2a5d9f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Exportieren</button>
+  <div class="tsep"></div>
+  <button class="tb" data-cmd="refresh"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="#2a5d9f" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 3.5v4.2h-4.2" fill="none" stroke="#2a5d9f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Aktualisieren</button>
+  <button class="tb" data-cmd="chooseRoot"><svg viewBox="0 0 24 24"><path d="M2.5 5h6l2 2h9.5v12h-17.5z" fill="#e8b33a"/><path d="M5 10h17l-2.5 9h-17z" fill="#fcd268" stroke="#c9952a"/></svg>Ordner wählen</button>
+  <div class="grow"></div>
+  <input id="search" type="search" placeholder="In diesem Ordner suchen" spellcheck="false">
+</div>
+
+<div id="addr"><span class="lbl">Adresse:</span><div id="crumbs"></div></div>
+
+<div id="main">
+  <div class="pane" id="side">
+    <div class="phdr">Ordner</div>
+    <div id="tree"></div>
+  </div>
+  <div id="split"></div>
+  <div class="pane" id="content">
+    <div class="phdr" id="chdr">Inhalt</div>
+    <div id="listwrap">
+      <div class="grid" id="lhdr">
+        <div data-sort="name">Name</div><div data-sort="type">Typ</div><div data-sort="size" class="num">Größe</div><div data-sort="mtime">Geändert am</div>
+      </div>
+      <div id="rows"></div>
+      <div id="empty" hidden></div>
+    </div>
+  </div>
+</div>
+
+<div id="status"><span id="st1"></span><span id="st2"></span><span class="r" id="st3"></span></div>
+<div id="toast"></div>
+<input type="file" id="filepick" multiple hidden>
+
+<script>
+'use strict';
+/* ---------- Brücke zur Mac-App (oder Demo-Modus im Browser) ---------- */
+const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const base = p => p.slice(p.lastIndexOf('/') + 1);
+const parent = p => p.slice(0, p.lastIndexOf('/')) || '/';
+const ext = n => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+function fmtSize(b){ if (b < 1024) return b + ' B'; if (b < 1048576) return Math.ceil(b / 1024) + ' KB'; return (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+function fmtDate(ms){ if (!ms) return ''; return new Date(ms).toLocaleString('de-CH', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}); }
+
+/* ---------- Symbole ---------- */
+const ICON = {
+  folder:`<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 3h4.3l1.4 1.5h7.3V13h-13z" fill="#e3ac34"/><path d="M1.5 5.6h13V13h-13z" fill="#fcd268" stroke="#c9952a" stroke-width=".8"/></svg>`,
+  folderOpen:`<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 3h4.3l1.4 1.5h6.3V13h-12z" fill="#e3ac34"/><path d="M3.3 7h12.2l-2 6H1.5z" fill="#fcd268" stroke="#c9952a" stroke-width=".8"/></svg>`,
+  tns:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#3d6fb0"/><path d="M9.8 1.5v3.2H13" fill="#d6e4f5" stroke="#3d6fb0"/><rect x="4.6" y="6.6" width="6.8" height="5.6" fill="#3d6fb0"/><path d="M5.4 11.2l1.7-2.2 1.3 1.2 2.1-2.6" stroke="#fff" fill="none" stroke-width=".9"/></svg>`,
+  os:`<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="#55667c"/><rect x="5.5" y="5.5" width="5" height="5" fill="#8fd18f"/><path d="M5 1.5v2M8 1.5v2M11 1.5v2M5 12.5v2M8 12.5v2M11 12.5v2M1.5 5h2M1.5 8h2M1.5 11h2M12.5 5h2M12.5 8h2M12.5 11h2" stroke="#55667c"/></svg>`,
+  py:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#46698f"/><rect x="4.5" y="7" width="3.5" height="5" rx="1" fill="#3b73a8"/><rect x="8" y="7" width="3.5" height="5" rx="1" fill="#f2c230"/></svg>`,
+  img:`<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#4d8a4d"/><circle cx="5" cy="6" r="1.4" fill="#f0b400"/><path d="M2 13l4-4.2 3 3 2-2 3.5 3.2z" fill="#5aa55a"/></svg>`,
+  file:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 1.5h6.8l3.2 3.2v9.8H3z" fill="#fff" stroke="#7b8796"/><path d="M9.8 1.5v3.2H13" fill="#e8ecf0" stroke="#7b8796"/><path d="M5 8h6M5 10h6M5 12h4" stroke="#b5bfca"/></svg>`,
+  calc:`<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y=".8" width="9" height="14.4" rx="1.8" fill="#2b3a4e"/><rect x="4.7" y="2" width="6.6" height="4.8" rx=".4" fill="#bfe0ff"/><g fill="#9fb1c7"><circle cx="6" cy="9" r=".75"/><circle cx="8" cy="9" r=".75"/><circle cx="10" cy="9" r=".75"/><circle cx="6" cy="11.2" r=".75"/><circle cx="8" cy="11.2" r=".75"/><circle cx="10" cy="11.2" r=".75"/><circle cx="6" cy="13.3" r=".75"/><circle cx="8" cy="13.3" r=".75"/><circle cx="10" cy="13.3" r=".75"/></g></svg>`
+};
+const TYPES = {
+  tns:['TI-Nspire Dokument','tns'], tnsp:['TI-Nspire Dokument','tns'], tno:['TI-Nspire Dokument (alt)','tns'], tnc:['TI-Nspire Dokument (alt)','tns'],
+  tco2:['Betriebssystem-Datei','os'], tcc2:['Betriebssystem-Datei','os'], tct2:['Betriebssystem-Datei','os'], tco:['Betriebssystem-Datei','os'], tcc:['Betriebssystem-Datei','os'], tlo:['Betriebssystem-Datei','os'],
+  py:['Python-Skript','py'], jpg:['JPEG-Bild','img'], jpeg:['JPEG-Bild','img'], png:['PNG-Bild','img'], gif:['GIF-Bild','img'], bmp:['BMP-Bild','img'],
+  pdf:['PDF-Dokument','file'], txt:['Textdatei','file'], csv:['CSV-Tabelle','file']
+};
+function typeOf(it){ if (it.dir) return ['Dateiordner','folder']; const e = ext(it.name); return TYPES[e] || [e ? e.toUpperCase() + '-Datei' : 'Datei', 'file']; }
+
+/* ---------- Zustand ---------- */
+const S = { root:null, cwd:null, items:[], vis:[], sel:new Set(), anchor:null, sort:{key:'name', dir:1}, filter:'',
+  clip:null, hist:[], expanded:new Set(), tree:new Map(), drag:null, renaming:false };
+const itemByPath = p => S.items.find(i => i.path === p);
+const selItems = () => S.items.filter(i => S.sel.has(i.path));
+const hasSel = () => S.sel.size > 0;
+
+/* ---------- Befehle ---------- */
+const sortCmd = (key, label) => ({ label: () => (S.sort.key === key ? '✓ ' : '') + label, run: () => setSort(key) });
+const C = {
+  back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
+  up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== S.root.path},
+  open:      {label:'Öffnen', key:'↩', run:openSel, on:hasSel},
+  reveal:    {label:'Im Finder zeigen', run:revealSel, on:() => NATIVE},
+  newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder},
+  rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1},
+  duplicate: {label:'Duplizieren', key:'⌘D', run:duplicateSel, on:hasSel},
+  cut:       {label:'Ausschneiden', key:'⌘X', run:() => setClip('cut'), on:hasSel},
+  copy:      {label:'Kopieren', key:'⌘C', run:() => setClip('copy'), on:hasSel},
+  paste:     {label:'Einfügen', key:'⌘V', run:paste, on:() => !!S.clip},
+  trash:     {label:'In den Papierkorb legen', key:'⌘⌫', run:trashSel, on:hasSel},
+  selectAll: {label:'Alles auswählen', key:'⌘A', run:selectAll},
+  import:    {label:'Importieren …', key:'⌘I', run:importFiles},
+  export:    {label:'Exportieren …', key:'⌘E', run:exportSel, on:hasSel},
+  chooseRoot:{label:'Arbeitsordner wählen …', key:'⌘O', run:chooseRoot},
+  refresh:   {label:'Aktualisieren', key:'⌘R', run:() => load(true)},
+  sortName:  sortCmd('name', 'Nach Name sortieren'),
+  sortType:  sortCmd('type', 'Nach Typ sortieren'),
+  sortSize:  sortCmd('size', 'Nach Größe sortieren'),
+  sortDate:  sortCmd('mtime', 'Nach Datum sortieren'),
+  shortcuts: {label:'Tastenkürzel', run:showShortcuts},
+  about:     {label:'Über Nspire Datei-Manager', run:showAbout}
+};
+const MENUS = {
+  'Datei':      ['newFolder','import','export','-','open','reveal','-','chooseRoot'],
+  'Bearbeiten': ['cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
+  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','back','up'],
+  'Hilfe':      ['shortcuts','about']
+};
+const enabled = id => !C[id].on || C[id].on();
+async function run(id){
+  if (!enabled(id)) return;
+  try { await C[id].run(); } catch (e) { error(e); }
+}
+
+/* ---------- Laden & Anzeigen ---------- */
+async function init(){
+  try {
+    S.root = await api('root');
+  } catch (e) { return error(e); }
+  S.cwd = S.root.path; S.expanded.add(S.root.path);
+  buildMenubar();
+  await load();
+}
+
+async function load(keepSel){
+  try { S.items = await api('list', {path:S.cwd}); }
+  catch (e) {
+    if (S.cwd !== S.root.path) { S.cwd = S.root.path; return load(); }
+    S.items = []; error(e);
+  }
+  if (keepSel) { const ex = new Set(S.items.map(i => i.path)); for (const p of [...S.sel]) if (!ex.has(p)) S.sel.delete(p); }
+  else S.sel.clear();
+  S.tree.clear();
+  renderList(); renderCrumbs(); renderStatus(); updateToolbar();
+  await renderTree();
+}
+
+function cmp(a, b){
+  if (a.dir !== b.dir) return a.dir ? -1 : 1;
+  const k = S.sort.key; let r = 0;
+  if (k === 'size') r = (a.dir ? a.count : a.size) - (b.dir ? b.count : b.size);
+  else if (k === 'mtime') r = a.mtime - b.mtime;
+  else if (k === 'type') r = typeOf(a)[0].localeCompare(typeOf(b)[0], 'de');
+  if (!r) r = a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'});
+  return r * S.sort.dir;
+}
+
+function renderList(){
+  const f = S.filter.toLowerCase();
+  S.vis = S.items.filter(i => !f || i.name.toLowerCase().includes(f)).sort(cmp);
+  const cut = S.clip && S.clip.mode === 'cut' ? new Set(S.clip.paths) : null;
+  $('#rows').replaceChildren(...S.vis.map(it => {
+    const [tn, ic] = typeOf(it);
+    const r = el('div', 'row grid' + (S.sel.has(it.path) ? ' sel' : '') + (cut && cut.has(it.path) ? ' cut' : ''));
+    r.dataset.path = it.path; r.draggable = true;
+    r.innerHTML = `<div class="c name">${ICON[ic]}<span class="nm">${esc(it.name)}</span></div><div class="c">${esc(tn)}</div>`
+      + `<div class="c num">${it.dir ? plural(it.count, 'Objekt', 'Objekte') : fmtSize(it.size)}</div><div class="c">${fmtDate(it.mtime)}</div>`;
+    return r;
+  }));
+  const empty = $('#empty');
+  empty.hidden = S.vis.length > 0;
+  empty.textContent = S.filter ? `Keine Treffer für „${S.filter}“.` : 'Dieser Ordner ist leer. Ziehe Dateien hierher oder verwende „Importieren“.';
+  document.querySelectorAll('#lhdr div').forEach(h => {
+    const k = h.dataset.sort; h.querySelector('.arrow')?.remove();
+    if (k === S.sort.key) h.appendChild(el('span', 'arrow', S.sort.dir > 0 ? '▲' : '▼'));
+  });
+  $('#chdr').innerHTML = ICON.folderOpen + ' Inhalt von: ' + esc(S.cwd === S.root.path ? S.root.name : base(S.cwd));
+}
+
+function updateSel(){
+  document.querySelectorAll('#rows .row').forEach(r => r.classList.toggle('sel', S.sel.has(r.dataset.path)));
+  renderStatus(); updateToolbar();
+}
+
+function renderStatus(){
+  $('#st1').textContent = plural(S.vis.length, 'Objekt', 'Objekte') + (S.filter ? ' (gefiltert)' : '');
+  const sel = selItems();
+  const size = sel.filter(i => !i.dir).reduce((s, i) => s + i.size, 0);
+  $('#st2').textContent = sel.length ? `${sel.length} ausgewählt` + (size ? ` · ${fmtSize(size)}` : '') : '';
+  $('#st3').innerHTML = (NATIVE ? '' : '<span class="demo">Demo-Modus (Browser) · </span>') + esc(S.root.path.replace(/^\/Users\/[^/]+/, '~'));
+}
+
+function updateToolbar(){
+  document.querySelectorAll('.tb[data-cmd]').forEach(b => b.disabled = !enabled(b.dataset.cmd));
+}
+
+function renderCrumbs(){
+  const box = $('#crumbs'); box.replaceChildren();
+  const rel = S.cwd.slice(S.root.path.length).split('/').filter(Boolean);
+  let p = S.root.path;
+  const add = (path, name, icon) => {
+    if (box.children.length) box.appendChild(el('span', 'csep', '›'));
+    const c = el('span', 'crumb', icon + '<span>' + esc(name) + '</span>'); c.dataset.path = path; box.appendChild(c);
+  };
+  add(p, S.root.name, ICON.calc);
+  for (const part of rel) { p += '/' + part; add(p, part, ICON.folder); }
+}
+
+async function children(path){
+  if (!S.tree.has(path)) {
+    let l = [];
+    try { l = await api('list', {path}); } catch (e) {}
+    S.tree.set(path, l.filter(i => i.dir).sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'})));
+  }
+  return S.tree.get(path);
+}
+
+async function renderTree(){
+  const frag = document.createDocumentFragment();
+  async function add(path, name, depth, hasSub, isRoot){
+    const open = S.expanded.has(path) && hasSub;
+    const n = el('div', 'node' + (path === S.cwd ? ' cur' : ''));
+    n.dataset.path = path; n.style.paddingLeft = (4 + depth * 16) + 'px';
+    n.innerHTML = `<span class="tw">${hasSub ? (open ? '▼' : '▶') : ''}</span>${isRoot ? ICON.calc : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
+    frag.appendChild(n);
+    if (open) for (const c of await children(path)) await add(c.path, c.name, depth + 1, c.hasSub, false);
+  }
+  await add(S.root.path, S.root.name, 0, true, true);
+  $('#tree').replaceChildren(frag);
+}
+
+/* ---------- Navigation ---------- */
+function navigate(path, push = true){
+  if (path === S.cwd) return;
+  if (push) S.hist.push(S.cwd);
+  S.cwd = path; S.expanded.add(path);
+  for (let p = path; p.length > S.root.path.length; p = parent(p)) S.expanded.add(parent(p));
+  S.filter = ''; $('#search').value = '';
+  return load();
+}
+function goBack(){ if (S.hist.length) return navigate(S.hist.pop(), false); }
+function goUp(){ if (S.cwd !== S.root.path) return navigate(parent(S.cwd)); }
+
+async function openSel(){
+  const sel = selItems(); if (!sel.length) return;
+  if (sel.length === 1 && sel[0].dir) return navigate(sel[0].path);
+  if (!NATIVE) return toast('Dateien öffnen geht nur in der Mac-App.');
+  for (const it of sel) await api(it.dir ? 'reveal' : 'open', {path:it.path});
+}
+async function revealSel(){ await api('reveal', {path: [...S.sel][0] || S.cwd}); }
+
+function selectOnly(paths){ S.sel = new Set(paths); S.anchor = paths[paths.length - 1] || null; updateSel(); scrollToSel(); }
+function scrollToSel(){ const r = document.querySelector('#rows .row.sel'); if (r) r.scrollIntoView({block:'nearest'}); }
+function selectAll(){ S.sel = new Set(S.vis.map(i => i.path)); updateSel(); }
+function setSort(key){ S.sort = S.sort.key === key ? {key, dir:-S.sort.dir} : {key, dir:1}; renderList(); }
+
+/* ---------- Dateioperationen ---------- */
+async function newFolder(){
+  const p = await api('mkdir', {parent:S.cwd, name:'Neuer Ordner'});
+  S.filter = ''; $('#search').value = '';
+  await load(); selectOnly([p]); startRename(p);
+}
+
+function startRename(path){
+  const row = [...document.querySelectorAll('#rows .row')].find(r => r.dataset.path === path); if (!row) return;
+  const span = row.querySelector('.nm'); const old = base(path);
+  const inp = el('input'); inp.value = old; inp.spellcheck = false;
+  span.replaceWith(inp); row.draggable = false; S.renaming = true;
+  inp.focus();
+  const dot = old.lastIndexOf('.'); const it = itemByPath(path);
+  inp.setSelectionRange(0, it && !it.dir && dot > 0 ? dot : old.length);
+  let done = false;
+  const finish = async ok => {
+    if (done) return; done = true; S.renaming = false;
+    const name = inp.value.trim();
+    if (!ok || !name || name === old) return renderList();
+    try { const np = await api('rename', {path, name}); fixClip(path, np); await load(); selectOnly([np]); }
+    catch (e) { renderList(); error(e); }
+  };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
+  inp.addEventListener('blur', () => finish(true));
+  inp.addEventListener('mousedown', e => e.stopPropagation());
+  inp.addEventListener('dblclick', e => e.stopPropagation());
+}
+function fixClip(oldP, newP){ if (S.clip) S.clip.paths = S.clip.paths.map(p => p === oldP ? newP : p.startsWith(oldP + '/') ? newP + p.slice(oldP.length) : p); }
+
+async function duplicateSel(){ const out = await api('copy', {paths:[...S.sel], dest:S.cwd}); await load(); selectOnly(out); toast(plural(out.length, 'Objekt', 'Objekte') + ' dupliziert.'); }
+
+function setClip(mode){
+  S.clip = {mode, paths:[...S.sel]}; renderList(); updateToolbar();
+  toast(plural(S.clip.paths.length, 'Objekt', 'Objekte') + (mode === 'cut' ? ' ausgeschnitten – mit ⌘V einfügen.' : ' kopiert – mit ⌘V einfügen.'));
+}
+async function paste(){
+  const {mode, paths} = S.clip;
+  const out = await transfer(paths, S.cwd, mode === 'copy', true);
+  if (mode === 'cut') S.clip = null;
+  if (out) selectOnly(out);
+}
+
+async function transfer(paths, dest, copy, quiet){
+  if (!copy && paths.every(p => parent(p) === dest)) return null;
+  const out = await api(copy ? 'copy' : 'move', {paths, dest});
+  if (!copy) for (let i = 0; i < paths.length; i++) fixClip(paths[i], out[i]);
+  await load(true);
+  const where = dest === S.root.path ? S.root.name : base(dest);
+  toast(`${plural(out.length, 'Objekt', 'Objekte')} nach „${where}“ ${copy ? 'kopiert' : 'verschoben'}.`);
+  return dest === S.cwd ? out : null;
+}
+
+async function trashSel(){
+  const sel = selItems(); if (!sel.length) return;
+  const what = sel.length === 1 ? `„${sel[0].name}“` : `diese ${sel.length} Objekte`;
+  const ok = await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} im Finder-Papierkorb wiederherstellen.</small>`,
+    buttons:[{label:'Abbrechen', value:false}, {label:'In den Papierkorb', value:true, primary:true}]});
+  if (!ok) return;
+  await api('trash', {paths:sel.map(i => i.path)});
+  if (S.clip) S.clip.paths = S.clip.paths.filter(p => !sel.some(i => p === i.path || p.startsWith(i.path + '/')));
+  await load();
+  toast(plural(sel.length, 'Objekt', 'Objekte') + ' in den Papierkorb gelegt.');
+}
+
+async function importFiles(){
+  if (!NATIVE) { $('#filepick').click(); return; }
+  const out = await api('importPanel', {dest:S.cwd});
+  if (out && out.length) { await load(); selectOnly(out); toast(plural(out.length, 'Objekt', 'Objekte') + ' importiert.'); }
+}
+async function exportSel(){
+  if (!NATIVE) return toast('Exportieren geht nur in der Mac-App.');
+  const d = await api('exportPanel', {paths:[...S.sel]});
+  if (d) toast(`Exportiert nach „${base(d)}“.`);
+}
+async function chooseRoot(){
+  if (!NATIVE) return toast('Ordner wählen geht nur in der Mac-App.');
+  const r = await api('chooseRoot'); if (!r) return;
+  S.root = r; S.cwd = r.path; S.hist = []; S.clip = null; S.expanded = new Set([r.path]);
+  await load();
+}
+
+function readB64(file){
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(fr.error); fr.readAsDataURL(file); });
+}
+async function importDropped(dt, dest){
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry());
+  const files = [...dt.files];
+  const out = []; let skipped = 0;
+  for (let i = 0; i < files.length; i++) {
+    if (entries[i] && entries[i].isDirectory) { skipped++; continue; }
+    try { out.push(await api('importData', {dest, name:files[i].name, data:await readB64(files[i])})); }
+    catch (e) { error(e); }
+  }
+  await load(true);
+  if (dest === S.cwd && out.length) selectOnly(out);
+  if (out.length) toast(plural(out.length, 'Datei', 'Dateien') + ' importiert.');
+  if (skipped) error(new Error('Ordner lassen sich nicht hineinziehen. Verwende dafür „Importieren …“.'));
+}
+$('#filepick').addEventListener('change', async e => { const dt = {files:e.target.files, items:[]}; await importDropped(dt, S.cwd); e.target.value = ''; });
+
+/* ---------- Dialoge & Meldungen ---------- */
+function dialog({title, html, buttons}){
+  return new Promise(res => {
+    const m = el('div', 'modal'), d = el('div', 'dlg');
+    d.innerHTML = `<div class="dt">${esc(title)}</div><div class="db">${html}</div><div class="dbt"></div>`;
+    const close = v => { m.remove(); res(v); };
+    for (const b of buttons) { const bt = el('button', 'btn' + (b.primary ? ' pri' : ''), esc(b.label)); bt.onclick = () => close(b.value); d.querySelector('.dbt').appendChild(bt); }
+    m.appendChild(d); document.body.appendChild(m);
+    m.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(false); });
+    (d.querySelector('.pri') || d.querySelector('button')).focus();
+  });
+}
+function error(e){ return dialog({title:'Fehler', html:esc(e && e.message || e), buttons:[{label:'OK', value:true, primary:true}]}); }
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function showShortcuts(){
+  const rows = [['Öffnen','↩ oder Doppelklick'],['Umbenennen','F2'],['Neuer Ordner','⇧⌘N'],['Kopieren / Ausschneiden / Einfügen','⌘C / ⌘X / ⌘V'],
+    ['Duplizieren','⌘D'],['In den Papierkorb','⌘⌫ oder Entf'],['Alles auswählen','⌘A'],['Zurück / Nach oben','⌘[ / ⌘↑'],['Suchen','⌘F'],
+    ['Importieren / Exportieren','⌘I / ⌘E'],['Aktualisieren','⌘R'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
+  return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
+}
+function showAbout(){
+  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.0</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Mac.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+    buttons:[{label:'OK', value:true, primary:true}]});
+}
+
+/* ---------- Menüs ---------- */
+let openMenu = null;
+function closeMenu(){ if (openMenu) { openMenu.el.remove(); openMenu.bar && openMenu.bar.classList.remove('open'); openMenu = null; } }
+function showMenu(ids, x, y, bar){
+  closeMenu();
+  const m = el('div', 'menu');
+  for (const id of ids) {
+    if (id === '-') { m.appendChild(el('div', 'msep')); continue; }
+    const c = C[id], lbl = typeof c.label === 'function' ? c.label() : c.label;
+    const mi = el('div', 'mi' + (enabled(id) ? '' : ' dis'), `<span>${esc(lbl)}</span><span class="k">${c.key || ''}</span>`);
+    mi.addEventListener('mouseup', e => { e.stopPropagation(); if (!enabled(id)) return; closeMenu(); run(id); });
+    m.appendChild(mi);
+  }
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 4) + 'px';
+  m.style.top = Math.min(y, innerHeight - r.height - 4) + 'px';
+  m.addEventListener('mousedown', e => e.stopPropagation());
+  openMenu = {el:m, bar};
+  if (bar) bar.classList.add('open');
+}
+function buildMenubar(){
+  const mb = $('#menubar');
+  for (const name of Object.keys(MENUS)) {
+    const b = el('div', 'mb', name);
+    const open = () => { const r = b.getBoundingClientRect(); showMenu(MENUS[name], r.left, r.bottom, b); };
+    b.addEventListener('mousedown', e => { e.stopPropagation(); openMenu && openMenu.bar === b ? closeMenu() : open(); });
+    b.addEventListener('mouseenter', () => { if (openMenu && openMenu.bar && openMenu.bar !== b) open(); });
+    mb.appendChild(b);
+  }
+}
+document.addEventListener('mousedown', closeMenu);
+window.addEventListener('blur', closeMenu);
+
+/* ---------- Ereignisse: Liste ---------- */
+const rowsEl = $('#rows'), wrap = $('#listwrap');
+rowsEl.addEventListener('mousedown', e => {
+  const r = e.target.closest('.row'); if (!r || S.renaming) return;
+  const p = r.dataset.path;
+  if (e.button === 2) { if (!S.sel.has(p)) selectOnly([p]); return; }
+  const vis = S.vis.map(i => i.path);
+  if (e.shiftKey && S.anchor && vis.includes(S.anchor)) {
+    const a = vis.indexOf(S.anchor), b = vis.indexOf(p);
+    if (!e.metaKey) S.sel.clear();
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) S.sel.add(vis[i]);
+  } else if (e.metaKey || e.ctrlKey) {
+    S.sel.has(p) ? S.sel.delete(p) : S.sel.add(p); S.anchor = p;
+  } else if (!S.sel.has(p)) { S.sel = new Set([p]); S.anchor = p; }
+  updateSel();
+});
+rowsEl.addEventListener('click', e => {
+  const r = e.target.closest('.row'); if (!r || e.shiftKey || e.metaKey || e.ctrlKey || S.renaming) return;
+  if (S.sel.size > 1) selectOnly([r.dataset.path]);
+});
+rowsEl.addEventListener('dblclick', e => { const r = e.target.closest('.row'); if (r && !S.renaming) { selectOnly([r.dataset.path]); run('open'); } });
+wrap.addEventListener('mousedown', e => { if (!e.target.closest('.row') && !e.target.closest('#lhdr') && e.button === 0) { S.sel.clear(); updateSel(); } });
+$('#lhdr').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (h) setSort(h.dataset.sort); });
+
+document.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (e.target.closest('input')) return;
+  if (e.target.closest('.row')) return showMenu(['open','reveal','-','cut','copy','paste','duplicate','-','rename','export','trash'], e.clientX, e.clientY);
+  const n = e.target.closest('.node');
+  if (n) { navigate(n.dataset.path); return showMenu(['newFolder','paste','import','-','reveal'], e.clientX, e.clientY); }
+  if (e.target.closest('#listwrap')) { S.sel.clear(); updateSel(); return showMenu(['newFolder','paste','import','-','refresh','sortName','sortType','sortSize','sortDate'], e.clientX, e.clientY); }
+});
+
+/* ---------- Ereignisse: Baum, Adresse, Werkzeugleiste ---------- */
+$('#tree').addEventListener('mousedown', e => {
+  const n = e.target.closest('.node'); if (!n || e.button !== 0) return;
+  const p = n.dataset.path;
+  if (e.target.closest('.tw') && e.target.closest('.tw').textContent) {
+    S.expanded.has(p) ? S.expanded.delete(p) : S.expanded.add(p);
+    if (S.expanded.has(p) || !S.cwd.startsWith(p + '/')) return renderTree();
+  }
+  if (p !== S.cwd) { S.expanded.add(p); navigate(p); }
+});
+$('#tree').addEventListener('dblclick', e => {
+  const n = e.target.closest('.node'); if (!n || e.target.closest('.tw')) return;
+  const p = n.dataset.path; S.expanded.has(p) ? S.expanded.delete(p) : S.expanded.add(p); renderTree();
+});
+$('#crumbs').addEventListener('click', e => { const c = e.target.closest('.crumb'); if (c) navigate(c.dataset.path); });
+document.querySelectorAll('.tb[data-cmd]').forEach(b => b.addEventListener('click', () => run(b.dataset.cmd)));
+$('#search').addEventListener('input', e => { S.filter = e.target.value; renderList(); renderStatus(); });
+$('#search').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.target.value = ''; S.filter = ''; renderList(); renderStatus(); e.target.blur(); }
+  if (e.key === 'Enter' || e.key === 'ArrowDown') { e.target.blur(); if (S.vis.length) selectOnly([S.vis[0].path]); }
+});
+
+/* Trennleiste zwischen Ordnerbaum und Liste */
+(() => {
+  const side = $('#side'), saved = +localStorage.getItem('sideW'); if (saved) side.style.width = saved + 'px';
+  $('#split').addEventListener('mousedown', e => {
+    e.preventDefault(); const x0 = e.clientX, w0 = side.offsetWidth;
+    const mv = ev => { side.style.width = Math.max(150, Math.min(520, w0 + ev.clientX - x0)) + 'px'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); localStorage.setItem('sideW', side.offsetWidth); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+})();
+
+/* ---------- Ziehen & Ablegen ---------- */
+document.addEventListener('dragstart', e => {
+  const r = e.target.closest && e.target.closest('.row'); if (!r) return;
+  const p = r.dataset.path;
+  if (!S.sel.has(p)) { S.sel = new Set([p]); updateSel(); }
+  S.drag = [...S.sel];
+  e.dataTransfer.setData('text/plain', S.drag.map(base).join('\n'));
+  e.dataTransfer.effectAllowed = 'copyMove';
+});
+document.addEventListener('dragend', () => { S.drag = null; clearDrop(); });
+function clearDrop(){ document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); }
+function destOf(e){
+  const row = e.target.closest('.row');
+  if (row) { const it = itemByPath(row.dataset.path); if (it && it.dir) return {el:row, path:it.path}; }
+  const n = e.target.closest('.node, .crumb'); if (n) return {el:n, path:n.dataset.path};
+  if (e.target.closest('#listwrap')) return {el:wrap, path:S.cwd};
+  return null;
+}
+function canDrop(d, copy){
+  if (!S.drag) return true;
+  if (S.drag.some(p => d.path === p || d.path.startsWith(p + '/'))) return false;
+  return copy || !S.drag.every(p => parent(p) === d.path);
+}
+let springT = null, springP = null;
+document.addEventListener('dragover', e => {
+  e.preventDefault();
+  const d = destOf(e); clearDrop();
+  if (d && canDrop(d, e.altKey)) {
+    e.dataTransfer.dropEffect = S.drag ? (e.altKey ? 'copy' : 'move') : 'copy';
+    d.el.classList.add('drop');
+    // Eingeklappte Ordner im Baum öffnen sich nach kurzem Verweilen
+    if (d.el.classList.contains('node') && !S.expanded.has(d.path)) {
+      if (springP !== d.path) { clearTimeout(springT); springP = d.path; springT = setTimeout(() => { S.expanded.add(springP); renderTree(); }, 800); }
+    } else { clearTimeout(springT); springP = null; }
+  } else e.dataTransfer.dropEffect = 'none';
+});
+document.addEventListener('drop', async e => {
+  e.preventDefault(); clearTimeout(springT); springP = null;
+  const d = destOf(e); clearDrop();
+  if (!d) return;
+  try {
+    if (S.drag) { const paths = S.drag; S.drag = null; if (canDrop(d, e.altKey)) { const out = await transfer(paths, d.path, e.altKey); if (out) selectOnly(out); } }
+    else if (e.dataTransfer.files.length) await importDropped(e.dataTransfer, d.path);
+  } catch (err) { error(err); }
+});
+
+/* ---------- Tastatur ---------- */
+document.addEventListener('keydown', e => {
+  if (document.querySelector('.modal') || S.renaming) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, m = e.metaKey || e.ctrlKey;
+  if (k === 'Escape') { if (openMenu) closeMenu(); else { S.sel.clear(); updateSel(); } return; }
+  const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', i:'import', e:'export', o:'chooseRoot', r:'refresh',
+                   '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null}
+                : {Enter:'open', F2:'rename', Delete:'trash'};
+  if (m && k === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); return; }
+  if (map[k]) { e.preventDefault(); closeMenu(); run(map[k]); return; }
+  if (!m && (k === 'ArrowDown' || k === 'ArrowUp') && S.vis.length) {
+    e.preventDefault();
+    const vis = S.vis.map(i => i.path);
+    const cur = S.anchor && vis.includes(S.anchor) ? vis.indexOf(S.anchor) : -1;
+    const next = Math.max(0, Math.min(vis.length - 1, cur + (k === 'ArrowDown' ? 1 : -1)));
+    if (e.shiftKey) { S.sel.add(vis[next]); S.anchor = vis[next]; updateSel(); scrollToSel(); }
+    else selectOnly([vis[next]]);
+  }
+});
+window.addEventListener('focus', () => { if (!S.renaming && !document.querySelector('.modal') && S.root) load(true); });
+
+/* ---------- Demo-Dateisystem für den Browser ---------- */
+const mock = (() => {
+  const R = '/Users/demo/Documents/TI-Nspire CX', fs = new Map(), now = Date.now();
+  const D = (p, ago = 40) => fs.set(R + p, {dir:true, mtime:now - ago * 864e5});
+  const F = (p, size, ago = 12) => fs.set(R + p, {dir:false, size, mtime:now - ago * 864e5 - size % 7e6});
+  fs.set(R, {dir:true, mtime:now});
+  D('/Downloads'); F('/Downloads/TI-Nspire-6.3.0.119.tcc2', 118341632, 20); F('/Downloads/TI-Nspire-6.3.0.119.tco2', 109051904, 20);
+  D('/Examples'); F('/Examples/Getting Started.tns', 184320, 60); F('/Examples/Getting Started Python.tns', 96256, 60);
+  D('/Images'); for (const n of ['Bridge1','Bridge2','Fence','Fountain','Tulip','Ferris Wheel']) F(`/Images/${n}.jpg`, 40000 + n.length * 9311, 90);
+  D('/MyLib'); F('/MyLib/linalgcas.tns', 22528); F('/MyLib/numtheory.tns', 18432);
+  D('/MyWidgets'); F('/MyWidgets/stopwatch.tns', 12288);
+  D('/PyLib'); for (const n of ['ti_system','ti_plotlib','ti_hub','ti_rover','ti_image']) F(`/PyLib/${n}.tns`, 8000 + n.length * 731, 90);
+  D('/Schule', 3); D('/Schule/Mathematik', 3); D('/Schule/Physik', 5); D('/Schule/Chemie', 8);
+  F('/Schule/Mathematik/Funktionen.tns', 34816, 2); F('/Schule/Mathematik/Ableitungen.tns', 41984, 1); F('/Schule/Mathematik/Prüfung Integrale.tns', 28672, 4);
+  F('/Schule/Physik/Kinematik.tns', 25600, 5); F('/Schule/Physik/Formeln.tns', 15360, 9);
+  const kids = p => [...fs.keys()].filter(k => k !== p && parent(k) === p);
+  const sub = p => [...fs.keys()].filter(k => k === p || k.startsWith(p + '/'));
+  const uniq = (dir, name) => { const e = ext(name) ? name.slice(name.lastIndexOf('.')) : '', stem = e ? name.slice(0, -e.length) : name; let n = name, i = 2; while (fs.has(dir + '/' + n)) n = `${stem} (${i++})${e}`; return dir + '/' + n; };
+  const mv = (src, dst, keep) => { for (const k of sub(src)) { fs.set(dst + k.slice(src.length), {...fs.get(k)}); if (!keep) fs.delete(k); } };
+  const chk = p => { if (!fs.has(p)) throw new Error(`„${base(p)}“ wurde nicht gefunden.`); };
+  const valid = n => { n = (n || '').trim(); if (!n || /[/:]/.test(n) || n.startsWith('.')) throw new Error('Ungültiger Name. Nicht erlaubt sind „/“, „:“ und ein Punkt am Anfang.'); return n; };
+  return async (cmd, a) => {
+    await new Promise(r => setTimeout(r, 10));
+    switch (cmd) {
+      case 'root': return {path:R, name:base(R)};
+      case 'list': chk(a.path); return kids(a.path).map(k => { const v = fs.get(k), c = v.dir ? kids(k) : []; return {name:base(k), path:k, dir:v.dir, size:v.size || 0, mtime:v.mtime, count:c.length, hasSub:c.some(x => fs.get(x).dir)}; });
+      case 'mkdir': { const p = uniq(a.parent, valid(a.name)); fs.set(p, {dir:true, mtime:Date.now()}); return p; }
+      case 'rename': { chk(a.path); const n = valid(a.name), d = parent(a.path) + '/' + n; if (d === a.path) return d; if (fs.has(d)) throw new Error(`„${n}“ existiert hier bereits.`); mv(a.path, d, false); return d; }
+      case 'move': case 'copy': {
+        const out = [];
+        for (const p of a.paths) {
+          chk(p);
+          if (a.dest === p || a.dest.startsWith(p + '/')) throw new Error(`„${base(p)}“ kann nicht in sich selbst ${cmd === 'move' ? 'verschoben' : 'kopiert'} werden.`);
+          if (cmd === 'move' && parent(p) === a.dest) { out.push(p); continue; }
+          const d = uniq(a.dest, base(p)); mv(p, d, cmd === 'copy'); out.push(d);
+        }
+        return out;
+      }
+      case 'trash': a.paths.forEach(p => sub(p).forEach(k => fs.delete(k))); return true;
+      case 'importData': { const p = uniq(a.dest, valid(a.name)); fs.set(p, {dir:false, size:Math.round(a.data.length * 3 / 4), mtime:Date.now()}); return p; }
+      default: throw new Error('Diese Funktion gibt es nur in der Mac-App.');
+    }
+  };
+})();
+
+async function api(cmd, args = {}){
+  if (NATIVE) return window.webkit.messageHandlers.bridge.postMessage({cmd, args});
+  return mock(cmd, args);
+}
+
+init();
+</script>
+</body>
+</html>
