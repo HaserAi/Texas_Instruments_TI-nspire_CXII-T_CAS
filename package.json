@@ -1,0 +1,47 @@
+{
+  "name": "nspire-datei-manager",
+  "productName": "Nspire Datei-Manager",
+  "version": "1.0.0",
+  "description": "Dateiverwaltung für TI-Nspire-Dokumente im Stil von TI-Nspire Computer Link",
+  "main": "electron/main.js",
+  "author": "HaserAi",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node tools/selftest.js",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.haserai.nspire-datei-manager",
+    "productName": "Nspire Datei-Manager",
+    "artifactName": "Nspire-Datei-Manager-${version}-${os}-${arch}.${ext}",
+    "files": ["electron/**", "src/index.html", "assets/icon.png", "package.json"],
+    "directories": { "output": "dist", "buildResources": "assets" },
+    "icon": "assets/icon.png",
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "dmg": { "title": "Nspire Datei-Manager" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nspire Datei-Manager",
+      "language": "1031"
+    }
+  }
+}

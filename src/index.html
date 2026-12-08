@@ -161,8 +161,15 @@ svg.ic{width:16px;height:16px;flex:none}
 
 <script>
 'use strict';
-/* ---------- Brücke zur Mac-App (oder Demo-Modus im Browser) ---------- */
-const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
+/* ---------- Brücke zur App (Electron, macOS-Hülle) oder Demo-Modus im Browser ---------- */
+const WEBKIT = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
+const ELECTRON = !!(window.nspire && window.nspire.call);
+const NATIVE = WEBKIT || ELECTRON;
+const IS_MAC = ELECTRON ? window.nspire.platform === 'darwin' : /Mac/i.test(navigator.platform);
+const FILEMGR = IS_MAC ? 'Finder' : 'Explorer';
+// Tastenkürzel für Windows umschreiben (⌘ → Strg usw.)
+const kl = k => IS_MAC || !k ? (k || '') : k === '⌘⌫' ? 'Entf' : k.replace('⇧⌘', 'Strg+Umschalt+').replace(/⌘/g, 'Strg+').replace(/⌥/g, 'Alt').replace(/↩/g, 'Enter').replace(/⌫/g, 'Rücktaste');
+const copyMod = e => IS_MAC ? e.altKey : e.ctrlKey;
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = s => document.querySelector(s);
@@ -207,7 +214,7 @@ const C = {
   back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
   up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== S.root.path},
   open:      {label:'Öffnen', key:'↩', run:openSel, on:hasSel},
-  reveal:    {label:'Im Finder zeigen', run:revealSel, on:() => NATIVE},
+  reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE},
   newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder},
   rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1},
   duplicate: {label:'Duplizieren', key:'⌘D', run:duplicateSel, on:hasSel},
@@ -304,7 +311,7 @@ function renderStatus(){
   const sel = selItems();
   const size = sel.filter(i => !i.dir).reduce((s, i) => s + i.size, 0);
   $('#st2').textContent = sel.length ? `${sel.length} ausgewählt` + (size ? ` · ${fmtSize(size)}` : '') : '';
-  $('#st3').innerHTML = (NATIVE ? '' : '<span class="demo">Demo-Modus (Browser) · </span>') + esc(S.root.path.replace(/^\/Users\/[^/]+/, '~'));
+  $('#st3').innerHTML = (NATIVE ? '' : '<span class="demo">Demo-Modus (Browser) · </span>') + esc(S.root.path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)/i, '~'));
 }
 
 function updateToolbar(){
@@ -361,7 +368,7 @@ function goUp(){ if (S.cwd !== S.root.path) return navigate(parent(S.cwd)); }
 async function openSel(){
   const sel = selItems(); if (!sel.length) return;
   if (sel.length === 1 && sel[0].dir) return navigate(sel[0].path);
-  if (!NATIVE) return toast('Dateien öffnen geht nur in der Mac-App.');
+  if (!NATIVE) return toast('Dateien öffnen geht nur in der App.');
   for (const it of sel) await api(it.dir ? 'reveal' : 'open', {path:it.path});
 }
 async function revealSel(){ await api('reveal', {path: [...S.sel][0] || S.cwd}); }
@@ -405,7 +412,7 @@ async function duplicateSel(){ const out = await api('copy', {paths:[...S.sel], 
 
 function setClip(mode){
   S.clip = {mode, paths:[...S.sel]}; renderList(); updateToolbar();
-  toast(plural(S.clip.paths.length, 'Objekt', 'Objekte') + (mode === 'cut' ? ' ausgeschnitten – mit ⌘V einfügen.' : ' kopiert – mit ⌘V einfügen.'));
+  toast(plural(S.clip.paths.length, 'Objekt', 'Objekte') + (mode === 'cut' ? ' ausgeschnitten – mit ' + kl('⌘V') + ' einfügen.' : ' kopiert – mit ' + kl('⌘V') + ' einfügen.'));
 }
 async function paste(){
   const {mode, paths} = S.clip;
@@ -427,7 +434,7 @@ async function transfer(paths, dest, copy, quiet){
 async function trashSel(){
   const sel = selItems(); if (!sel.length) return;
   const what = sel.length === 1 ? `„${sel[0].name}“` : `diese ${sel.length} Objekte`;
-  const ok = await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} im Finder-Papierkorb wiederherstellen.</small>`,
+  const ok = await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small style="color:#5d6b7d">Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'In den Papierkorb', value:true, primary:true}]});
   if (!ok) return;
   await api('trash', {paths:sel.map(i => i.path)});
@@ -442,12 +449,12 @@ async function importFiles(){
   if (out && out.length) { await load(); selectOnly(out); toast(plural(out.length, 'Objekt', 'Objekte') + ' importiert.'); }
 }
 async function exportSel(){
-  if (!NATIVE) return toast('Exportieren geht nur in der Mac-App.');
+  if (!NATIVE) return toast('Exportieren geht nur in der App.');
   const d = await api('exportPanel', {paths:[...S.sel]});
   if (d) toast(`Exportiert nach „${base(d)}“.`);
 }
 async function chooseRoot(){
-  if (!NATIVE) return toast('Ordner wählen geht nur in der Mac-App.');
+  if (!NATIVE) return toast('Ordner wählen geht nur in der App.');
   const r = await api('chooseRoot'); if (!r) return;
   S.root = r; S.cwd = r.path; S.hist = []; S.clip = null; S.expanded = new Set([r.path]);
   await load();
@@ -457,6 +464,15 @@ function readB64(file){
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(fr.error); fr.readAsDataURL(file); });
 }
 async function importDropped(dt, dest){
+  if (ELECTRON && window.nspire.pathForFile) {
+    const paths = [...dt.files].map(f => window.nspire.pathForFile(f)).filter(Boolean);
+    if (paths.length) {
+      const out = await api('importPaths', {dest, paths});
+      await load(true);
+      if (dest === S.cwd && out.length) selectOnly(out);
+      return toast(plural(out.length, 'Objekt', 'Objekte') + ' importiert.');
+    }
+  }
   const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry());
   const files = [...dt.files];
   const out = []; let skipped = 0;
@@ -491,6 +507,7 @@ function showShortcuts(){
   const rows = [['Öffnen','↩ oder Doppelklick'],['Umbenennen','F2'],['Neuer Ordner','⇧⌘N'],['Kopieren / Ausschneiden / Einfügen','⌘C / ⌘X / ⌘V'],
     ['Duplizieren','⌘D'],['In den Papierkorb','⌘⌫ oder Entf'],['Alles auswählen','⌘A'],['Zurück / Nach oben','⌘[ / ⌘↑'],['Suchen','⌘F'],
     ['Importieren / Exportieren','⌘I / ⌘E'],['Aktualisieren','⌘R'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
+  for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
 function showAbout(){
@@ -507,7 +524,7 @@ function showMenu(ids, x, y, bar){
   for (const id of ids) {
     if (id === '-') { m.appendChild(el('div', 'msep')); continue; }
     const c = C[id], lbl = typeof c.label === 'function' ? c.label() : c.label;
-    const mi = el('div', 'mi' + (enabled(id) ? '' : ' dis'), `<span>${esc(lbl)}</span><span class="k">${c.key || ''}</span>`);
+    const mi = el('div', 'mi' + (enabled(id) ? '' : ' dis'), `<span>${esc(lbl)}</span><span class="k">${esc(kl(c.key))}</span>`);
     mi.addEventListener('mouseup', e => { e.stopPropagation(); if (!enabled(id)) return; closeMenu(); run(id); });
     m.appendChild(mi);
   }
@@ -626,8 +643,8 @@ let springT = null, springP = null;
 document.addEventListener('dragover', e => {
   e.preventDefault();
   const d = destOf(e); clearDrop();
-  if (d && canDrop(d, e.altKey)) {
-    e.dataTransfer.dropEffect = S.drag ? (e.altKey ? 'copy' : 'move') : 'copy';
+  if (d && canDrop(d, copyMod(e))) {
+    e.dataTransfer.dropEffect = S.drag ? (copyMod(e) ? 'copy' : 'move') : 'copy';
     d.el.classList.add('drop');
     // Eingeklappte Ordner im Baum öffnen sich nach kurzem Verweilen
     if (d.el.classList.contains('node') && !S.expanded.has(d.path)) {
@@ -640,7 +657,7 @@ document.addEventListener('drop', async e => {
   const d = destOf(e); clearDrop();
   if (!d) return;
   try {
-    if (S.drag) { const paths = S.drag; S.drag = null; if (canDrop(d, e.altKey)) { const out = await transfer(paths, d.path, e.altKey); if (out) selectOnly(out); } }
+    if (S.drag) { const paths = S.drag; S.drag = null; if (canDrop(d, copyMod(e))) { const out = await transfer(paths, d.path, copyMod(e)); if (out) selectOnly(out); } }
     else if (e.dataTransfer.files.length) await importDropped(e.dataTransfer, d.path);
   } catch (err) { error(err); }
 });
@@ -653,6 +670,7 @@ document.addEventListener('keydown', e => {
   const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', i:'import', e:'export', o:'chooseRoot', r:'refresh',
                    '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null}
                 : {Enter:'open', F2:'rename', Delete:'trash'};
+  if (e.altKey && !m && (k === 'ArrowLeft' || k === 'ArrowUp')) { e.preventDefault(); run(k === 'ArrowLeft' ? 'back' : 'up'); return; }
   if (m && k === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); return; }
   if (map[k]) { e.preventDefault(); closeMenu(); run(map[k]); return; }
   if (!m && (k === 'ArrowDown' || k === 'ArrowUp') && S.vis.length) {
@@ -664,6 +682,11 @@ document.addEventListener('keydown', e => {
     else selectOnly([vis[next]]);
   }
 });
+for (const [ev, id] of [['copy','copy'], ['cut','cut'], ['paste','paste']])
+  document.addEventListener(ev, e => {
+    if (e.target.closest && e.target.closest('input') || document.querySelector('.modal') || S.renaming) return;
+    e.preventDefault(); run(id);
+  });
 window.addEventListener('focus', () => { if (!S.renaming && !document.querySelector('.modal') && S.root) load(true); });
 
 /* ---------- Demo-Dateisystem für den Browser ---------- */
@@ -706,13 +729,14 @@ const mock = (() => {
       }
       case 'trash': a.paths.forEach(p => sub(p).forEach(k => fs.delete(k))); return true;
       case 'importData': { const p = uniq(a.dest, valid(a.name)); fs.set(p, {dir:false, size:Math.round(a.data.length * 3 / 4), mtime:Date.now()}); return p; }
-      default: throw new Error('Diese Funktion gibt es nur in der Mac-App.');
+      default: throw new Error('Diese Funktion gibt es nur in der App.');
     }
   };
 })();
 
 async function api(cmd, args = {}){
-  if (NATIVE) return window.webkit.messageHandlers.bridge.postMessage({cmd, args});
+  if (ELECTRON) { const r = await window.nspire.call(cmd, args); if (!r.ok) throw new Error(r.error); return r.value; }
+  if (WEBKIT) return window.webkit.messageHandlers.bridge.postMessage({cmd, args});
   return mock(cmd, args);
 }
 
