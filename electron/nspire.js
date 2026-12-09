@@ -92,15 +92,18 @@ class Calculator {
     this.iface = iface;
 
     // Der Rechner merkt sich eine sauber beendete Verbindung und meldet sich danach nicht von selbst neu an.
-    // SET_INTERFACE bringt ihn dazu (nach etwa 0,25 s kommt der Handshake). Das geht auf allen Systemen, auch unter
-    // Windows mit WinUSB, wo es keinen echten USB-Reset gibt. Der Reset bleibt am Mac/Linux nur als Rückfall.
+    // SET_INTERFACE versucht, den Handshake neu zu starten. WinUSB kann den USB-Port nicht zurücksetzen.
+    // Am Mac und unter Linux bleibt der USB-Reset als Rückfall verfügbar.
     await this.restartSession();
-    if (!this.ready && process.platform !== 'win32') {
+    if (!this.ready) {
+      if (process.platform === 'win32') {
+        throw new NspireError('Der Rechner antwortet nicht über USB. Schalte ihn ein und stecke das Kabel bei Bedarf neu ein.', 'NO_HANDSHAKE');
+      }
       dbg('kein Handshake nach SET_INTERFACE – USB-Reset');
       try { await new Promise((res, rej) => d.reset(e => e ? rej(e) : res())); } catch {}
       await this.restartSession();
+      if (!this.ready) await this.assureReady();
     }
-    if (!this.ready) await this.assureReady();
 
     // NavNet-Adresse anfordern (wie libnspire nspire_init)
     await this.dataWrite(Buffer.from([0x64, 0x01, 0xFF, 0x00]));

@@ -31,7 +31,8 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 
 Die App gibt den USB-Anschluss nach kurzer Inaktivität wieder frei. Solange die **TI-Nspire-Software** läuft,
 pausiert der Dateimanager den Rechnerzugriff und zeigt einen Hinweis. Beende die TI-Nspire-Software vollständig,
-damit der Rechner automatisch wieder in der Seitenleiste erscheint. Das USB-Kabel kann eingesteckt bleiben.
+damit der Dateimanager die Verbindung automatisch erneut versucht. Falls der Rechner unter Windows nicht antwortet,
+prüfe, ob er eingeschaltet ist, und stecke das USB-Kabel neu ein.
 
 Danach funktioniert alles wie auf dem Computer: Ordner öffnen, Dateien zwischen Computer und Rechner hin- und herziehen
 (dabei wird immer kopiert), umbenennen, neue Ordner anlegen, löschen. **Achtung:** Der Rechner hat keinen Papierkorb –

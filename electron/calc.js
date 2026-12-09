@@ -114,7 +114,7 @@ class CalcManager {
     const f = Calculator.find();
     if (!f) throw new NspireError('Der Rechner wurde getrennt.', 'GONE');
     const c = new Calculator(f.dev);
-    try { await c.open(); } catch (e) { try { c.close(); } catch {} throw e; }
+    try { await c.open(); } catch (e) { await c.close().catch(() => {}); throw e; }
     return c;
   }
 
