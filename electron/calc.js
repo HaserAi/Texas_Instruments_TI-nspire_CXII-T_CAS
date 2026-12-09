@@ -36,7 +36,8 @@ const visible = n => !n.startsWith('.') && !['desktop.ini', 'thumbs.db'].include
 // Die USB-Verbindung wird nur während eines Vorgangs gehalten und danach freigegeben, damit der Rechner nie
 // dauerhaft belegt ist (z. B. für die TI-Nspire-Software). Anstecken/Abziehen wird über USB-Ereignisse erkannt.
 const IDLE_MS = 8000;
-const TI_OPEN = 'Beende die TI-Nspire-Software vollständig. Der Rechner verbindet sich danach automatisch.';
+const TI_POLL_MS = 4500;
+const TI_OPEN = 'Beende die TI-Nspire-Software vollständig. Die App versucht danach automatisch, den Rechner zu verbinden.';
 
 // Läuft die TI-Nspire-Software? Dann den Rechner nicht anfassen: das Öffnen über libusb könnte sie stören.
 // Gesucht wird nur der Programmname bzw. das Mac-Programmpaket („TI-Nspire … .app“, die Datei darin heißt
@@ -60,7 +61,7 @@ class CalcManager {
     this.c = null; this.retryAt = 0; this.busy = 0;
     this.jobs = []; this.jobNo = 0; this.pumping = false;
     this.epoch = 0;                         // zählt bei jedem Verbindungsverlust hoch – alte Tasten verfallen
-    this.typing = null; this.tiChecked = 0;
+    this.typing = null; this.tiChecked = 0; this.tiPolled = -Infinity;
   }
   start(ms = 1500){
     try {                                    // Sofort reagieren, wenn ein USB-Gerät an- oder abgesteckt wird
@@ -141,8 +142,9 @@ class CalcManager {
       }
       if (this.state === 'ready') {
         // TI-Software wurde geöffnet → Rechner freigeben, sobald nichts mehr läuft
-        if (!this.busy && await tiRunning() && this.state === 'ready' && !this.busy) {
-          this.fail(new NspireError(TI_OPEN, 'TI_OPEN'));
+        if (!this.busy && Date.now() - this.tiPolled >= TI_POLL_MS) {
+          this.tiPolled = Date.now();
+          if (await tiRunning() && this.state === 'ready' && !this.busy) this.fail(new NspireError(TI_OPEN, 'TI_OPEN'));
         }
         return;
       }

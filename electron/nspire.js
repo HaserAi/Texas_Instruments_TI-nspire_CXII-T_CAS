@@ -11,6 +11,8 @@ const VID = 0x0451, PID_CX2 = 0xE022, PID_CX = 0xE012;
 const NNSE_HDR = 12, NNSE_MAX = NNSE_HDR + 1472, NAV_HDR = 16, NAV_MAX_DATA = 1440;
 // Lesepuffer als Vielfaches der USB-Paketgröße (512): sonst kann libusb unter Windows einen Überlauf melden
 const RX_LEN = 1536;
+const HANDSHAKE_MS = 5000;
+const WIN_HANDSHAKE_MS = 10000;
 const ADDR_ALL = 0xFF, ADDR_ME = 0xFE, ADDR_CALC = 0x01, ACK = 0x80;
 const SVC = { ADDR: 0x01, TIME: 0x02, STREAM: 0x04, UNKNOWN: 0x08 };
 const SID_FILE = 0x4060, SID_INFO = 0x4020, SID_DISCONNECT = 0x40DE;
@@ -94,7 +96,7 @@ class Calculator {
     // Der Rechner merkt sich eine sauber beendete Verbindung und meldet sich danach nicht von selbst neu an.
     // SET_INTERFACE versucht, den Handshake neu zu starten. WinUSB kann den USB-Port nicht zurücksetzen.
     // Am Mac und unter Linux bleibt der USB-Reset als Rückfall verfügbar.
-    await this.restartSession();
+    await this.restartSession(process.platform === 'win32' ? WIN_HANDSHAKE_MS : HANDSHAKE_MS);
     if (!this.ready) {
       if (process.platform === 'win32') {
         throw new NspireError('Der Rechner antwortet nicht über USB. Schalte ihn ein und stecke das Kabel bei Bedarf neu ein.', 'NO_HANDSHAKE');
@@ -110,15 +112,18 @@ class Calculator {
     this.hostSid = 0x8000;
   }
 
-  async restartSession(){
+  async restartSession(timeout = HANDSHAKE_MS){
     try { await new Promise((res, rej) => this.iface.setAltSetting(0, e => e ? rej(e) : res())); }
     catch (e) { dbg('SET_INTERFACE fehlgeschlagen', e.message); }
     this.inEp = this.iface.endpoints.find(e => e.direction === 'in');
     this.outEp = this.iface.endpoints.find(e => e.direction === 'out');
     if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
     this.rx = Buffer.alloc(0);
-    for (const end = Date.now() + 5000; !this.ready && Date.now() < end;) {
-      const m = await this.readNNSE(1000);
+    const end = Date.now() + timeout;
+    while (!this.ready) {
+      const remaining = end - Date.now();
+      if (remaining <= 0) break;
+      const m = await this.readNNSE(Math.min(1000, remaining));
       if (m) await this.handle(m);
     }
   }
@@ -537,7 +542,7 @@ const gone = () => new NspireError('Der Rechner wurde getrennt.', 'GONE');
 const isTimeout = e => e && (e.errno === -7 || /TIMED_OUT|TIMEOUT/i.test(String(e.message)));
 function usbError(e){
   const m = String(e && e.message || e);
-  if (/ACCESS|BUSY/i.test(m)) return new NspireError('Der USB-Zugriff auf den Rechner ist blockiert. Schließe andere Programme, die ihn verwenden. Die App versucht es automatisch erneut.', 'BUSY');
+  if (/ACCESS|BUSY/i.test(m)) return new NspireError('Der USB-Zugriff auf den Rechner ist blockiert. Schließe andere Programme, die ihn verwenden, und prüfe bei Bedarf die USB-Berechtigungen. Die App versucht es automatisch erneut.', 'BUSY');
   if (/NOT_SUPPORTED|NOT_FOUND/i.test(m) && process.platform === 'win32')
     return new NspireError('Windows hat den Rechner noch nicht eingerichtet. Kabel abziehen, einige Sekunden warten und neu einstecken. Hilft das nicht: Abschnitt „Windows“ im README.', 'DRIVER');
   if (/NO_DEVICE/i.test(m)) return new NspireError('Der Rechner wurde getrennt.', 'GONE');

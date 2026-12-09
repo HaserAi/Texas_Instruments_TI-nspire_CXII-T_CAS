@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Unter **Hilfe → Nach Updates suchen** lässt sich die neueste stabile Version mit passendem Installer finden.
 - Der Status des Rechners aktualisiert sich auch im Leerlauf, wenn die TI-Nspire-Software geöffnet wird.
 - Nach einer vorübergehenden USB-Belegung versucht die App automatisch, den Rechner erneut zu verbinden.
 - Windows: Wenn der Rechner beim Verbindungsaufbau nicht antwortet, erscheint nach wenigen Sekunden ein Hinweis.

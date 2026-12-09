@@ -23,6 +23,10 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 **Windows:** Installer starten. Erscheint „Der Computer wurde durch Windows geschützt“, auf
 *„Weitere Informationen“ → „Trotzdem ausführen“* klicken. Danach gibt es eine Verknüpfung im Startmenü und auf dem Desktop.
 
+Unter **Hilfe → Nach Updates suchen** kannst du die neueste stabile Version prüfen und den passenden Installer aus den
+offiziellen [GitHub-Releases von HaserAi](https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases) herunterladen.
+Schließe den Dateimanager vor der Installation.
+
 ## Rechner verbinden
 
 1. Rechner per USB anschließen und einschalten – auch während die App schon läuft.

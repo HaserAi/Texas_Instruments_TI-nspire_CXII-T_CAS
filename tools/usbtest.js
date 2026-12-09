@@ -38,12 +38,13 @@ async function until(fn, ms){ const end = Date.now() + ms; while (Date.now() < e
   const fake = path.join(fakeDir, process.platform === 'win32' ? 'TI-Nspire Test.exe' : 'TI-Nspire Test');
   if (process.platform === 'win32') fs.copyFileSync(process.execPath, fake); else fs.symlinkSync(process.execPath, fake);
   const p = spawn(fake, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
-  check(await until(() => m.state === 'error' && !m.c, 5000), 'Hinweis „TI-Software schließen“ erscheint ohne weiteren Dateibefehl');
+  check(await until(() => m.state === 'error' && !m.c && m.message.includes('Beende die TI-Nspire-Software'), 10000),
+    'Hinweis „TI-Software schließen“ erscheint ohne weiteren Dateibefehl');
   let err = null;
   try { await m.run(c => c.list('/')); } catch (e) { err = e; }
   check(err && err.code === 'NOT_READY' && !m.c, 'Bei geöffneter TI-Software wird der Rechner nicht angefasst');
   p.kill(); await wait(200); fs.rmSync(fakeDir, { recursive: true, force: true });
-  check(await until(() => m.state === 'ready', 8000), 'Nach dem Schließen verbindet die App von selbst');
+  check(await until(() => m.state === 'ready', 20000), 'Nach dem Schließen verbindet die App von selbst');
 
   // 3. Abbruch mitten in einer Übertragung (Verbindung wird hart geschlossen, wie beim Abziehen)
   const name = '/zz_USB_Test.tns', data = Buffer.alloc(3 << 20, 7);

@@ -576,6 +576,7 @@ const C = {
   themeLight:themeCmd('light', 'Erscheinungsbild: Hell'),
   themeDark: themeCmd('dark', 'Erscheinungsbild: Dunkel'),
   shortcuts: {label:'Tastenkürzel', run:showShortcuts},
+  checkUpdates: {label:'Nach Updates suchen …', run:() => { toast('Suche nach Updates …'); return api('checkUpdates'); }, on:() => ELECTRON},
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
 };
 const MENUS = {
@@ -583,10 +584,10 @@ const MENUS = {
   'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
   'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
-  'Hilfe':      ['shortcuts','about']
+  'Hilfe':      ['shortcuts','checkUpdates','about']
 };
 // In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
-const ALWAYS = ['shortcuts','about','themeAuto','themeLight','themeDark'];
+const ALWAYS = ['shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark'];
 const CTL_IDS = ['control','calcInfo','calcReconnect', ...ALWAYS];
 const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll', ...ALWAYS];
 const isTns = it => it && !it.dir && ext(it.name) === 'tns';
@@ -630,7 +631,7 @@ async function onCalcStatus(st){
   if (S.calc.root) S.expanded.add(S.calc.root.path);
   if (was !== 'ready' && S.calc.state === 'ready') toast('Rechner verbunden: ' + S.calc.root.name);
   if (was === 'ready' && S.calc.state !== 'ready') {
-    toast('Rechner getrennt.');
+    toast(S.calc.message || 'Rechner getrennt.');
     if (S.clip) { S.clip.paths = S.clip.paths.filter(x => !isCalcPath(x)); if (!S.clip.paths.length) S.clip = null; }
     S.hist = S.hist.filter(x => !isCalcPath(x));
     if (isCalcPath(S.cwd)) { S.cwd = S.root.path; return load(); }

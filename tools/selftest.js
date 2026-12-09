@@ -16,6 +16,7 @@ fs.writeFileSync(path.join(ext, 'Ordner', 'x.tns'), 'x');
 
 const js = `
   const R = (await api("root")).path, out = [];
+  if (MENUS.Hilfe.includes("checkUpdates") && enabled("checkUpdates")) out.push("Update-Menü verfügbar");
   const names = async p => (await api("list", {path:p})).map(i => i.name + (i.dir ? "/" + i.count : "")).sort().join(",");
   out.push("root=" + await names(R));
   const nf = await api("mkdir", {parent:R, name:"Neuer Ordner"});
@@ -96,6 +97,7 @@ try {
 const line = output.split('\n').filter(l => !/^\s*$/.test(l)).join('\n');
 console.log(line);
 const expected = [
+  'Update-Menü verfügbar',
   'root=Mathe/1,Notizen.tns,Physik/0,Sortieren.tns',
   'after=Mathe/2,Ordner/1,Physik/1,Sortieren.tns,Vorlagen/1',
   'Vorlagen=Notizen.tns | Mathe=Funktionen (2).tns,Funktionen.tns | Physik=neu.tns | Ordner=x.tns',
