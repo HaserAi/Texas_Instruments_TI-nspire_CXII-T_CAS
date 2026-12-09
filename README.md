@@ -79,6 +79,31 @@ Gut zu wissen:
 - Nicht über das Kabel möglich sind die roten Funktionen „?“ (über trig) und „capture“.
 - Wird das Kabel gezogen, bricht das Tippen ab. Nichts wird später nachgeholt oder doppelt gesendet.
 
+## Seiten sortieren
+
+Ein `.tns`-Dokument auswählen und **Seiten sortieren** wählen (Knopf in der Leiste, Rechtsklick, Menü *Datei*,
+⌘P bzw. Strg+P). Das geht für Dateien auf dem Computer und direkt auf dem Rechner.
+
+- Jedes Problem erscheint als Gruppe, jede Seite als Kachel mit ihrer App (Notes, Graphs, Calculator …),
+  dem Anfang ihres Textes und ihrer Nummer (1.1, 1.2 …). Blaue Nummern zeigen verschobene Seiten.
+- **Seiten verschieben:** ziehen und ablegen, auch in ein anderes Problem. Mehrere Seiten mit ⌘/Strg- oder
+  ⇧-Klick auswählen. ⌥← / ⌥→ (Windows: Alt) verschiebt die Auswahl um eine Stelle.
+- **Probleme:** am Kopf ziehen zum Umordnen, auf den Namen klicken zum Umbenennen, „Problem entfernen“.
+  Seiten auf „+ Neues Problem“ ziehen legt ein neues Problem damit an.
+- **Entfernen** (oder ⌫/Entf) nimmt die ausgewählten Seiten heraus. ⌘Z / ⇧⌘Z (Strg+Z / Strg+Y) widerruft und wiederholt.
+- **Sichern** (⌘S) ersetzt die Datei, **Als Kopie sichern** (⇧⌘S) legt „… (sortiert).tns“ daneben ab.
+
+Gut zu wissen:
+
+- Vor jedem Sichern legt die App das Original unter **Sicherungen** ab (Knopf im Seitensortierer, die letzten 40).
+  Die Datei wird erst ersetzt, wenn die neue Fassung vollständig geschrieben und geprüft ist.
+- Variablen gehören auf dem TI-Nspire zu einem Problem. Wandert eine Seite in ein anderes Problem, nimmt sie ihre
+  Variablen nicht mit; solche Seiten sind mit „⚠ Variablen“ markiert. Rechnungen darauf eventuell neu ausführen.
+- Ein Dokument, das auf dem Rechner gerade geöffnet ist, dort vorher schließen. Sonst schreibt der Rechner beim
+  nächsten Speichern seine alte Fassung zurück. Nach dem Sichern zeigt der Rechner „Document Received“ an.
+- Wurde die Datei inzwischen anderswo geändert, sichert die App nicht, sondern bittet, sie neu zu öffnen.
+- Ein Problem hat höchstens 50 Seiten, ein Dokument höchstens 50 Probleme (wie auf dem Rechner).
+
 ## Funktionen
 
 - Ordnerbaum mit **Computer** (Standard: `Dokumente/TI-Nspire CX`) und **Rechner**; geöffnete Ordner zeigen auch ihre Dateien
@@ -88,6 +113,7 @@ Gut zu wissen:
 - Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
 - Importieren (auch Dateien und Ordner per Ziehen aus Finder/Explorer) und Exportieren
 - Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software (vom Rechner als Kopie)
+- Seitensortierer für `.tns`-Dokumente (siehe oben)
 - Menü *Rechner → Rechner-Informationen*: OS-Version, Speicher, Boot-Versionen
 
 ## Entwickeln
@@ -126,8 +152,8 @@ Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md).
 Version in `package.json` erhöhen und `CHANGELOG.md` ergänzen, dann:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 GitHub baut dann die Installer für Mac und Windows und legt ein neues Release an.

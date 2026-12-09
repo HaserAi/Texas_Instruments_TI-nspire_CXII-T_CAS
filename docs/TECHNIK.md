@@ -77,6 +77,28 @@ SET_CONFIGURATION, eigene NNSE-Pakete.
 
 Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter Windows keinen Überlauf meldet.
 
+## .tns-Dokumente (Seitensortierer)
+
+`electron/tns.js` liest und schreibt das Format vollständig selbst (Grundlage: Hackspire, Luna, TnsTools, rust-tns).
+
+- Container: ZIP, bei dem der erste lokale Kopf mit `*TIMLP` + 4 Ziffern beginnt und das Verzeichnisende `TIPD` heißt.
+  Einträge, die nicht angefasst werden (Bilder, `.py`, unveränderte Probleme), bleiben Byte für Byte gleich.
+- XML-Einträge (Methode 13): 40 Byte Kopf, mit festem 3DES-Schlüssel verschlüsselt. Darin `TIEN0100`, Blockgröße
+  0x400, ein Startwert und 21 Byte Schlüsselmaterial (3 × 7 Byte → 3DES-Schlüssel). Der Rest ist mit 3DES im
+  Zählermodus verschlüsselt (Zähler = Startwert + Blocknummer mod 1024) und roh komprimiert.
+- Entpackt steht „TIXC0100-1.0?>“ und XML in TIs Kurzform: Tag-Wörterbuch (bis 256 Namen, danach wieder
+  ausgeschrieben), Text teils als 4-Bit-Paare aus zwei Tabellen. `encodeTixc` schreibt eine gültige Form davon;
+  jede neu geschriebene Datei wird vor dem Zurückgeben wieder gelesen und verglichen.
+- Prüfsumme und Größe: TI rechnet über das ausgepackte XML samt Kopfzeile `<?xml version="1.0" encoding="UTF-8" ?>`,
+  Luna über die gespeicherten Bytes. `sizeRule` erkennt, welche Regel eine Datei nutzt, und behält sie bei.
+- Seiten sind die `<card>`-Elemente eines `ProblemN.xml` in ihrer Reihenfolge; `<nps>` in `Document.xml` zählt die
+  Probleme. Ein neues Problem übernimmt Kopf und Variablen (`<sym>`) des alten Problems, aus dem die meisten
+  seiner Seiten stammen.
+- Getestet: 15 Dokumente vom Rechner (TIMLP0400 bis 0905) lesen sich und bleiben unverändert gleich; umsortierte,
+  geteilte und umbenannte Fassungen öffnen sich auf dem CX II (OS 6.3) mit der neuen Reihenfolge.
+- Ersetzen auf dem Rechner: unter „… (wird gespeichert).tns“ schreiben, Größe prüfen, Original löschen, umbenennen.
+  Vorher wird die Datei neu gelesen und mit der geöffneten Fassung verglichen (SHA-1).
+
 ## Oberfläche
 
 - Aufnahme: Chromium gibt MP4-Daten nur an Schlüsselbildern heraus, daher `videoKeyFrameIntervalDuration: 2000`.
@@ -90,9 +112,10 @@ Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter
 
 | Befehl | Braucht Rechner | Prüft |
 |---|---|---|
-| `npm test` | nein | Dateibefehle, Formel → Tasten, Tastenfeld-Definition, Erkennung der TI-Software |
+| `npm test` | nein | Dateibefehle, Seitensortierer (Datei und Oberfläche), Formel → Tasten, Tastenfeld-Definition, Erkennung der TI-Software |
 | `npm run test:calc` | ja | Übertragungen; hinterlässt auf dem Rechner eine Meldung „Document Deleted“ |
 | `npm run test:usb` | ja | Freigabe des Anschlusses, Abbrüche |
+| `npm run test:tns -- <Ordner>` | nein | Lesen/Schreiben echter `.tns`-Dateien (z. B. vom Rechner exportiert), ändert nichts |
 
 Tests mit Tastendrücken nur durchführen, wenn auf dem Rechner kein ungespeichertes Dokument offen ist.
 
@@ -100,4 +123,5 @@ Tests mit Tastendrücken nur durchführen, wenn auf dem Rechner kein ungespeiche
 
 - Windows mit angeschlossenem Rechner (die Verbindung ohne USB-Reset ist am Mac getestet, siehe „Windows“)
 - Abziehen des Kabels während einer Aufnahme
+- Seitensortierer mit Dokumenten aus sehr alten Versionen (vor TIMLP0400) und mit Prüfungsmodus-Dokumenten
 - Aufnahme bei minimiertem Fenster
