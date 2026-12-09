@@ -37,18 +37,19 @@ Danach funktioniert alles wie auf dem Computer: Ordner öffnen, Dateien zwischen
 (dabei wird immer kopiert), umbenennen, neue Ordner anlegen, löschen. **Achtung:** Der Rechner hat keinen Papierkorb –
 Löschen auf dem Rechner ist endgültig.
 
-### Nur Windows: einmalig den USB-Treiber einrichten
+### Windows
 
-Windows lässt Programme erst mit einem *WinUSB*-Treiber auf den Rechner zugreifen. Ohne ihn zeigt die App
-„Windows hat für den Rechner keinen passenden USB-Treiber“.
+Unter Windows 10 und 11 ist **kein zusätzlicher Treiber nötig**. Der CX II meldet sich bei Windows selbst als
+*WinUSB*-Gerät, und Windows richtet ihn beim ersten Anstecken automatisch ein (das dauert beim allerersten Mal ein paar
+Sekunden). Die TI-Nspire-Software muss dafür nicht installiert sein; ist sie installiert, funktioniert sie weiterhin.
 
-1. [Zadig](https://zadig.akeo.ie) herunterladen und starten, Rechner angeschlossen und eingeschaltet lassen.
-2. *Options → List All Devices* anhaken, in der Liste **TI-Nspire CX II Handheld** wählen.
-3. Als Treiber **WinUSB** auswählen und *Replace Driver* / *Install Driver* klicken.
-
-Danach erkennt die App den Rechner. Hinweis: Damit wird der Treiber der TI-Software für den Rechner ersetzt. Willst du
-den Rechner wieder mit der TI-Software verbinden, im Geräte-Manager beim Gerät *Treiber → Gerät deinstallieren*
-wählen (mit Haken bei „Treibersoftware löschen“) und das Kabel neu einstecken.
+Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
+1. Kabel abziehen, ein paar Sekunden warten, neu einstecken (Rechner eingeschaltet).
+2. Im *Geräte-Manager* nachsehen: Der Rechner sollte als **TI-Nspire(tm) CX II Handheld** unter
+   *Universal Serial Bus-Geräte* stehen. Steht er mit gelbem Warnzeichen unter *Andere Geräte*: Rechtsklick →
+   *Gerät deinstallieren*, dann Kabel neu einstecken.
+3. Nur wenn früher mit [Zadig](https://zadig.akeo.ie) ein anderer Treiber (z. B. *libusb-win32*) eingerichtet wurde und
+   es trotzdem nicht klappt: In Zadig den Rechner wählen und **WinUSB** einrichten.
 
 ## Rechner steuern
 

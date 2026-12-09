@@ -39,6 +39,9 @@ jobs:
         run: npm run dist:${{ matrix.target }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: USB-Bibliothek in der fertigen App prüfen
+        shell: bash
+        run: node tools/usbsmoke.js dist/${{ matrix.target == 'win' && 'win-unpacked' || 'mac-arm64' }}
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.target }}
@@ -73,7 +76,7 @@ jobs:
             **Windows:** `Nspire-Datei-Manager-…-win-x64.exe`
             Installer starten. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
-            Für die Verbindung zum Rechner braucht Windows einmalig den WinUSB-Treiber (Anleitung im README).
+            Für die Verbindung zum Rechner ist unter Windows 10/11 kein zusätzlicher Treiber nötig.
 
             ## Neu seit 1.2.0
             Rechner steuern (Bildschirm, Tasten, Formeln, Aufnahme) und eine neue Oberfläche in Hell und Dunkel.

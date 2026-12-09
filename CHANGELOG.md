@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.2.1 – 9. Dezember 2026
+
+- Windows: kein zusätzlicher Treiber mehr nötig. Der Rechner meldet sich bei Windows 10/11 selbst als WinUSB-Gerät;
+  die App braucht weder Zadig noch die TI-Software.
+- Verbindungsaufbau ohne USB-Reset (SET_INTERFACE), wie es unter Windows nötig ist. Vorher hätte sich die App unter
+  Windows nach der ersten Verbindung nicht mehr verbinden können.
+- USB-Lesepuffer als Vielfaches von 512 Bytes (verhindert Überlauf-Fehler unter Windows)
+- Verständlichere Meldung, falls Windows den Rechner noch nicht eingerichtet hat
+- GitHub prüft beim Bauen, dass die USB-Bibliothek in der fertigen App steckt
+
 ## 1.2.0 – 8. Dezember 2026
 
 ### Neu: Rechner steuern

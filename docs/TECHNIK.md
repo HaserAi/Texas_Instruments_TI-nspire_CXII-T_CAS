@@ -59,6 +59,24 @@ Pfeiltasten zur angeklickten Zeile bewegt; Enter folgt nur, wenn sie dort angeko
 - `Calculator.close()` ist erst erfüllt, wenn das Gerät wirklich zu ist. libusb liefert dasselbe Geräte-Objekt erneut;
   ein verspätetes Schließen würde sonst die nächste Verbindung treffen.
 
+## Windows
+
+Der CX II liefert *Microsoft OS Descriptors* (Kennung `WINUSB`, DeviceInterfaceGUID
+`{A532D1A2-13A7-4099-94BE-C74535E35EAF}`). Windows 10/11 bindet deshalb beim ersten Anstecken selbst den
+eingebauten WinUSB-Treiber – ohne Zadig und ohne TI-Software. libusb (Paket `usb`) nutzt diesen Treiber direkt.
+
+Mit WinUSB gibt es keinen echten USB-Reset (`libusb_reset_device` setzt dort nur die Endpunkte zurück). Das ist wichtig:
+Nach einer sauber beendeten Verbindung meldet sich der Rechner beim nächsten Öffnen **nicht** von selbst neu an
+(kein NNSE-Handshake, er schweigt). Am Mac hat das bisher der USB-Reset überdeckt.
+
+Lösung: `Calculator.open()` schickt nach dem Belegen der Schnittstelle **SET_INTERFACE** (Alternate Setting 0).
+Darauf startet der Rechner den Handshake neu (nach etwa 0,25 s, nach einem Absturz mitten in einer Übertragung nach
+etwa 3 s). WinUSB unterstützt das (`WinUsb_SetCurrentAlternateSetting`). Am Mac/Linux wird nur, wenn danach kein
+Handshake kommt, zusätzlich ein USB-Reset versucht. Ausprobiert und wirkungslos: CLEAR_FEATURE(ENDPOINT_HALT),
+SET_CONFIGURATION, eigene NNSE-Pakete.
+
+Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter Windows keinen Überlauf meldet.
+
 ## Oberfläche
 
 - Aufnahme: Chromium gibt MP4-Daten nur an Schlüsselbildern heraus, daher `videoKeyFrameIntervalDuration: 2000`.
@@ -80,6 +98,6 @@ Tests mit Tastendrücken nur durchführen, wenn auf dem Rechner kein ungespeiche
 
 ## Nicht getestet
 
-- Windows mit angeschlossenem Rechner
+- Windows mit angeschlossenem Rechner (die Verbindung ohne USB-Reset ist am Mac getestet, siehe „Windows“)
 - Abziehen des Kabels während einer Aufnahme
 - Aufnahme bei minimiertem Fenster

@@ -9,6 +9,8 @@ const { KEYS } = require('./keys');
 
 const VID = 0x0451, PID_CX2 = 0xE022, PID_CX = 0xE012;
 const NNSE_HDR = 12, NNSE_MAX = NNSE_HDR + 1472, NAV_HDR = 16, NAV_MAX_DATA = 1440;
+// Lesepuffer als Vielfaches der USB-Paketgröße (512): sonst kann libusb unter Windows einen Überlauf melden
+const RX_LEN = 1536;
 const ADDR_ALL = 0xFF, ADDR_ME = 0xFE, ADDR_CALC = 0x01, ACK = 0x80;
 const SVC = { ADDR: 0x01, TIME: 0x02, STREAM: 0x04, UNKNOWN: 0x08 };
 const SID_FILE = 0x4060, SID_INFO = 0x4020, SID_DISCONNECT = 0x40DE;
@@ -84,20 +86,38 @@ class Calculator {
     const d = this.dev;
     try { d.open(); }
     catch (e) { throw usbError(e); }
-    try { await new Promise((res, rej) => d.setConfiguration(1, e => e ? rej(e) : res())); } catch {}
-    try { await new Promise((res, rej) => d.reset(e => e ? rej(e) : res())); } catch {}
     const iface = d.interface(0);
     try { if (process.platform === 'linux' && iface.isKernelDriverActive()) iface.detachKernelDriver(); } catch {}
     try { iface.claim(); } catch (e) { try { d.close(); } catch {} throw usbError(e); }
     this.iface = iface;
-    this.inEp = iface.endpoints.find(e => e.direction === 'in');
-    this.outEp = iface.endpoints.find(e => e.direction === 'out');
-    if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
 
-    await this.assureReady();
+    // Der Rechner merkt sich eine sauber beendete Verbindung und meldet sich danach nicht von selbst neu an.
+    // SET_INTERFACE bringt ihn dazu (nach etwa 0,25 s kommt der Handshake). Das geht auf allen Systemen, auch unter
+    // Windows mit WinUSB, wo es keinen echten USB-Reset gibt. Der Reset bleibt am Mac/Linux nur als Rückfall.
+    await this.restartSession();
+    if (!this.ready && process.platform !== 'win32') {
+      dbg('kein Handshake nach SET_INTERFACE – USB-Reset');
+      try { await new Promise((res, rej) => d.reset(e => e ? rej(e) : res())); } catch {}
+      await this.restartSession();
+    }
+    if (!this.ready) await this.assureReady();
+
     // NavNet-Adresse anfordern (wie libnspire nspire_init)
     await this.dataWrite(Buffer.from([0x64, 0x01, 0xFF, 0x00]));
     this.hostSid = 0x8000;
+  }
+
+  async restartSession(){
+    try { await new Promise((res, rej) => this.iface.setAltSetting(0, e => e ? rej(e) : res())); }
+    catch (e) { dbg('SET_INTERFACE fehlgeschlagen', e.message); }
+    this.inEp = this.iface.endpoints.find(e => e.direction === 'in');
+    this.outEp = this.iface.endpoints.find(e => e.direction === 'out');
+    if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
+    this.rx = Buffer.alloc(0);
+    for (const end = Date.now() + 5000; !this.ready && Date.now() < end;) {
+      const m = await this.readNNSE(1000);
+      if (m) await this.handle(m);
+    }
   }
 
   // Liefert ein Versprechen, das erfüllt ist, wenn der Anschluss wirklich zu ist. Erst dann darf neu geöffnet werden:
@@ -141,10 +161,10 @@ class Calculator {
   // Vielfaches von 512 Bytes lang ist) – überzählige Bytes bleiben in this.rx für das nächste Paket.
   async readNNSE(timeout){
     try {
-      while (this.rx.length < NNSE_HDR) this.rx = Buffer.concat([this.rx, await this.xferIn(NNSE_MAX, this.rx.length ? 1000 : timeout)]);
+      while (this.rx.length < NNSE_HDR) this.rx = Buffer.concat([this.rx, await this.xferIn(RX_LEN, this.rx.length ? 1000 : timeout)]);
       const total = this.rx.readUInt16BE(6);
       if (total < NNSE_HDR || total > NNSE_MAX) { dbg('bad length', total); this.rx = Buffer.alloc(0); return null; }
-      while (this.rx.length < total) this.rx = Buffer.concat([this.rx, await this.xferIn(NNSE_MAX, 1000)]);
+      while (this.rx.length < total) this.rx = Buffer.concat([this.rx, await this.xferIn(RX_LEN, 1000)]);
     } catch (e) {
       if (!isTimeout(e)) throw usbError(e);
       if (this.rx.length) { dbg('timeout with partial packet', this.rx.length); this.rx = Buffer.alloc(0); }
@@ -220,6 +240,8 @@ class Calculator {
     }
     if (!this.ready) throw new NspireError('Der Rechner antwortet nicht. Ist er eingeschaltet und entsperrt?', 'NO_HANDSHAKE');
   }
+
+
 
   async sendStream(payload){
     await this.assureReady();
@@ -514,7 +536,7 @@ function usbError(e){
   const m = String(e && e.message || e);
   if (/ACCESS|BUSY/i.test(m)) return new NspireError('Der Rechner wird gerade von einem anderen Programm benutzt. Schließe die TI-Nspire-Software und stecke das Kabel neu ein.', 'BUSY');
   if (/NOT_SUPPORTED|NOT_FOUND/i.test(m) && process.platform === 'win32')
-    return new NspireError('Windows hat für den Rechner keinen passenden USB-Treiber (WinUSB). Siehe Anleitung im README.', 'DRIVER');
+    return new NspireError('Windows hat den Rechner noch nicht eingerichtet. Kabel abziehen, einige Sekunden warten und neu einstecken. Hilft das nicht: Abschnitt „Windows“ im README.', 'DRIVER');
   if (/NO_DEVICE/i.test(m)) return new NspireError('Der Rechner wurde getrennt.', 'GONE');
   if (e instanceof NspireError) return e;
   return new NspireError('USB-Fehler: ' + m, 'USB');
