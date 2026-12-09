@@ -1,7 +1,7 @@
 // Nspire Datei-Manager – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, systemPreferences, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -151,7 +151,7 @@ function rescueRecording(){
 const handlers = {
   async appearance(a){
     if (THEMES.includes(a.theme)) { nativeTheme.themeSource = a.theme; saveSettings({ theme: a.theme }); buildMenu(); }
-    return { theme: a.theme || savedTheme(), accent: accentColor() };
+    return { theme: a.theme || savedTheme() };
   },
   async menuState(a){ return menuState(a); },
   async checkUpdates(){
@@ -441,9 +441,6 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
 /* ---------- Erscheinungsbild ---------- */
 const THEMES = ['system', 'light', 'dark'];
 const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSettings().theme; return THEMES.includes(t) ? t : 'system'; };
-function accentColor(){
-  try { const c = systemPreferences.getAccentColor(); return /^[0-9a-f]{8}$/i.test(c) ? '#' + c.slice(0, 6) : null; } catch { return null; }
-}
 
 /* ---------- Fenster & Menü ---------- */
 function buildMenu(){

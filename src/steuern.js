@@ -8,8 +8,7 @@ const CTL = (() => {
   const source = document.createElement('canvas'); source.width = 320; source.height = 240;
   const ctx = source.getContext('2d', { willReadFrequently: true }), big = document.createElement('canvas'); big.width = 1280; big.height = 960;
   const renderView = makeUpscaler(canvas), renderBig = makeUpscaler(big);
-  const soft = () => $('#soft').checked;
-  const recorder = makeRecorder(render => { if (hasFrame) render(source, soft()); });
+  const recorder = makeRecorder(render => { if (hasFrame) render(source); });
   let lastImage = null, caps = false;
   const msg = $('#screenmsg'), area = $('#formula'), info = $('#finfo'), bar = $('#fprog');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -77,14 +76,12 @@ const CTL = (() => {
     }
     ctx.putImageData(img, 0, 0); lastImage = img; hasFrame = true; paint();
   }
-  const paint = () => renderView(source, soft());
+  const paint = () => renderView(source);
   // Anzeige in der echten Auflösung des Computerbildschirms (Retina)
   new ResizeObserver(() => requestAnimationFrame(() => {
     const w = Math.round(canvas.clientWidth * devicePixelRatio), h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; paint(); }
   })).observe(canvas);
-  $('#soft').checked = localStorage.getItem('glatt') !== '0';
-  $('#soft').addEventListener('change', () => { localStorage.setItem('glatt', soft() ? '1' : '0'); paint(); focusKbd(); });
 
   /* ---------- Tasten ----------
      Gesammelt und nacheinander gesendet. Schlägt etwas fehl, wird der Rest verworfen – nie wiederholt. */
@@ -108,11 +105,16 @@ const CTL = (() => {
 
   // mod: eingerastet (wie am Rechner) · held: ctrl/shift der Computertastatur wird gerade gehalten
   let held = null, tapped = false;
+  const currentModifier = () => held || mod;
   function setMod(m){ mod = m; showMod(); }
   function showMod(){
-    const m = held || mod;
+    const m = currentModifier();
     pad.classList.toggle('ctrl', m === 'CTRL');
-    for (const b of pad.querySelectorAll('[data-mod]')) b.classList.toggle('on', b.dataset.mod === m || (caps && b.dataset.mod === 'SHIFT'));
+    for (const b of pad.querySelectorAll('[data-mod]')) {
+      const pressed = b.dataset.mod === m || (caps && b.dataset.mod === 'SHIFT');
+      b.classList.toggle('on', pressed);
+      b.setAttribute('aria-pressed', String(pressed));
+    }
   }
 
   /* ctrl und shift der Computertastatur gelten auch für das Tastenfeld: halten und klicken.
@@ -141,12 +143,12 @@ const CTL = (() => {
     toast(m.toLowerCase() + ' + diese Taste gibt es nicht.');
   }
   const COMBOS = new Set(['CTRL_ESC', 'CTRL_TAB', 'CTRL_HOME', 'CTRL_MENU', 'CTRL_CLICK', 'CTRL_ENTER', 'CTRL_VAR', 'CTRL_CATALOG', 'CTRL_SQUARE', 'CTRL_NEG', 'CTRL_E_POWER',
-    'CTRL_LEFT', 'CTRL_RIGHT', 'CTRL_UP', 'CTRL_DOWN', 'CTRL_BACK_SPACE', ...'BCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').map(c => 'CTRL_' + c),
+    'CTRL_LEFT', 'CTRL_RIGHT', 'CTRL_UP', 'CTRL_DOWN', 'CTRL_BACK_SPACE', 'CTRL_SPACE', ...'BCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').map(c => 'CTRL_' + c),
     'SHIFT_LEFT', 'SHIFT_RIGHT', 'SHIFT_UP', 'SHIFT_DOWN', 'SHIFT_TAB']);
 
   function typeChars(text){
     for (const ch of text) {
-      if (mod === 'CTRL' && /[a-z0-9]/i.test(ch)) { named(ch.toUpperCase()); continue; }
+      if (mod === 'CTRL' && (ch === ' ' || /[a-z0-9]/i.test(ch))) { named(ch === ' ' ? 'SPACE' : ch.toUpperCase()); continue; }
       const m = mod; if (m) setMod(null);
       press([{ cp: (m === 'SHIFT' ? ch.toUpperCase() : ch).codePointAt(0) }]);
     }
@@ -155,7 +157,7 @@ const CTL = (() => {
   /* ---------- Tastenfeld ---------- */
   function onKey(def, button){
     closePick();
-    const m = mod || held, modKey = def.main && def.main.mod;
+    const m = currentModifier(), modKey = def.main && def.main.mod;
     // „ctrl, dann shift“ ist CAPS; ctrl/shift sonst ein- und ausschalten
     if (modKey && !(m === 'CTRL' && def.ctrl)) { setMod(mod === modKey ? null : modKey); return focusKbd(); }
     let action = def.main;
@@ -225,12 +227,13 @@ const CTL = (() => {
     if (SPECIAL[e.key]) {
       if (e.metaKey && e.key === 'Tab') return;
       e.preventDefault();
+      if (!ctrl && e.key === 'Escape' && (e.shiftKey || mod === 'SHIFT')) { if (mod) setMod(null); return press(['CTRL_Y']); }
       return named(SPECIAL[e.key], ctrl ? 'CTRL' : e.shiftKey && (e.key.startsWith('Arrow') || e.key === 'Tab') ? 'SHIFT' : null);
     }
     // ctrl + Taste wirkt auf dem Rechner; von den ⌘-Kürzeln nur ⌘C/⌘X/⌘Z, ⌘Q, ⌘W usw. bleiben beim Computer
     const k = e.key.toLowerCase();
     if (!ctrl || e.altKey || k.length !== 1 || (e.metaKey && !'cxz'.includes(k))) return;
-    const name = { '+': 'CTRL_PLUS', '-': 'CTRL_MINUS', '/': 'CTRL_SLASH' }[k] || 'CTRL_' + k.toUpperCase();
+    const name = { '+': 'CTRL_PLUS', '-': 'CTRL_MINUS', '/': 'CTRL_SLASH', ' ': 'CTRL_SPACE' }[k] || 'CTRL_' + k.toUpperCase();
     if (!COMBOS.has(name) && !['CTRL_PLUS', 'CTRL_MINUS', 'CTRL_SLASH'].includes(name)) return;
     e.preventDefault(); if (mod) setMod(null); press([name]);
   });
@@ -318,7 +321,7 @@ const CTL = (() => {
   $('#ctlback').addEventListener('click', hide);
   const png = () => {
     if (!hasFrame) throw new Error('Es ist noch kein Bild vom Rechner da.');
-    renderBig(source, soft());
+    renderBig(source);
     return big.toDataURL('image/png');
   };
   $('#shotcopy').addEventListener('click', async () => { try { await api('screenshotCopy', { png: png() }); toast('Bildschirm in die Zwischenablage kopiert.'); } catch (e) { error(e); } focusKbd(); });

@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Blauer Akzent in Hell und Dunkel. Der Rechnerbildschirm wird immer geglättet, und ctrl zeigt die Zweitfunktionen auf den Tasten.
 - Unter **Hilfe → Nach Updates suchen** lässt sich die neueste stabile Version mit passendem Installer finden.
 - Der Status des Rechners aktualisiert sich auch im Leerlauf, wenn die TI-Nspire-Software geöffnet wird.
 - Nach einer vorübergehenden USB-Belegung versucht die App automatisch, den Rechner erneut zu verbinden.

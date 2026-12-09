@@ -5,7 +5,7 @@ auf dem Computer **und direkt auf dem Rechner** über USB.
 Gedacht für den **TI-Nspire CX II-T CAS** (funktioniert mit allen CX-II-Modellen).
 Die Oberfläche passt sich dem System an: auf dem Mac mit durchscheinender Seitenleiste, Glasflächen und den Menüs
 oben am Bildschirm, in Hell oder Dunkel (automatisch, oder fest unter *Darstellung → Erscheinungsbild*; unter
-Windows im Menü *Ansicht*). Die Akzentfarbe kommt aus den Systemeinstellungen.
+Windows im Menü *Ansicht*). Die App verwendet in beiden Darstellungen einen blauen Akzent.
 
 ## Installieren
 
@@ -60,14 +60,15 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 
 Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T):
 
-- **Live-Bildschirm** des Rechners, in der Anzeige geglättet vergrößert (abschaltbar mit „glätten“).
+- **Live-Bildschirm** des Rechners, in der Anzeige immer geglättet vergrößert.
   „Bild kopieren“ und „Bild speichern“ liefern 1280 × 960 Pixel. Der Rechner selbst zeigt unverändert 320 × 240.
 - **Aufnehmen:** Video des Bildschirms (MP4, 1280 × 960, ohne Ton); beim Stoppen wählst du, wohin es gespeichert wird.
 - **Maus und Trackpad:** Klick auf einen Menüpunkt oder eine Listenzeile wählt ihn aus, Ziehen und Scrollen wirken
   wie die Pfeiltasten, Rechtsklick öffnet das Kontextmenü. Sonst ist ein Klick der Touchpad-Klick.
-- **Tastenfeld** wie auf dem Rechner, mit den roten ctrl-Funktionen. trig, π, ?!, ∞β° und Vorlagen öffnen
-  eine Auswahl in der App.
-  **ctrl/shift der Computertastatur** gelten dafür mit: halten und klicken; ctrl kurz antippen rastet es ein.
+- **Tastenfeld** nach der Anordnung des CX II-T CAS, mit den roten ctrl-Funktionen. trig, π, ?! und ∞β° öffnen
+  eine Auswahl in der App. Die Vorlagentaste öffnet die mathematische Vorlagenauswahl auf dem Rechner.
+  **ctrl/shift der Computertastatur** gelten dafür mit: halten und klicken. Ein kurzer Druck auf ctrl schaltet das
+  Tastenfeld für den nächsten Tastendruck auf die Zweitfunktionen um (z. B. von x² auf √).
 - **Tippen mit der Computertastatur:** auf den Bildschirm klicken. Enter, Escape, Tab, Pfeile und Löschtaste
   entsprechen den Tasten des Rechners; ⌘C/⌘X/⌘Z (Windows: Strg) wirken wie ctrl auf dem Rechner.
 - **Formel schreiben:** Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und

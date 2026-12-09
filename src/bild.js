@@ -1,23 +1,17 @@
 /* ---------- Bildschirm vergrößern ----------
    Der Rechner liefert 320 × 240 Punkte; mehr Details gibt es nicht. Vergrößert wird auf der Grafikkarte:
-   „glatt“ rechnet weiche Zwischenpunkte und zieht die Kanten wieder scharf, „Pixel“ zeigt das Original. */
+   Zwischenpunkte werden geglättet und die Kanten nachgeschärft. */
 'use strict';
 function makeUpscaler(canvas){
   const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false });
   const VS = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, -p.y) * .5 + .5; gl_Position = vec4(p, 0., 1.); }';
   const FS = `precision highp float;
-    uniform sampler2D tex; uniform vec2 size, out_; uniform float soft; varying vec2 uv;
+    uniform sampler2D tex; uniform vec2 size; varying vec2 uv;
     vec3 at(vec2 i){ return texture2D(tex, (i + .5) / size).rgb; }
     vec4 weights(float t){ float t2 = t*t, t3 = t2*t;
       return vec4(-.5*t3 + t2 - .5*t, 1.5*t3 - 2.5*t2 + 1., -1.5*t3 + 2.*t2 + .5*t, .5*t3 - .5*t2); }
     vec3 row(vec2 i, float y, vec4 w){ return at(i+vec2(-1.,y))*w.x + at(i+vec2(0.,y))*w.y + at(i+vec2(1.,y))*w.z + at(i+vec2(2.,y))*w.w; }
     void main(){
-      if (soft < .5) {                       // gleich große Punkte, nur an den Rändern geglättet
-        vec2 p = uv * size, f = fract(p), s = max(out_ / size, 1.);
-        vec2 q = floor(p) + clamp((f - .5) * s + .5, 0., 1.) - .5, i = floor(q), t = q - i;
-        gl_FragColor = vec4(mix(mix(at(i), at(i+vec2(1.,0.)), t.x), mix(at(i+vec2(0.,1.)), at(i+vec2(1.,1.)), t.x), t.y), 1.);
-        return;
-      }
       vec2 p = uv * size - .5, i = floor(p), f = p - i;
       vec4 wx = weights(f.x), wy = weights(f.y);
       vec3 v = row(i,-1.,wx)*wy.x + row(i,0.,wx)*wy.y + row(i,1.,wx)*wy.z + row(i,2.,wx)*wy.w;
@@ -38,7 +32,7 @@ function makeUpscaler(canvas){
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
       gl.texParameteri(gl.TEXTURE_2D, k, v);
-    loc = Object.fromEntries(['size', 'out_', 'soft'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    loc = gl.getUniformLocation(prog, 'size');
   }
   // Ohne Grafikkarte: einfach vergrößern
   const flat = gl ? null : canvas.getContext('2d');
@@ -47,14 +41,12 @@ function makeUpscaler(canvas){
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', setup);
   }
-  return function render(source, soft){
-    if (flat) { flat.imageSmoothingEnabled = soft; flat.drawImage(source, 0, 0, canvas.width, canvas.height); return; }
+  return function render(source){
+    if (flat) { flat.imageSmoothingEnabled = true; flat.drawImage(source, 0, 0, canvas.width, canvas.height); return; }
     if (gl.isContextLost()) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
-    gl.uniform2f(loc.size, source.width, source.height);
-    gl.uniform2f(loc.out_, canvas.width, canvas.height);
-    gl.uniform1f(loc.soft, soft ? 1 : 0);
+    gl.uniform2f(loc, source.width, source.height);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 }
