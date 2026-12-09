@@ -534,7 +534,7 @@ const gone = () => new NspireError('Der Rechner wurde getrennt.', 'GONE');
 const isTimeout = e => e && (e.errno === -7 || /TIMED_OUT|TIMEOUT/i.test(String(e.message)));
 function usbError(e){
   const m = String(e && e.message || e);
-  if (/ACCESS|BUSY/i.test(m)) return new NspireError('Der Rechner wird gerade von einem anderen Programm benutzt. Schließe die TI-Nspire-Software und stecke das Kabel neu ein.', 'BUSY');
+  if (/ACCESS|BUSY/i.test(m)) return new NspireError('Der USB-Zugriff auf den Rechner ist blockiert. Schließe andere Programme, die ihn verwenden. Die App versucht es automatisch erneut.', 'BUSY');
   if (/NOT_SUPPORTED|NOT_FOUND/i.test(m) && process.platform === 'win32')
     return new NspireError('Windows hat den Rechner noch nicht eingerichtet. Kabel abziehen, einige Sekunden warten und neu einstecken. Hilft das nicht: Abschnitt „Windows“ im README.', 'DRIVER');
   if (/NO_DEVICE/i.test(m)) return new NspireError('Der Rechner wurde getrennt.', 'GONE');

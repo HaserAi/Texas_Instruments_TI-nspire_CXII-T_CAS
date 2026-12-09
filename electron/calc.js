@@ -36,7 +36,7 @@ const visible = n => !n.startsWith('.') && !['desktop.ini', 'thumbs.db'].include
 // Die USB-Verbindung wird nur während eines Vorgangs gehalten und danach freigegeben, damit der Rechner nie
 // dauerhaft belegt ist (z. B. für die TI-Nspire-Software). Anstecken/Abziehen wird über USB-Ereignisse erkannt.
 const IDLE_MS = 8000;
-const TI_OPEN = 'Die TI-Nspire-Software ist geöffnet und benutzt den Rechner. Schließe sie, dann erscheint der Rechner hier automatisch.';
+const TI_OPEN = 'Beende die TI-Nspire-Software vollständig. Der Rechner verbindet sich danach automatisch.';
 
 // Läuft die TI-Nspire-Software? Dann den Rechner nicht anfassen: das Öffnen über libusb könnte sie stören.
 // Gesucht wird nur der Programmname bzw. das Mac-Programmpaket („TI-Nspire … .app“, die Datei darin heißt
@@ -118,10 +118,11 @@ class CalcManager {
     return c;
   }
 
-  // Fehlerbild anzeigen; bei BUSY/Treiberproblemen erst nach neuem Anstecken oder „Neu verbinden“ wieder versuchen
+  // USB nach einer Belegung erneut prüfen. Treiberfehler erfordern ein neues Anstecken oder „Neu verbinden“.
   fail(e){
-    this.drop();
-    const wait = e.code === 'TI_OPEN' ? 0 : (e.code === 'BUSY' || e.code === 'DRIVER') ? Infinity : 8000;
+    if (e.code === 'TI_OPEN') this.letGo();
+    else this.drop();
+    const wait = e.code === 'TI_OPEN' ? 0 : e.code === 'DRIVER' ? Infinity : 8000;
     this.retryAt = Date.now() + wait;
     this.set({ state: 'error', info: null, message: e.message });
   }
@@ -140,7 +141,9 @@ class CalcManager {
       }
       if (this.state === 'ready') {
         // TI-Software wurde geöffnet → Rechner freigeben, sobald nichts mehr läuft
-        if (this.c && !this.busy && await tiRunning() && !this.busy) this.letGo();
+        if (!this.busy && await tiRunning() && this.state === 'ready' && !this.busy) {
+          this.fail(new NspireError(TI_OPEN, 'TI_OPEN'));
+        }
         return;
       }
       if (Date.now() < this.retryAt) return;
@@ -148,7 +151,7 @@ class CalcManager {
         this.retryAt = Infinity;
         return this.set({ state: 'error', message: 'Dieses Modell wird nicht unterstützt. Die App funktioniert mit dem TI-Nspire CX II, CX II-T und CX II CAS.' });
       }
-      if (this.state !== 'error' || this.message !== TI_OPEN) this.set({ state: 'connecting', message: '' });
+      if (this.state !== 'error') this.set({ state: 'connecting', message: '' });
       this.busy++;
       try {
         const c = await this.connect();
@@ -202,7 +205,7 @@ class CalcManager {
     } catch (e) {
       if (hung) e = new NspireError('Der Rechner antwortet nicht mehr.', 'TIMEOUT');
       if (RESET_CODES.has(e.code)) console.error('[rechner]', ['Tasten', 'Dateien', 'Bildschirm'][prio] + ':', e.code, e.message);
-      if (e instanceof NspireError && e.code === 'TI_OPEN') this.fail(e);
+      if (e instanceof NspireError && ['TI_OPEN', 'BUSY', 'DRIVER'].includes(e.code)) this.fail(e);
       else if (e instanceof NspireError && RESET_CODES.has(e.code)) {
         this.drop(); this.set({ state: 'none', info: null, message: '' });
         setTimeout(() => this.poll(), 500);

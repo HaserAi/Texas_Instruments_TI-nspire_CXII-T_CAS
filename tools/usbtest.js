@@ -28,20 +28,20 @@ async function until(fn, ms){ const end = Date.now() + ms; while (Date.now() < e
   const other = new Calculator(Calculator.find().dev);
   let otherOk = false;
   try { await other.open(); otherOk = (await other.list('/')).length > 0; } catch (e) { log('anderes Programm:', e.message); }
-  other.close();
+  await other.close();
   check(otherOk, 'Anderes Programm kann den Rechner benutzen');
   check((await m.run(c => c.list('/'))).length === items.length, 'App verbindet danach selbst wieder');
 
   // 2. TI-Software (nachgestellt durch einen Prozess mit passendem Namen)
+  check(await until(() => !m.c, 10000), 'USB vor dem Start der TI-Software im Leerlauf freigegeben');
   const fakeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nspire-usb-'));
   const fake = path.join(fakeDir, process.platform === 'win32' ? 'TI-Nspire Test.exe' : 'TI-Nspire Test');
   if (process.platform === 'win32') fs.copyFileSync(process.execPath, fake); else fs.symlinkSync(process.execPath, fake);
   const p = spawn(fake, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
-  check(await until(() => !m.c, 4000), 'App gibt den Rechner frei, sobald die TI-Software läuft');
+  check(await until(() => m.state === 'error' && !m.c, 5000), 'Hinweis „TI-Software schließen“ erscheint ohne weiteren Dateibefehl');
   let err = null;
   try { await m.run(c => c.list('/')); } catch (e) { err = e; }
-  check(err && err.code === 'TI_OPEN', 'Bei geöffneter TI-Software wird der Rechner nicht angefasst');
-  check(m.state === 'error' && !m.c, 'Hinweis „TI-Software schließen“ wird angezeigt');
+  check(err && err.code === 'NOT_READY' && !m.c, 'Bei geöffneter TI-Software wird der Rechner nicht angefasst');
   p.kill(); await wait(200); fs.rmSync(fakeDir, { recursive: true, force: true });
   check(await until(() => m.state === 'ready', 8000), 'Nach dem Schließen verbindet die App von selbst');
 

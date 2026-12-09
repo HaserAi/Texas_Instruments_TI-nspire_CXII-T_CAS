@@ -29,9 +29,9 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 2. Er erscheint nach etwa einer Sekunde links im Ordnerbaum unter **„Rechner“** – mit Name, OS-Version und freiem Speicher in der Statusleiste.
 3. Abziehen geht jederzeit. Läuft gerade eine Übertragung, bricht sie mit einer Meldung ab; nichts bleibt hängen.
 
-Die App belegt den Rechner nur, während sie etwas mit ihm macht, und gibt ihn danach wieder frei.
-Ist die **TI-Nspire-Software** geöffnet, lässt die App den Rechner in Ruhe und zeigt einen Hinweis.
-Sobald du die TI-Software schließt, erscheint der Rechner von selbst.
+Die App gibt den USB-Anschluss nach kurzer Inaktivität wieder frei. Solange die **TI-Nspire-Software** läuft,
+pausiert der Dateimanager den Rechnerzugriff und zeigt einen Hinweis. Beende die TI-Nspire-Software vollständig,
+damit der Rechner automatisch wieder in der Seitenleiste erscheint. Das USB-Kabel kann eingesteckt bleiben.
 
 Danach funktioniert alles wie auf dem Computer: Ordner öffnen, Dateien zwischen Computer und Rechner hin- und herziehen
 (dabei wird immer kopiert), umbenennen, neue Ordner anlegen, löschen. **Achtung:** Der Rechner hat keinen Papierkorb –

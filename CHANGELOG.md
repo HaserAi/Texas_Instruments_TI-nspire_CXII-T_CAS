@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.2 – 9. Dezember 2026
+
+- Der Status des Rechners aktualisiert sich auch im Leerlauf, wenn die TI-Nspire-Software geöffnet wird.
+- Nach einer vorübergehenden USB-Belegung versucht die App automatisch, den Rechner erneut zu verbinden.
+
 ## 1.2.1 – 9. Dezember 2026
 
 - Windows: kein zusätzlicher Treiber mehr nötig. Der Rechner meldet sich bei Windows 10/11 selbst als WinUSB-Gerät;
