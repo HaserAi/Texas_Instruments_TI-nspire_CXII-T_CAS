@@ -62,6 +62,33 @@ const js = `
   await SORT.hide();
   out.push("kopie=" + (await api("list", {path:R})).filter(i => i.name.startsWith("Sortieren")).map(i => i.name).sort().join(","));
   out.push("sicherungen=" + (await api("list", {path:R + "/.Sicherungen"})).length + " sortierer=" + !document.body.classList.contains("srt"));
+  // Einfügen und Bearbeiten (1.6): Notes-Seite einfügen und schreiben, Python-Seite anlegen, vorhandene Notes-Seite ändern
+  try {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const pick = label => { const mi = [...document.querySelectorAll(".menu .mi")].find(m => m.textContent.startsWith(label)); mi.dispatchEvent(new MouseEvent("mouseup", {bubbles:true})); };
+    await SORT.show(D);
+    document.querySelectorAll("#srtlist .tile")[0].dispatchEvent(new MouseEvent("mousedown", {bubbles:true, button:0}));
+    $("#srtins").click(); pick("Notes");
+    const ok1 = !$("#pgedit").hidden && !!document.querySelector(".ednotes");
+    document.querySelector(".ednotes").innerHTML = "<div><b>Fett</b> und <i>schräg</i> x<sup>2</sup></div><div><br></div><div>Zeile &amp; &lt;3&gt;</div>";
+    $("#edok").click();
+    $("#srtins").click(); pick("Python");
+    await wait(50);
+    $(".modal #nmname").value = "rechne"; $(".modal .pri").click();
+    await wait(50);
+    document.querySelector(".edcode").value = "def f(x):\\n  return x*2\\nprint(f(21))"; $("#edok").click();
+    document.querySelectorAll("#srtlist .tile")[0].dispatchEvent(new MouseEvent("mousedown", {bubbles:true, button:0}));
+    $("#srtedit").click();
+    document.querySelector(".ednotes").innerHTML = "<div>Neu: <u>unter</u></div>";
+    $("#edok").click();
+    const tags = [...document.querySelectorAll("#srtlist .newp")].map(e => e.textContent).join(",");
+    await SORT.save(false);
+    const d = await api("docOpen", {path:D}), pg = d.problems[0].pages;
+    const runs = g => g.content.panes[0].paras.map(p => p.runs.map(r => (r.b ? "*" : "") + (r.i ? "/" : "") + (r.u ? "_" : "") + (r.sup ? "^" : "") + r.t).join("")).join("|");
+    out.push("einfuegen=" + (ok1 ? "editor" : "-") + " " + tags + " | " + pg.map(g => g.apps.join("+")).join(",") + " | " + runs(pg[0]) + " | " + runs(pg[1])
+      + " | " + pg[2].content.panes[0].name + ":" + JSON.stringify(pg[2].content.panes[0].code) + " | py=" + d.pyFiles.join(","));
+    await SORT.hide();
+  } catch (e) { out.push("FEHLER einfuegen: " + e.message + " " + (e.stack || "").split("\\n")[1]); }
 
   // Die Rechneroberfläche mit einer simulierten Verbindung prüfen, ohne Tasten an Hardware zu senden.
   const originalApi = api, priorStatus = S.calc, strokes = [];
@@ -162,7 +189,8 @@ const expected = [
   'sort1=Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]', 'veraltet blockiert', 'kaputt erkannt',
   'ansicht=1.1 Epsilon → 1.2 Epsilon → 2.1 Gamma, 5 Vorschaubilder',
   'ui=5 Kacheln, ungesichert angezeigt | Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]',
-  'kopie=Sortieren (sortiert).tns,Sortieren.tns', 'sicherungen=3 sortierer=true'
+  'kopie=Sortieren (sortiert).tns,Sortieren.tns', 'sicherungen=3 sortierer=true',
+  'einfuegen=editor geändert,neu,neu | Notes,Notes,Python,Notes | Neu: _unter | *Fett und /schräg x^2||Zeile & <3> | rechne.py:"def f(x):\\n  return x*2\\nprint(f(21))" | py=rechne.py'
 ];
 const ok = !keyFails.length && output.includes('SELFTEST OK') && expected.every(e => output.includes(e)) && !output.includes('FEHLER');
 console.log(ok ? '\n✔ Alle Tests bestanden' : '\n✘ Test fehlgeschlagen');

@@ -8,7 +8,9 @@ function view(data){
   const d = TNS.readDocument(data);
   const { images, pages } = SEITEN.contents(d);
   const problems = TNS.outline(d).map((p, i) => ({ ...p, pages: p.pages.map((g, j) => ({ ...g, content: pages[i][j] })) }));
-  return { problems, images };
+  // Namen der Python-Dateien im Dokument (für neue Python-Seiten: Namen dürfen nicht doppelt vorkommen)
+  const pyFiles = [...new Set(d.container.entries.map(e => e.name).filter(n => /\.pyt?$/i.test(n)).map(n => n.replace(/t$/i, '')))];
+  return { problems, images, pyFiles };
 }
 module.exports = {
   open({ data }){ return view(buf(data)); },

@@ -18,7 +18,8 @@ const APP = {
   'tabulator': 'Lists & Spreadsheet', 'TI.ListsAndSpreadsheet': 'Lists & Spreadsheet', 'TI.Spreadsheet': 'Lists & Spreadsheet',
   'TI.DataGrapher': 'Data & Statistics', 'TI.DataAndStatistics': 'Data & Statistics', 'TI.DataStatistics': 'Data & Statistics',
   'TI.PythonEditor': 'Python', 'TI.PythonShell': 'PythonShell', 'TI.ProgramEditor': 'Program Editor', 'TI.PrgmEditor': 'Program Editor',
-  'TI.Question': 'Question', 'TI.Vernier': 'Vernier DataQuest', 'TI.vstAppC1W': 'Vernier DataQuest', 'TI.ScriptApp': 'ScriptApp'
+  'TI.Question': 'Question', 'TI.Vernier': 'Vernier DataQuest', 'TI.vstAppC1W': 'Vernier DataQuest', 'TI.ScriptApp': 'ScriptApp',
+  'TI.Placeholder': 'Leer'
 };
 const MAX_CODE = 40000, MAX_IMAGE = 3 * 1024 * 1024, MAX_ROWS = 200, MAX_COLS = 26;
 
@@ -37,12 +38,12 @@ function parse(xml){
     if (m[6] !== undefined) { top.k.push(unesc(m[6])); continue; }
     if (!m[3]) continue;
     const tag = m[3].replace(/^.*:/, '');
-    if (m[2]) { if (stack.length > 1) stack.pop(); continue; }
+    if (m[2]) { if (stack.length > 1) stack.pop().e = re.lastIndex; continue; }
     const a = {};
     for (const x of (m[4] || '').matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) a[x[1]] = unesc(x[2]);
-    const n = { t: tag, a, k: [] };
+    const n = { t: tag, a, k: [], s: m.index };      // s/e: Stelle im XML (für unverändertes Übernehmen)
     top.k.push(n);
-    if (!m[5]) stack.push(n);
+    if (!m[5]) stack.push(n); else n.e = re.lastIndex;
   }
   return root;
 }
@@ -58,7 +59,9 @@ function formats(tree){
   const out = {};
   for (const e of findAll(tree, 'formatEntry')) {
     const st = +e.a.fst || 0;
-    out[e.a.entryID ?? e.a.entryIndex] = { b: !!(st & 1), i: !!(st & 2), u: e.a.feun === '1', sub: e.a.fesub === '1', sup: e.a.fesup === '1', s: +e.a.fs || 11 };
+    const fc = +e.a.fc;
+    out[e.a.entryID ?? e.a.entryIndex] = { b: !!(st & 1), i: !!(st & 2), u: e.a.feun === '1', sub: e.a.fesub === '1', sup: e.a.fesup === '1', s: +e.a.fs || 11,
+      c: Number.isFinite(fc) && fc !== 268435199 ? fc : undefined };
   }
   return out;
 }
@@ -108,17 +111,18 @@ function richText(fmtxt, images){
         if (k.t === 'leaf') {
           if (k.a.name === '1widgetNode') {
             const w = find(k, 'wdgt'), nm = w && child(w, 'name');
-            if (nm && images[nm] !== undefined) para.runs.push({ img: nm, w: +k.a.baseWidth || 0, h: +k.a.baseHeight || 0 });
+            if (nm && images[nm] !== undefined) para.runs.push({ img: nm, w: +k.a.baseWidth || 0, h: +k.a.baseHeight || 0, raw: xml.slice(k.s, k.e) });
+            else para.runs.push({ raw: xml.slice(k.s, k.e) });                  // unbekanntes Objekt: beim Bearbeiten mitnehmen
             continue;
           }
           const s = text(k); if (!s) continue;
           if (k.a.name === '1title') para.h = 'title';
           else if (k.a.name === '1subhead') para.h = para.h || 'sub';
           const f = F[k.a.id0] || {}, last = para.runs[para.runs.length - 1];
-          const run = { t: s, b: f.b || undefined, i: f.i || undefined, u: f.u || undefined, sup: f.sup || undefined, sub: f.sub || undefined };
-          if (last && last.t !== undefined && last.b === run.b && last.i === run.i && last.u === run.u && last.sup === run.sup && last.sub === run.sub) last.t += s;
+          const run = { t: s, b: f.b || undefined, i: f.i || undefined, u: f.u || undefined, sup: f.sup || undefined, sub: f.sub || undefined, c: f.c };
+          if (last && last.t !== undefined && last.b === run.b && last.i === run.i && last.u === run.u && last.sup === run.sup && last.sub === run.sub && last.c === run.c) last.t += s;
           else para.runs.push(run);
-        } else if (isMathBox(k)) para.runs.push(mathBox(k));
+        } else if (isMathBox(k)) para.runs.push({ ...mathBox(k), raw: xml.slice(k.s, k.e) });
         else if (k.t === 'node') walk(k);
       }
     };
@@ -154,7 +158,9 @@ function calculator(w){
 }
 function python(w, entries){
   const nm = find(w, 'name'), name = nm ? text(nm) : '';
-  const en = entries.get(name);
+  // dirf ≠ 0: ungesicherte Fassung liegt in „….pyt“ (so speichert die TI-Software offene Änderungen)
+  const dirty = (child(w, 'dirf') || '0') !== '0';
+  const en = (dirty && entries.get(name + 't')) || entries.get(name) || entries.get(name + 't');
   let code = '';
   if (en) { try { code = en.method === 8 ? zlib.inflateRawSync(en.data).toString('utf8') : en.method === 0 ? en.data.toString('utf8') : ''; } catch {} }
   return { kind: 'code', lang: 'python', name, code: cut(code) };
@@ -162,9 +168,19 @@ function python(w, entries){
 const cut = s => s.length > MAX_CODE ? s.slice(0, MAX_CODE) + '\n…' : s;
 // Programme und Funktionen stehen in der Variablenliste des Problems (<sym>), die Seite nennt nur den Namen
 function program(w, sym){
-  const name = child(w, 'name') || child(w, 'prgmName') || child(w, 'pname') || '';
+  // Der Name steht in <pe:data><pe:name> (Tags ohne Namensraum-Präfix)
+  const nm = find(w, 'name');
+  const name = (nm ? text(nm) : child(w, 'prgmName') || child(w, 'pname') || '').trim();
   const e = sym.find(s => s.name.toLowerCase() === name.toLowerCase()) || (sym.length === 1 ? sym[0] : null);
-  return { kind: 'code', lang: 'basic', name: e ? `${e.name}(${e.params})` : name, code: e ? cut(e.code) : '' };
+  if (!e) return { kind: 'code', lang: 'basic', name, code: '' };
+  // Programm (Prgm … EndPrgm): Zeilen ohne den Doppelpunkt davor – so zeigt sie der Program Editor, so lassen sie sich bearbeiten
+  const m = /^Prgm\n:([\s\S]*?)\n?:?EndPrgm\s*$/.exec(e.code) || (/^Prgm\n:?EndPrgm\s*$/.test(e.code) ? ['', ''] : null);
+  if (m) {
+    const body = m[1].split('\n').map(l => l.replace(/^:/, '')).join('\n').replace(/\n$/, '');
+    return { kind: 'code', lang: 'basic', name: `${e.name}(${e.params})`, prg: { name: e.name, params: e.params, body },
+      code: cut(`Define ${e.name}(${e.params})=\nPrgm\n${body ? body + '\n' : ''}EndPrgm`) };
+  }
+  return { kind: 'code', lang: 'basic', name: `${e.name}(${e.params})`, code: cut(e.code) };
 }
 function script(w){
   const title = (kids(find(w, 'md') || { k: [] }, 'mde').find(m => m.a.name === 'TITLE') || null);
@@ -231,7 +247,9 @@ function contents(d){
     return p.cards.map(card => {
       const panes = [];
       for (const m of card.matchAll(/<wdgt\b[^>]*\btype="([^"]+)"[\s\S]*?<\/wdgt>|<wdgt\b[^>]*\btype="([^"]+)"[^>]*\/>/g)) {
-        const type = m[1] || m[2], app = APP[type] || type.replace(/^TI\./, '');
+        const type = m[1] || m[2];
+        // Graphs und Geometry sind dieselbe App; Geometry hat ein festes Maßstabsfenster (fsmo = 1)
+        const app = type === 'TI.GeoGrapher' && /<gg:fsmo>1<\/gg:fsmo>/.test(m[0]) ? 'Geometry' : APP[type] || type.replace(/^TI\./, '');
         let w;
         try { w = parse(m[0]).k[0]; } catch { w = { k: [] }; }
         let pane;
@@ -245,6 +263,7 @@ function contents(d){
           else if (app === 'Lists & Spreadsheet') pane = table(w);
           else if (app === 'Graphs') pane = graph(w, images);
           else if (app === 'PythonShell') pane = { kind: 'label', title: 'Python-Shell' };
+          else if (app === 'Leer') pane = { kind: 'label', title: 'Leere Seite', note: 'Am Rechner mit menu eine App wählen' };
           else pane = { kind: 'label', title: app };
         } catch (e) { pane = { kind: 'label', title: app, note: 'Inhalt nicht lesbar' }; }
         pane.app = app;
@@ -261,7 +280,7 @@ function contents(d){
   // Seiten, deren Bild fehlt, verweisen nicht ins Leere
   for (const pr of pages) for (const pg of pr) for (const pane of pg.panes) {
     if (pane.img && !images[pane.img]) delete pane.img;
-    if (pane.paras) for (const para of pane.paras) para.runs = para.runs.filter(r => !r.img || images[r.img]);
+    if (pane.paras) for (const para of pane.paras) for (const r of para.runs) if (r.img && !images[r.img]) delete r.img;   // raw bleibt fürs Bearbeiten
   }
   return { images, pages };
 }

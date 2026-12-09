@@ -175,5 +175,5 @@ const PAGE = (() => {
     d.innerHTML = c.panes.map((p, i) => `<div class="pp${c.panes.length === 3 && i === 0 ? ' tall' : ''}">${pane(p, images || {}, thumb)}</div>`).join('');
     return d;
   }
-  return { render, W, H, compile };
+  return { render, W, H, compile, math };
 })();

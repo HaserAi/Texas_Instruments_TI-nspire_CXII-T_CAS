@@ -31,14 +31,16 @@ const SORT = (() => {
     sel.clear(); anchor = null; cur = probs[0] && probs[0].pages[0] ? probs[0].pages[0].id : null;
     hist = []; pos = -1; snapshot(); saved = planKey();
   }
-  const plan = () => probs.filter(p => p.pages.length).map(p => ({ name: p.name.trim(), pages: p.pages.map(g => g.src) }));
+  // Seite im Plan: unverändert [p, c]; geändert { src, edit }; neu { make }
+  const planPage = g => g.make ? { make: g.make } : g.edit ? { src: g.src, edit: g.edit } : g.src;
+  const plan = () => probs.filter(p => p.pages.length).map(p => ({ name: p.name.trim(), pages: p.pages.map(planPage) }));
   const planKey = () => JSON.stringify(plan());
   const dirty = () => !!doc && planKey() !== saved;
   const allPages = () => probs.flatMap(p => p.pages);
   const pageById = id => { for (const p of probs) { const i = p.pages.findIndex(g => g.id === id); if (i >= 0) return { p, i, g: p.pages[i] }; } return null; };
   // Aus welchem alten Problem ein neues Problem Kopf und Variablen bekommt: das, aus dem die meisten Seiten stammen
   function baseOf(p){
-    const n = new Map(); for (const g of p.pages) n.set(g.src[0], (n.get(g.src[0]) || 0) + 1);
+    const n = new Map(); for (const g of p.pages) if (g.src) n.set(g.src[0], (n.get(g.src[0]) || 0) + 1);
     return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? p.orig;
   }
   const origName = i => (doc.problems[i] && !/^Problem \d+$/.test(doc.problems[i].name)) ? `„${doc.problems[i].name}“` : `Problem ${i + 1}`;
@@ -68,6 +70,7 @@ const SORT = (() => {
     if (open && !await askSave()) return;
     setBusy('Lese das Dokument …');
     open = true; document.body.classList.add('srt'); view.hidden = false; updateToolbar();
+    closeEditor();
     list.replaceChildren(); pv.scr.replaceChildren(); $('#srttitle').textContent = base(path); $('#srtwhere').textContent = '';
     try {
       const d = await api('docOpen', { path });
@@ -82,6 +85,7 @@ const SORT = (() => {
   function hideView(){ document.body.classList.remove('srt'); view.hidden = true; updateToolbar(); }
   async function hide(){
     if (!open || busy) return;
+    if (editing && !endEdit(true)) return;
     if (!await askSave()) return;
     if (doc) api('docClose', { token: doc.token }).catch(() => {});
     open = false; doc = null; probs = []; images = {}; thumbs.clear(); pv.scr.replaceChildren(); shown = null; hideView(); load(true);
@@ -89,7 +93,7 @@ const SORT = (() => {
   // true: weiter (gesichert oder verworfen), false: abbrechen
   async function askSave(){
     if (!dirty()) return true;
-    const r = await dialog({ title: 'Änderungen sichern?', html: `Die neue Reihenfolge in „${esc(doc.name)}“ ist noch nicht gesichert.`,
+    const r = await dialog({ title: 'Änderungen sichern?', html: `Die Änderungen an „${esc(doc.name)}“ sind noch nicht gesichert.`,
       buttons: [{ label: 'Nicht sichern', value: 'drop' }, { label: 'Abbrechen', value: false }, { label: 'Sichern', value: 'save', primary: true }] });
     if (r === 'drop') return true;
     if (r === 'save') return save(false);
@@ -97,6 +101,7 @@ const SORT = (() => {
   }
   async function save(asCopy){
     if (!doc || busy) return false;
+    if (editing && !endEdit(true)) return false;
     if (!asCopy && !dirty()) { toast('Keine Änderungen zu sichern.'); return true; }
     const pl = plan();
     if (!pl.length) { await error(new Error('Ein Dokument braucht mindestens eine Seite.')); return false; }
@@ -115,9 +120,15 @@ const SORT = (() => {
   function setBusy(text){
     busy = !!text;
     $('#srtbusy').hidden = !text; $('#srtbusy span').textContent = text || '';
-    view.querySelectorAll('#sorthdr button').forEach(b => { if (b.id !== 'srtback') b.disabled = busy || (b.dataset.need && !need(b.dataset.need)); });
+    buttons();
   }
-  const need = what => what === 'undo' ? pos > 0 : what === 'redo' ? pos < hist.length - 1 : what === 'save' ? dirty() : what === 'sel' ? sel.size > 0 : true;
+  // Während des Bearbeitens gelten nur Sichern, Zurück und die Knöpfe des Eingabefelds
+  const EDIT_OFF = ['srtundo', 'srtredo', 'srtins', 'srtedit', 'srtdel', 'srtnew'];
+  function buttons(){
+    view.querySelectorAll('#sorthdr button').forEach(b => { if (b.id !== 'srtback') b.disabled = busy || (!!editing && EDIT_OFF.includes(b.id)) || (b.dataset.need && !need(b.dataset.need)); });
+  }
+  const need = what => what === 'undo' ? pos > 0 : what === 'redo' ? pos < hist.length - 1 : what === 'save' ? dirty() : what === 'sel' ? sel.size > 0
+    : what === 'edit' ? firstEditable(pageById(cur)?.g) >= 0 : what === 'calc' ? !!doc && calcReady() : true;
 
   /* ---------- Anzeige ---------- */
   function badge(a){ const [g, c] = APPS[a] || [a.slice(0, 2), '#7a7f87']; return `<span class="app" style="background:${c}" title="${esc(appName(a))}">${esc(g)}</span>`; }
@@ -145,10 +156,12 @@ const SORT = (() => {
       p.pages.forEach((g, gi) => {
         const t = el('div', 'tile' + (sel.has(g.id) ? ' sel' : '') + (g.id === cur ? ' cur' : ''));
         t.draggable = true; t.dataset.id = g.id; t.tabIndex = -1;
-        const guest = g.src[0] !== b;
-        const moved = g.src[0] !== pi || g.src[1] !== gi;
-        t.title = `Vorher Seite ${g.src[0] + 1}.${g.src[1] + 1}` + (guest ? `\nStammt aus ${origName(g.src[0])}: ihre Variablen bleiben dort.` : '');
-        t.innerHTML = `<div class="tf">${g.apps.map(badge).join('')}<span>${esc(g.apps.map(appName).join(' + '))}</span>${guest ? '<span class="guest">⚠ Variablen</span>' : ''}<span class="tn${moved ? ' mv' : ''}">${pi + 1}.${gi + 1}</span></div>`;
+        const guest = !!g.src && g.src[0] !== b;
+        const moved = !g.src || !!g.edit || g.src[0] !== pi || g.src[1] !== gi;
+        t.title = (g.src ? `Vorher Seite ${g.src[0] + 1}.${g.src[1] + 1}` : 'Neue Seite') + (g.edit ? ' · geändert' : '') + (g.src || g.edit ? '' : '')
+          + (guest ? `\nStammt aus ${origName(g.src[0])}: ihre Variablen bleiben dort.` : '');
+        const tag = !g.src ? '<span class="newp">neu</span>' : g.edit ? '<span class="newp">geändert</span>' : '';
+        t.innerHTML = `<div class="tf">${g.apps.map(badge).join('')}<span>${esc(g.apps.map(appName).join(' + '))}</span>${tag}${guest ? '<span class="guest">⚠ Variablen</span>' : ''}<span class="tn${moved ? ' mv' : ''}">${pi + 1}.${gi + 1}</span></div>`;
         t.prepend(thumb(g));
         grid.appendChild(t);
       });
@@ -174,7 +187,10 @@ const SORT = (() => {
     pv.app.textContent = at.g.apps.map(appName).join(' + ');
     pv.pos.textContent = `Seite ${order.indexOf(at.g) + 1} von ${order.length}` + (at.p.name ? ` · ${at.p.name}` : ` · Problem ${pi + 1}`);
     $('#pgprev').disabled = order[0] === at.g; $('#pgnext').disabled = order[order.length - 1] === at.g;
-    if (shown !== at.g) { pv.scr.replaceChildren(PAGE.render(at.g.content, images, false)); shown = at.g; }
+    if (shown !== at.g) {
+      pv.scr.replaceChildren(PAGE.render(at.g.content, images, false)); shown = at.g;
+      pv.scr.querySelectorAll('.pp').forEach((pp, i) => { if (editable(at.g.content.panes[i])) { pp.classList.add('ed'); pp.dataset.i = i; pp.title = 'Doppelklick zum Bearbeiten'; } });
+    }
   }
   function goPage(dir){
     const order = allPages().map(g => g.id), i = order.indexOf(cur) + dir;
@@ -195,7 +211,7 @@ const SORT = (() => {
   $('#pgprev').addEventListener('click', () => goPage(-1));
   $('#pgnext').addEventListener('click', () => goPage(1));
   function renderInfo(){
-    const n = allPages().length, guests = probs.reduce((k, p) => { const b = baseOf(p); return k + p.pages.filter(g => g.src[0] !== b).length; }, 0);
+    const n = allPages().length, guests = probs.reduce((k, p) => { const b = baseOf(p); return k + p.pages.filter(g => g.src && g.src[0] !== b).length; }, 0);
     const parts = [`${plural(probs.filter(p => p.pages.length).length, 'Problem', 'Probleme')} · ${plural(n, 'Seite', 'Seiten')}`];
     if (sel.size) parts.push(`${sel.size} ausgewählt`);
     parts.push(dirty() ? '<b>Nicht gesichert</b>' : 'Gesichert');
@@ -286,6 +302,308 @@ const SORT = (() => {
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
     inp.addEventListener('blur', () => finish(true));
     inp.addEventListener('mousedown', e => e.stopPropagation());
+  }
+
+  /* ---------- Einfügen ---------- */
+  const MAKE_APP = { leer: 'Leer', calculator: 'Calculator', graphs: 'Graphs', geometry: 'Geometry', lists: 'Lists & Spreadsheet',
+    data: 'Data & Statistics', notes: 'Notes', python: 'Python', program: 'Program Editor' };
+  const prgShow = (n, p, b) => `Define ${n}(${p})=\nPrgm\n${b ? b + '\n' : ''}EndPrgm`;
+  // Inhalt einer neuen Seite für Vorschau und große Ansicht (so legt sie die TI-Software leer an)
+  function newContent(m){
+    const pane = {
+      leer: { kind: 'label', title: 'Leere Seite' },
+      calculator: { kind: 'calc', lines: [] },
+      graphs: { kind: 'graph', win: { xmin: -10, xmax: 10, ymin: -6.67, ymax: 6.67 }, fns: [] },
+      geometry: { kind: 'label', title: 'Geometry' },
+      lists: { kind: 'table', cols: [], rows: 0 },
+      data: { kind: 'label', title: 'Data & Statistics' },
+      notes: { kind: 'notes', paras: m.paras || [] },
+      python: { kind: 'code', lang: 'python', name: m.name, code: m.code || '' },
+      program: { kind: 'code', lang: 'basic', name: `${m.name}(${m.params || ''})`, prg: { name: m.name, params: m.params || '', body: m.code || '' }, code: prgShow(m.name, m.params || '', m.code || '') }
+    }[m.type];
+    return { layout: { clay: 0, w1: 10000, h1: 10000 }, panes: [{ ...pane, app: MAKE_APP[m.type] }] };
+  }
+  function newPageObj(make){
+    const g = { id: 'n' + nextId++, src: null, make, apps: [MAKE_APP[make.type]], text: '', content: newContent(make) };
+    allPagesEver.push(g);
+    return g;
+  }
+  function selectPage(id){
+    cur = anchor = id; sel = new Set([id]); updateSel();
+    list.querySelector(`.tile[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+  function insertPage(make){
+    if (busy || editing) return;
+    const at = pageById(cur);
+    const p = at ? at.p : probs.find(x => x.pages.length) || probs[probs.length - 1];
+    if (p && p.pages.length >= 50) return error(new Error('Ein Problem hat höchstens 50 Seiten. Lege ein neues Problem an.'));
+    const g = newPageObj(make);
+    change(() => {
+      if (p) p.pages.splice(at ? at.i + 1 : p.pages.length, 0, g);
+      else probs.push({ id: nextId++, name: '', orig: null, pages: [g] });
+    });
+    selectPage(g.id);
+    if (['notes', 'python', 'program'].includes(make.type)) startEdit(g, 0);
+  }
+  function insertProblem(){
+    if (busy || editing) return;
+    if (probs.filter(p => p.pages.length).length >= 50) return error(new Error('Ein Dokument hat höchstens 50 Probleme.'));
+    const at = pageById(cur), idx = at ? probs.indexOf(at.p) + 1 : probs.length;
+    const g = newPageObj({ type: 'leer' });
+    change(() => { probs.splice(idx, 0, { id: nextId++, name: '', orig: null, pages: [g] }); });
+    selectPage(g.id);
+  }
+  // Namen, die im Dokument schon vergeben sind – für Python-Dateien wie für Programme dokumentweit
+  // (der Program Editor der TI-Software benennt sonst ein neues Programm beim Öffnen um)
+  function usedNames(kind){
+    const out = new Set();
+    // auch Seiten des gesicherten Dokuments, die gerade entfernt sind: beim Sichern zählen sie noch
+    const pages = [...probs.flatMap(p => p.pages), ...doc.problems.flatMap(p => p.pages)];
+    for (const g of pages) for (const pane of g.content.panes)
+      if (kind === 'python' && pane.app === 'Python' && pane.name) out.add(pane.name.toLowerCase());
+      else if (kind === 'program' && pane.prg) out.add(pane.prg.name.toLowerCase());
+    if (kind === 'python') for (const n of doc.pyFiles || []) out.add(n.toLowerCase());
+    return out;
+  }
+  async function askName(kind){
+    const used = usedNames(kind);
+    let n = 1; const base = kind === 'python' ? 'programm' : 'prog';
+    while (used.has(kind === 'python' ? `${base}${n}.py` : `${base}${n}`)) n++;
+    const py = kind === 'python';
+    const pr = dialog({ title: py ? 'Neues Python-Programm' : 'Neues TI-Basic-Programm',
+      html: `<label class="fld">Name<input id="nmname" value="${py ? base + n : base + n}" maxlength="${py ? 32 : 15}" spellcheck="false" autocomplete="off">${py ? '<span>.py</span>' : ''}</label>`
+        + (py ? '' : '<label class="fld">Parameter<input id="nmpar" placeholder="z. B. a,b (leer lassen: keine)" spellcheck="false" autocomplete="off"></label>')
+        + `<p class="hint">${py ? 'Buchstaben, Ziffern und _, am Anfang keine Ziffer.' : 'Bis zu 15 Zeichen: Buchstaben, Ziffern und _, am Anfang ein Buchstabe. Der Name muss im ganzen Dokument neu sein.'}</p>`,
+      buttons: [{ label: 'Abbrechen', value: false }, { label: 'Anlegen', value: true, primary: true }] });
+    const nm = document.querySelector('.modal #nmname'), par = document.querySelector('.modal #nmpar');
+    for (const i of [nm, par]) if (i) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('.modal .pri').click(); } });
+    nm.focus(); nm.select();
+    if (!await pr) return null;
+    const name = nm.value.trim().replace(/\.py$/i, ''), params = par ? par.value.replace(/\s+/g, '') : '';
+    if (py ? !/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(name) : !/^[A-Za-z][A-Za-z0-9_]{0,14}$/.test(name)) { await error(new Error(`„${name}“ ist als Name nicht erlaubt.`)); return askName(kind); }
+    if (params && !/^[A-Za-z][A-Za-z0-9_]*(,[A-Za-z][A-Za-z0-9_]*)*$/.test(params)) { await error(new Error('Parameter bitte als Namen mit Komma dazwischen angeben, z. B. a,b')); return askName(kind); }
+    const full = py ? name + '.py' : name;
+    if (used.has(full.toLowerCase())) { await error(new Error(`„${full}“ gibt es im Dokument schon.`)); return askName(kind); }
+    return py ? { type: 'python', name: full, code: '' } : { type: 'program', name, params, code: '' };
+  }
+  function insertMenu(){
+    if (!open || busy || editing) return;
+    const r = $('#srtins').getBoundingClientRect();
+    const item = (label, type) => ({ label, run: () => insertPage({ type }) });
+    const ti = { off: true, key: 'nur TI-Software' };
+    sortMenu([{ label: 'Problem', run: insertProblem }, { label: 'Seite (leer)', key: 'App am Rechner wählen', run: () => insertPage({ type: 'leer' }) }, '-',
+      item('Calculator', 'calculator'), item('Graphs', 'graphs'), item('Geometry', 'geometry'), item('Lists & Spreadsheet', 'lists'),
+      item('Data & Statistics', 'data'), item('Notes', 'notes'), '-',
+      { label: 'Program Editor …', run: async () => { const m = await askName('program'); if (m) insertPage(m); } },
+      { label: 'Python …', run: async () => { const m = await askName('python'); if (m) insertPage(m); } }, '-',
+      { label: 'Vernier DataQuest', ...ti }, { label: 'Widget', ...ti }, { label: 'Bild', ...ti }, { label: 'Script Editor', ...ti }], r.left, r.bottom + 4);
+  }
+
+  /* ---------- Bearbeiten: Notes, Python, Programme ---------- */
+  const ed = { view: $('#srtview'), box: $('#pgedit'), title: $('#edtitle'), tools: $('#edtools'), body: $('#edbody'), hint: $('#edhint') };
+  let editing = null;                                // { g, i, kind, value(), start }
+  const editable = p => !!p && ((p.kind === 'notes' && p.app === 'Notes') || (p.kind === 'code' && p.app === 'Python') || (p.kind === 'code' && p.app === 'Program Editor' && !!p.prg));
+  const firstEditable = g => g ? g.content.panes.findIndex(editable) : -1;
+  function startEdit(g, i){
+    if (!g || busy || i < 0) return;
+    const pane = g.content.panes[i];
+    if (!editable(pane)) return toast('Diese Seite lässt sich hier nicht bearbeiten – dafür „Am Rechner öffnen“.');
+    if (editing) closeEditor();
+    const at = pageById(g.id), nr = `${probs.indexOf(at.p) + 1}.${at.i + 1}`;
+    ed.tools.replaceChildren(); ed.body.replaceChildren(); ed.hint.textContent = '';
+    let value;
+    if (pane.kind === 'notes') {
+      ed.title.textContent = `Notes · Seite ${nr}`;
+      value = notesEditor(pane);
+      ed.hint.textContent = 'Mathe-Felder und Bilder (umrandet) bleiben erhalten; ändern lassen sie sich am Rechner.';
+    } else if (pane.prg) {
+      ed.title.textContent = `Programm · Seite ${nr}`;
+      value = programEditor(pane);
+      ed.hint.textContent = 'Eine Anweisung pro Zeile, wie im Program Editor. Ob alles stimmt, prüft der Rechner beim Ausführen (oder dort mit „Syntax prüfen & speichern“).';
+    } else {
+      ed.title.textContent = `${pane.name || 'Python'} · Seite ${nr}`;
+      value = codeEditor(pane.code || '', 'python');
+      ed.hint.textContent = 'Einrücken mit Tab (2 Leerzeichen). Module des Rechners: math, random, time, ti_plotlib, ti_system, ti_draw …';
+    }
+    editing = { g, i, pane, value, start: JSON.stringify(value()) };
+    ed.view.classList.add('editing'); ed.box.hidden = false;
+    buttons();
+    ed.body.querySelector('[contenteditable],textarea')?.focus();
+  }
+  function closeEditor(){
+    editing = null;
+    ed.view.classList.remove('editing'); ed.box.hidden = true; ed.body.replaceChildren(); ed.tools.replaceChildren();
+    buttons();
+  }
+  // Übernehmen (ok) oder verwerfen. false: Eingabe ungültig, Feld bleibt offen
+  function endEdit(ok){
+    if (!editing) return true;
+    const { g, i, pane, value, start } = editing;
+    const v = value();
+    if (ok && v.error) { toast(v.error); return false; }
+    closeEditor();
+    if (ok && JSON.stringify(v) !== start) applyEdit(g, i, pane, v);
+    else showPage();
+    body.focus({ preventScroll: true });
+    return true;
+  }
+  function applyEdit(g, i, pane, v){
+    const content = JSON.parse(JSON.stringify(g.content)), np = content.panes[i];
+    let edit;
+    if (pane.kind === 'notes') { np.paras = v.paras; edit = { kind: 'notes', paras: v.paras }; }
+    else if (pane.prg) {
+      np.prg = { ...pane.prg, params: v.params, body: v.code }; np.name = `${pane.prg.name}(${v.params})`; np.code = prgShow(pane.prg.name, v.params, v.code);
+      edit = { kind: 'program', name: pane.prg.name, params: v.params, code: v.code };
+    } else { np.code = v.code; edit = { kind: 'python', name: pane.name, code: v.code }; }
+    const ng = { ...g, id: 'e' + nextId++, content };
+    if (g.make) ng.make = { ...g.make, ...(edit.kind === 'notes' ? { paras: edit.paras } : { code: edit.code, params: edit.params }) };
+    else ng.edit = { ...(g.edit || {}), [i]: edit };
+    allPagesEver.push(ng);
+    const at = pageById(g.id); if (!at) return;
+    change(() => { at.p.pages[at.i] = ng; });
+    selectPage(ng.id);
+  }
+  ed.box.addEventListener('keydown', e => {
+    e.stopPropagation();                             // Tasten gehören dem Eingabefeld, nicht der Seitenliste
+    const m = IS_MAC ? e.metaKey : e.ctrlKey;
+    if (e.key === 'Escape') { e.preventDefault(); endEdit(false); }
+    else if (m && e.key === 'Enter') { e.preventDefault(); endEdit(true); }
+    else if (m && e.key.toLowerCase() === 's') { e.preventDefault(); if (endEdit(true)) save(e.shiftKey); }
+  });
+  $('#edok').addEventListener('click', () => endEdit(true));
+  $('#edcancel').addEventListener('click', () => endEdit(false));
+
+  function codeEditor(text, lang){
+    const ta = el('textarea', 'edcode'); ta.spellcheck = false; ta.value = text; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off');
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, ls = v.lastIndexOf('\n', a - 1) + 1;
+        if (a === b && !e.shiftKey) ta.setRangeText('  ', a, b, 'end');
+        else {                                       // Zeilen ein- oder ausrücken
+          const le = v.indexOf('\n', b - (b > a && v[b - 1] === '\n' ? 1 : 0)), end = le < 0 ? v.length : le;
+          const block = v.slice(ls, end).split('\n').map(l => e.shiftKey ? l.replace(/^ {1,2}/, '') : '  ' + l).join('\n');
+          ta.setRangeText(block, ls, end, 'select');
+        }
+      } else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+        // Einrückung der Zeile übernehmen, nach „:“ (Python) eine Stufe mehr
+        e.preventDefault();
+        const a = ta.selectionStart, ls = ta.value.lastIndexOf('\n', a - 1) + 1, line = ta.value.slice(ls, a);
+        const ind = /^ */.exec(line)[0] + (lang === 'python' && /:\s*$/.test(line) ? '  ' : '');
+        ta.setRangeText('\n' + ind, a, ta.selectionEnd, 'end');
+      }
+    });
+    ed.body.appendChild(ta);
+    return () => ({ code: ta.value.replace(/\r\n?/g, '\n') });
+  }
+  function programEditor(pane){
+    const { name, params } = pane.prg;
+    const lab = el('label', '', 'Parameter'), inp = el('input'); inp.value = params; inp.spellcheck = false; inp.placeholder = 'keine';
+    lab.appendChild(inp); ed.tools.appendChild(lab);
+    const top = el('div', 'fix'), bottom = el('div', 'fix', 'EndPrgm');
+    const head = () => { top.textContent = `Define ${name}(${inp.value.replace(/\s+/g, '')})=\nPrgm`; };
+    inp.addEventListener('input', head); head();
+    ed.body.appendChild(top);
+    const code = codeEditor(pane.prg.body, 'basic');
+    ed.body.appendChild(bottom);
+    return () => {
+      const p = inp.value.replace(/\s+/g, '');
+      if (p && !/^[A-Za-z][A-Za-z0-9_]*(,[A-Za-z][A-Za-z0-9_]*)*$/.test(p)) return { error: 'Parameter bitte als Namen mit Komma dazwischen angeben, z. B. a,b', params: p };
+      return { params: p, code: code().code.replace(/\s+$/, '') };
+    };
+  }
+  function notesEditor(pane){
+    const objs = [];
+    const run = r => {
+      if (r.raw !== undefined || r.m || r.img) {
+        objs.push(r);
+        const inner = r.img && images[r.img] ? `<img src="${images[r.img]}" alt="">` : r.m ? PAGE.math(r.m) : '▢';
+        return `<span class="edobj" contenteditable="false" data-o="${objs.length - 1}" title="${r.img ? 'Bild' : 'Mathe-Feld'} – am Rechner änderbar">${inner}</span>`;
+      }
+      let t = esc(r.t || '');
+      if (r.c !== undefined) t = `<span data-c="${r.c}">${t}</span>`;
+      if (r.sub) t = `<sub>${t}</sub>`;
+      if (r.sup) t = `<sup>${t}</sup>`;
+      if (r.u) t = `<u>${t}</u>`;
+      if (r.i) t = `<i>${t}</i>`;
+      if (r.b) t = `<b>${t}</b>`;
+      return t;
+    };
+    const box = el('div', 'ednotes'); box.contentEditable = 'true'; box.spellcheck = false;
+    box.innerHTML = (pane.paras.length ? pane.paras : [{ runs: [] }]).map(p => `<div>${p.runs.map(run).join('') || '<br>'}</div>`).join('');
+    ed.body.appendChild(box);
+    try { document.execCommand('styleWithCSS', false, false); document.execCommand('defaultParagraphSeparator', false, 'div'); } catch {}
+    // Nur reiner Text beim Einfügen
+    box.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+    box.addEventListener('drop', e => e.preventDefault());
+    const btns = [['bold', 'B', 'Fett (⌘B)'], ['italic', 'I', 'Kursiv (⌘I)'], ['underline', 'U', 'Unterstrichen (⌘U)'], ['superscript', 'x²', 'Hochgestellt'], ['subscript', 'x₂', 'Tiefgestellt']];
+    for (const [cmd, label, tip] of btns) {
+      const b = el('button', '', label); b.title = kl(tip); b.dataset.cmd = cmd;
+      if (cmd === 'bold') b.style.fontWeight = '800'; if (cmd === 'italic') b.style.fontStyle = 'italic'; if (cmd === 'underline') b.style.textDecoration = 'underline';
+      b.addEventListener('mousedown', e => { e.preventDefault(); document.execCommand(cmd); state(); });
+      ed.tools.appendChild(b);
+    }
+    const state = () => { for (const b of ed.tools.querySelectorAll('button')) { let on = false; try { on = document.queryCommandState(b.dataset.cmd); } catch {} b.classList.toggle('on', on); } };
+    box.addEventListener('keyup', state); box.addEventListener('mouseup', state);
+    box.addEventListener('keydown', e => {
+      const m = IS_MAC ? e.metaKey : e.ctrlKey;
+      if (m && ['b', 'i', 'u'].includes(e.key.toLowerCase())) { e.preventDefault(); document.execCommand({ b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()]); state(); }
+    });
+    return () => ({ paras: readNotes(box, objs) });
+  }
+  // Inhalt des Eingabefelds → Absätze mit Läufen { t, b, i, u, sup, sub, c } bzw. unveränderten Objekten
+  function readNotes(box, objs){
+    const paras = [[]];
+    let fresh = true;                                // letzter Absatz ist frisch angefangen (noch leer)
+    const end = () => { paras.push([]); fresh = true; };
+    const add = r => { paras[paras.length - 1].push(r); fresh = false; };
+    const walk = (n, st) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) { const t = c.data.replace(/\u200b/g, '').replace(/\u00a0/g, ' '); if (t) add({ t, ...st }); continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.dataset.o !== undefined) { add(objs[+c.dataset.o]); continue; }
+        if (c.tagName === 'BR') { end(); continue; }
+        const s2 = { ...st }, tg = c.tagName;
+        if (tg === 'B' || tg === 'STRONG' || +c.style.fontWeight >= 600 || c.style.fontWeight === 'bold') s2.b = true;
+        if (tg === 'I' || tg === 'EM' || c.style.fontStyle === 'italic') s2.i = true;
+        if (tg === 'U' || /underline/.test(c.style.textDecoration)) s2.u = true;
+        if (tg === 'SUP') { s2.sup = true; delete s2.sub; }
+        if (tg === 'SUB') { s2.sub = true; delete s2.sup; }
+        if (c.dataset.c !== undefined) s2.c = +c.dataset.c;
+        const block = tg === 'DIV' || tg === 'P';
+        if (block && !fresh) end();
+        walk(c, s2);
+        if (block && !fresh) end();
+      }
+    };
+    walk(box, {});
+    while (paras.length > 1 && !paras[paras.length - 1].length) paras.pop();
+    return paras.map(runs => ({ runs }));
+  }
+
+  /* ---------- Am Rechner öffnen ---------- */
+  async function openOnCalc(){
+    if (!open || busy || !doc) return;
+    if (editing && !endEdit(true)) return;
+    if (!calcReady()) return error(new Error('Kein Rechner verbunden. Schließe ihn per USB an und entsperre ihn.'));
+    if (dirty()) {
+      const r = await dialog({ title: 'Erst sichern?', html: 'Auf den Rechner kommt die gesicherte Fassung. Die Änderungen jetzt sichern?',
+        buttons: [{ label: 'Abbrechen', value: false }, { label: 'Ohne Änderungen', value: 'as' }, { label: 'Sichern', value: 'save', primary: true }] });
+      if (!r) return;
+      if (r === 'save' && !await save(false)) return;
+    }
+    let where = doc.path;
+    if (!doc.onCalc) {
+      setBusy('Schicke das Dokument auf den Rechner …');
+      try { [where] = await api('copy', { paths: [doc.path], dest: S.calc.root.path }); }
+      catch (e) { setBusy(''); return error(e); }
+      setBusy('');
+    }
+    const name = base(where).replace(/\.tns$/i, '');
+    open = false; doc && api('docClose', { token: doc.token }).catch(() => {});
+    doc = null; probs = []; images = {}; thumbs.clear(); pv.scr.replaceChildren(); shown = null; hideView();
+    CTL.show();
+    toast(`„${name}“ liegt auf dem Rechner. Dort öffnen: Home → Meine Dateien.`);
   }
 
   /* ---------- Maus: Auswahl, Kontextmenü ---------- */
@@ -421,6 +739,8 @@ const SORT = (() => {
     if (m && k === 's') { handled(); return save(e.shiftKey); }
     if (m && k === 'a') { handled(); return selectAll(); }
     if (busy) return;
+    if (m && k === 'i') { handled(); return insertMenu(); }
+    if (k === 'Enter' && !m) { const g = pageById(cur)?.g, i = firstEditable(g); if (i >= 0) { handled(); return startEdit(g, i); } }
     if (k === 'Escape') { handled(); if (openMenu) return closeMenu(); if (sel.size) { sel.clear(); return updateSel(); } return hide(); }
     if ((k === 'Backspace' || k === 'Delete') && sel.size) { handled(); return removePages(allPages().filter(g => sel.has(g.id)).map(g => g.id)); }
     if (k === 'PageUp' || k === 'PageDown') { handled(); return goPage(k === 'PageUp' ? -1 : 1); }
@@ -446,14 +766,18 @@ const SORT = (() => {
   $('#srtback').addEventListener('click', () => hide());
   $('#srtundo').addEventListener('click', undo);
   $('#srtredo').addEventListener('click', redo);
-  $('#srtnew').addEventListener('click', () => newProblem(sel.size ? allPages().filter(g => sel.has(g.id)).map(g => g.id) : null));
+  $('#srtins').addEventListener('click', () => insertMenu());
+  $('#srtedit').addEventListener('click', () => { const g = pageById(cur)?.g; startEdit(g, firstEditable(g)); });
+  $('#srtcalc').addEventListener('click', () => openOnCalc());
+  pv.scr.addEventListener('dblclick', e => { const pp = e.target.closest('.pp.ed'); if (pp) startEdit(pageById(cur)?.g, +pp.dataset.i); });
   $('#srtdel').addEventListener('click', () => removePages(allPages().filter(g => sel.has(g.id)).map(g => g.id)));
   $('#srtcopy').addEventListener('click', () => save(true));
   $('#srtsave').addEventListener('click', () => save(false));
   $('#srtbackups').addEventListener('click', () => api('docBackups').catch(error));
 
   return {
-    show, hide, save, undo, redo, selectAll,
+    show, hide, save, undo, redo, selectAll, insertMenu,
+    get editing(){ return !!editing; },
     get open(){ return open; },
     get busy(){ return busy; },
     canSave: () => open && dirty() && !busy,

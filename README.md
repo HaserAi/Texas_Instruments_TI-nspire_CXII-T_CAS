@@ -87,7 +87,7 @@ Gut zu wissen:
 - Nicht über das Kabel möglich sind die roten Funktionen „?“ (über trig) und „capture“.
 - Wird das Kabel gezogen, bricht das Tippen ab. Nichts wird später nachgeholt oder doppelt gesendet.
 
-## Dokument ansehen und Seiten ordnen
+## Dokument ansehen, bearbeiten und Seiten ordnen
 
 Ein `.tns`-Dokument auswählen und **Dokument ansehen** wählen (Knopf in der Leiste, Rechtsklick, Menü *Datei*,
 ⌘P bzw. Strg+P). Das geht für Dateien auf dem Computer und direkt auf dem Rechner.
@@ -97,7 +97,7 @@ Ein `.tns`-Dokument auswählen und **Dokument ansehen** wählen (Knopf in der Le
 - Rechts erscheint die gewählte Seite groß im Rechnerrahmen, wie in der TI-Nspire-Software: Notes mit
   Formatierung und Mathe-Feldern, Graphs mit Fenster und gezeichneten Funktionen, Lists & Spreadsheet als
   Tabelle, Python-, TI-Basic- und Lua-Code, Bilder und geteilte Seiten (bis zu vier Bereiche).
-  Geometry, Data & Statistics und Vernier zeigen nur ihren Namen. Bearbeiten lassen sich die Inhalte noch nicht.
+  Geometry, Data & Statistics und Vernier zeigen nur ihren Namen.
 - ↑/↓ (oder ←/→, Bild↑/Bild↓) blättert, Pos1/Ende springt an den Anfang/ans Ende. Unten rechts lässt sich zoomen.
 - **Seiten verschieben:** ziehen und ablegen, auch in ein anderes Problem. Mehrere Seiten mit ⌘/Strg- oder
   ⇧-Klick auswählen. ⌥↑ / ⌥↓ (Windows: Alt) verschiebt die Auswahl um eine Stelle.
@@ -105,6 +105,26 @@ Ein `.tns`-Dokument auswählen und **Dokument ansehen** wählen (Knopf in der Le
   Seiten auf „+ Neues Problem“ ziehen legt ein neues Problem damit an.
 - **Entfernen** (oder ⌫/Entf) nimmt die ausgewählten Seiten heraus. ⌘Z / ⇧⌘Z (Strg+Z / Strg+Y) widerruft und wiederholt.
 - **Sichern** (⌘S) ersetzt die Datei, **Als Kopie sichern** (⇧⌘S) legt „… (sortiert).tns“ daneben ab.
+
+### Einfügen und bearbeiten
+
+- **Einfügen** (⌘I bzw. Strg+I) bietet dieselben Einträge wie die TI-Nspire-Software: Problem, leere Seite,
+  Calculator, Graphs, Geometry, Lists & Spreadsheet, Data & Statistics, Notes, Program Editor und Python.
+  Die neue Seite kommt hinter die gewählte Seite und ist so angelegt, wie sie die TI-Software leer anlegt.
+  Vernier, Widget, Bild und Script Editor gibt es nur in der TI-Software (im Menü ausgegraut).
+- **Bearbeiten** (↩ oder Doppelklick auf die Seite) öffnet ein Eingabefeld für
+  - **Notes:** Text mit **fett**, *kursiv*, unterstrichen, hoch- und tiefgestellt (⌘B, ⌘I, ⌘U oder die Knöpfe).
+    Mathe-Felder und Bilder stehen als umrandete Kästchen im Text. Verschieben und löschen lassen sie sich,
+    ändern nur am Rechner.
+  - **Python:** der Code mit Einrücken per Tab. Nach „:“ rückt ↩ automatisch ein.
+  - **TI-Basic-Programme:** die Zeilen zwischen `Prgm` und `EndPrgm` und die Parameter.
+    Ob alles stimmt, prüft der Rechner beim Ausführen.
+- **Übernehmen** (⌘↩) setzt die Änderung in die Seite, **Abbrechen** (Esc) verwirft sie. Wie das Umordnen landet
+  sie erst mit **Sichern** in der Datei und lässt sich bis dahin mit ⌘Z widerrufen.
+- Namen neuer Python-Dateien und Programme müssen im ganzen Dokument neu sein. Die TI-Software würde ein Programm
+  sonst beim Öffnen umbenennen.
+- **Am Rechner öffnen** schickt das Dokument auf den verbundenen Rechner (vorher gefragt: Änderungen sichern?)
+  und öffnet **Rechner steuern**. Dort mit *Home → Meine Dateien* öffnen und weiterarbeiten.
 
 Gut zu wissen:
 
@@ -126,7 +146,7 @@ Gut zu wissen:
 - Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
 - Importieren (auch Dateien und Ordner per Ziehen aus Finder/Explorer) und Exportieren
 - Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software (vom Rechner als Kopie)
-- Dokumentansicht mit Vorschaubildern und Seitensortierer für `.tns`-Dokumente (siehe oben)
+- Dokumentansicht mit Vorschaubildern, Einfügen, Bearbeiten (Notes, Python, Programme) und Seitensortierer (siehe oben)
 - Ansicht → *Durchsichtige Effekte* abschalten, falls die App auf schwacher Grafik ruckelt (Windows ohne
   Grafikbeschleunigung: automatisch aus)
 - Menü *Rechner → Rechner-Informationen*: OS-Version, Speicher, Boot-Versionen

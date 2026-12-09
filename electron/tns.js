@@ -375,7 +375,7 @@ const APPS = {
   'TI.Spreadsheet': 'Lists & Spreadsheet', 'TI.DataAndStatistics': 'Data & Statistics', 'TI.DataStatistics': 'Data & Statistics',
   'TI.PythonEditor': 'Python', 'TI.ProgramEditor': 'Program Editor', 'TI.Question': 'Question', 'TI.Vernier': 'Vernier DataQuest',
   'tabulator': 'Lists & Spreadsheet', 'TI.DataGrapher': 'Data & Statistics', 'TI.vstAppC1W': 'Vernier DataQuest',
-  'TI.PythonShell': 'PythonShell', 'TI.ScriptApp': 'ScriptApp',
+  'TI.PythonShell': 'PythonShell', 'TI.ScriptApp': 'ScriptApp', 'TI.Placeholder': 'Leer',
 };
 
 // Teilt ein ProblemN.xml in: Kopf (alles vor der ersten Seite), Seiten (<card>…</card>) und Ende
@@ -412,7 +412,8 @@ function textOf(xml){
     .join(' ');
 }
 function describeCard(card){
-  const types = [...card.matchAll(/<wdgt\b[^>]*\btype="([^"]+)"/g)].map(m => APPS[m[1]] || m[1].replace(/^TI\./, ''));
+  const types = [...card.matchAll(/<wdgt\b[^>]*\btype="([^"]+)"[\s\S]*?(?:<\/wdgt>|\/>)/g)].map(m =>
+    m[1] === 'TI.GeoGrapher' && /<gg:fsmo>1<\/gg:fsmo>/.test(m[0]) ? 'Geometry' : APPS[m[1]] || m[1].replace(/^TI\./, ''));
   let text = textOf(card);
   if (text.length > 160) text = text.slice(0, 157) + '…';
   return { apps: types.length ? types : ['Leer'], text };
@@ -448,50 +449,111 @@ function outline(d){
   }));
 }
 
-// Neue Reihenfolge anwenden. plan = [{ name?, pages: [[problemIndex, pageIndex], …] }, …]
+// Neue Reihenfolge anwenden. plan = [{ name?, pages: [Seite, …] }, …], Seite:
+//   [problemIndex, pageIndex]                         vorhandene Seite, unverändert
+//   { src: [p, c], edit: { Bereich: Änderung } }       vorhandene Seite mit geänderten Apps (bausteine.editPane)
+//   { make: { type, … } }                              neue Seite (bausteine.newPage)
 // Gibt die neue Datei zurück; prüft vor der Rückgabe, dass sie sich wieder genau so lesen lässt.
 function rearrange(buf, plan){
+  const BAU = require('./bausteine');
   const d = readDocument(buf);
   if (!Array.isArray(plan) || !plan.length) throw new TnsError('Ein Dokument braucht mindestens ein Problem.');
-  const used = new Set();
+  const used = new Set(), pyFiles = new Map();
+  const addPy = py => {
+    const k = py.name.toLowerCase();
+    if (pyFiles.has(k) && pyFiles.get(k).code !== py.code) throw new TnsError(`Die Python-Datei „${py.name}“ kommt zweimal mit verschiedenem Inhalt vor.`);
+    pyFiles.set(k, py);
+  };
   const want = plan.map((pp, i) => {
     if (!pp.pages || !pp.pages.length) throw new TnsError(`Problem ${i + 1} hat keine Seiten.`);
     if (pp.pages.length > 50) throw new TnsError(`Problem ${i + 1} hat mehr als 50 Seiten.`);
-    return pp.pages.map(([pi, ci]) => {
+    return pp.pages.map(item => {
+      if (item && item.make) {
+        const r = BAU.newPage(item.make);
+        if (r.python) addPy({ ...r.python, isNew: true });
+        return { pi: null, xml: r.card, programs: r.program ? [r.program] : [] };
+      }
+      const [pi, ci] = Array.isArray(item) ? item : (item && item.src) || [];
       const p = d.problems[pi]; if (!p || !p.cards[ci]) throw new TnsError('Ungültige Seite.');
       const k = pi + ':' + ci; if (used.has(k)) throw new TnsError('Eine Seite kommt doppelt vor.'); used.add(k);
-      return { pi, ci, xml: p.cards[ci] };
+      let xml = p.cards[ci];
+      const programs = [];
+      if (!Array.isArray(item) && item.edit) for (const [pane, e] of Object.entries(item.edit)) {
+        const r = BAU.editPane(xml, +pane, e);
+        xml = r.card;
+        if (r.python) addPy(r.python);
+        if (r.program) programs.push(r.program);
+      }
+      return { pi, ci, xml, programs };
     });
   });
   if (plan.length > 50) throw new TnsError('Ein Dokument kann höchstens 50 Probleme haben.');
+  // Neue Python-Dateien dürfen keine vorhandenen überschreiben
+  // (auch ungesicherte: deren Code liegt in „name.pyt“)
+  const names = new Set(d.container.entries.map(e => e.name.toLowerCase().replace(/\.pyt$/, '.py')));
+  for (const py of pyFiles.values()) if (py.isNew && names.has(py.name.toLowerCase())) throw new TnsError(`Im Dokument gibt es schon eine Python-Datei „${py.name}“.`);
 
   // Neues Problem i: Kopf/Variablen vom Problem, aus dem die meisten Seiten stammen (beim Umsortieren
   // innerhalb eines Problems ist das genau das alte Problem). Seiten aus anderen Problemen nehmen ihre
   // Variablen nicht mit – darauf weist die Oberfläche hin.
+  // Der Program Editor der TI-Software verlangt Namen, die im ganzen Dokument eindeutig sind: ein neues Programm,
+  // dessen Name schon in einem anderen Problem vorkommt, benennt er beim Öffnen um (prog → prog1)
+  const progNames = new Set();
+  for (const pr of d.problems) {
+    for (const m of pr.cards.join('').matchAll(/<pe:name>([^<]*)<\/pe:name>/g)) progNames.add(m[1].toLowerCase());
+    for (const m of pr.head.matchAll(/<e t="[67]"[^>]*><n>([^<]*)<\/n>/g)) progNames.add(m[1].toLowerCase());
+  }
+  const fresh = new Map();
+  want.forEach((pages, i) => { for (const p of pages) if (p.pi === null) for (const pr of p.programs) {
+    const k = pr.name.toLowerCase();
+    if (progNames.has(k)) throw new TnsError(`Ein Programm „${pr.name}“ gibt es im Dokument schon. Neue Programme brauchen einen Namen, der im ganzen Dokument eindeutig ist.`);
+    if (fresh.has(k) && fresh.get(k) !== i) throw new TnsError(`Das Programm „${pr.name}“ kommt in zwei Problemen vor. Neue Programme brauchen einen Namen, der im ganzen Dokument eindeutig ist.`);
+    fresh.set(k, i);
+  } });
   const out = { ...d.container, entries: [] };
   const docEntry = d.container.entries.find(e => e.name === 'Document.xml');
   const newProblems = want.map((pages, i) => {
-    const count = new Map(); for (const p of pages) count.set(p.pi, (count.get(p.pi) || 0) + 1);
-    const base = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-    const src = d.problems[base];
+    const count = new Map(); for (const p of pages) if (p.pi !== null) count.set(p.pi, (count.get(p.pi) || 0) + 1);
+    const best = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    // Nur neue Seiten: frischer Problemkopf wie in der TI-Software; Kodierung und Eintrag wie Problem 1
+    const base = best ? best[0] : -1;
+    const src = best ? d.problems[base] : { ...d.problems[0], head: BAU.problemHead(), tail: BAU.problemTail(), xml: null };
     let head = src.head;
+    const progs = new Map();
+    for (const p of pages) for (const pr of p.programs) {
+      const k = pr.name.toLowerCase();
+      if (progs.has(k) && JSON.stringify(progs.get(k)) !== JSON.stringify(pr)) throw new TnsError(`Das Programm „${pr.name}“ kommt in Problem ${i + 1} zweimal vor.`);
+      progs.set(k, pr);
+    }
+    for (const pr of progs.values()) {
+      if (pages.some(p => p.pi === null && p.programs.includes(pr)) && new RegExp(`<n>${pr.name}</n>`, 'i').test(head))
+        throw new TnsError(`In Problem ${i + 1} gibt es schon eine Variable „${pr.name}“.`);
+      head = BAU.setProgram(head, pr.name, pr.params, pr.lines);
+    }
     if (plan[i].name !== undefined) {
       const nm = String(plan[i].name).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       head = /\bpbname="[^"]*"/.test(head) ? head.replace(/\bpbname="[^"]*"/, `pbname="${nm}"`) : nm ? head.replace(/<prob\b/, `<prob pbname="${nm}"`) : head;
     }
     const xml = head + pages.map(p => p.xml).join('') + src.tail;
-    const unchanged = xml === src.xml && i === base;
+    const unchanged = src.xml !== null && xml === src.xml && i === base;
     return { i, src, xml, unchanged };
   });
 
   // Einträge in der alten Reihenfolge, Probleme ersetzt; Document.xml bleibt (bis auf die Anzahl) unverändert
   const others = d.container.entries.filter(e => !/^Problem\d+\.xml$/.test(e.name));
+  // Python-Dateien: vorhandene ersetzen (auch die ungesicherte Fassung „….pyt“), neue hinten anhängen
+  const pyDone = new Set();
   for (const en of others) {
     if (en === docEntry) {
       out.entries.push(updateDocCount(en, d, newProblems.length));
       for (const np of newProblems) out.entries.push(problemEntry(np));
-    } else out.entries.push(en);
+      continue;
+    }
+    const k = en.name.toLowerCase(), py = pyFiles.get(k) || pyFiles.get(k.replace(/\.pyt$/, '.py'));
+    if (py && /\.pyt?$/.test(k)) { out.entries.push(withData(en, Buffer.from(py.code, 'utf8'))); if (k.endsWith('.py')) pyDone.add(k); }
+    else out.entries.push(en);
   }
+  for (const [k, py] of pyFiles) if (!pyDone.has(k)) out.entries.push(newEntry(py.name, Buffer.from(py.code, 'utf8')));
   const result = writeContainer(out);
 
   // Gegenprobe: neu einlesen und mit dem Plan vergleichen
@@ -500,6 +562,10 @@ function rearrange(buf, plan){
   check.problems.forEach((p, i) => {
     if (p.xml !== newProblems[i].xml) throw new TnsError('Prüfung fehlgeschlagen (Inhalt eines Problems).');
   });
+  for (const py of pyFiles.values()) {
+    const en = check.container.entries.find(e => e.name === py.name) || check.container.entries.find(e => e.name.toLowerCase() === py.name.toLowerCase());
+    if (!en || zlib.inflateRawSync(en.data).toString('utf8') !== py.code) throw new TnsError(`Prüfung fehlgeschlagen (Python-Datei „${py.name}“).`);
+  }
   return result;
 
   function problemEntry(np){
@@ -512,6 +578,25 @@ function rearrange(buf, plan){
     const en = renameEntry(np.src.entry, name);
     return { ...en, data, ...sizes(np.src.entry, data, np.src.tixcHeader, np.xml) };
   }
+}
+
+// Eintrag mit neuem Inhalt (Deflate, wie die TI-Software Python-Dateien speichert)
+function withData(en, raw){
+  const data = zlib.deflateRawSync(raw, { level: 9 });
+  const local = Buffer.from(en.local), cd = Buffer.from(en.cd);
+  local.writeUInt16LE(8, 8); cd.writeUInt16LE(8, 10);
+  return { ...en, method: 8, local, cd, data, crc: crc32(raw), usize: raw.length };
+}
+function dosTime(t = new Date()){
+  return { time: (t.getHours() << 11) | (t.getMinutes() << 5) | (t.getSeconds() >> 1), date: ((t.getFullYear() - 1980) << 9) | ((t.getMonth() + 1) << 5) | t.getDate() };
+}
+function newEntry(name, raw){
+  const nb = Buffer.from(name, 'utf8'), { time, date } = dosTime();
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034B50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+  local.writeUInt16LE(time, 10); local.writeUInt16LE(date, 12); local.writeUInt16LE(nb.length, 26);
+  const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014B50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(8, 10);
+  cd.writeUInt16LE(time, 12); cd.writeUInt16LE(date, 14); cd.writeUInt16LE(nb.length, 28); cd.writeUInt16LE(1, 36); cd.writeUInt32LE(0x20, 38);
+  return withData({ name, local: Buffer.concat([local, nb]), cd: Buffer.concat([cd, nb]) }, raw);
 }
 
 // Prüfsumme/Größe von Methode-13-Einträgen: TI rechnet über das ausgepackte XML samt Kopfzeile

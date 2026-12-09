@@ -1,5 +1,21 @@
 # Änderungen
 
+## 1.6.0 – 9. Dezember 2026
+
+### Neu: Einfügen und Bearbeiten
+- Menü **Einfügen** in der Dokumentansicht (⌘I): Problem, leere Seite, Calculator, Graphs, Geometry,
+  Lists & Spreadsheet, Data & Statistics, Notes, Program Editor und Python. Die Seiten sind so aufgebaut, wie sie die
+  TI-Nspire-Software anlegt; geprüft in der TI-Nspire CX CAS Student Software 6.3.
+- **Bearbeiten** von Notes (fett, kursiv, unterstrichen, hoch-/tiefgestellt; Mathe-Felder und Bilder bleiben
+  erhalten), Python-Code und TI-Basic-Programmen (Zeilen und Parameter). Rückgängig mit ⌘Z, gesichert mit ⌘S.
+- **Am Rechner öffnen**: schickt das Dokument auf den Rechner und öffnet „Rechner steuern“.
+
+### Verbessert
+- Leere Seiten heißen „Leere Seite“ statt „Placeholder“. Geometry wird nicht mehr als Graphs angezeigt.
+- Programme werden wie im Program Editor gezeigt (`Define name(…)=` … `EndPrgm`). Bei mehreren Programmen in
+  einem Problem zeigt jede Seite das richtige.
+- Ungesicherter Python-Code (wie ihn die TI-Software zwischenspeichert) wird angezeigt und bearbeitet.
+
 ## 1.5.0 – 9. Dezember 2026
 
 ### Neu: Dokumentansicht

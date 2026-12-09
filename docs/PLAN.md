@@ -169,8 +169,8 @@ Die KI-Leiste braucht die Seiten-Bausteine aus Teil 1 (mindestens Notes und Pyth
 
 | Version | Inhalt |
 |---|---|
-| **1.5** | Performance-Messung + Maßnahmen 2, 3, 6 · Dokumentansicht (nur lesen) mit Vorschaubildern |
-| **1.6** | „Einfügen“-Menü · Notes, Python, Programm bearbeiten · „Am Rechner öffnen“ |
+| **1.5** ✓ | Performance-Messung + Maßnahmen 2, 3, 6 · Dokumentansicht (nur lesen) mit Vorschaubildern |
+| **1.6** ✓ | „Einfügen“-Menü · Notes, Python, Programm bearbeiten · „Am Rechner öffnen“ |
 | **1.7** | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
 | **1.8** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
 

@@ -363,7 +363,7 @@ async function docView(token, p, data, known){
     try { v = await tnsJob('open', { data }); }
     catch (e) { throw new UserError(`„${docName(p)}“ lässt sich nicht öffnen: ${e.message}`); }
   }
-  return { token, path: p, name: docName(p), size: data.length, onCalc: isCalc(p), problems: v.problems, images: v.images };
+  return { token, path: p, name: docName(p), size: data.length, onCalc: isCalc(p), problems: v.problems, images: v.images, pyFiles: v.pyFiles || [] };
 }
 // Vor jedem Speichern das Original sichern; nur die neuesten Sicherungen behalten
 async function backup(p, data){

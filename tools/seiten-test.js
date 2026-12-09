@@ -20,7 +20,7 @@ test('Notes: Absätze, Formatierung und Mathe-Feld', () => {
   const p = richText(q(notesXml), {});
   assert.strictEqual(p.length, 2, 'leerer Absatz am Ende fällt weg');
   assert.strictEqual(p[0].h, 'title');
-  assert.deepStrictEqual(p[0].runs, [{ t: 'Titel', b: true, i: undefined, u: undefined, sup: undefined, sub: undefined }]);
+  assert.deepStrictEqual(p[0].runs, [{ t: 'Titel', b: true, i: undefined, u: undefined, sup: undefined, sub: undefined, c: undefined }]);
   assert.strictEqual(p[1].runs[1].i, true);
   assert.deepStrictEqual(p[1].runs[2].m, ['x', { k: 'pow', c: ['2'] }, '+', { k: 'frac', n: ['1'], d: ['2'] }]);
 });

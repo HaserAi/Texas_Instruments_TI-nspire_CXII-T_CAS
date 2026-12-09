@@ -190,6 +190,10 @@ body.busy,body.busy *{cursor:progress !important}
 .dt{font-size:15px;font-weight:700;margin-bottom:10px}
 .db{line-height:1.5;-webkit-user-select:text;user-select:text}
 .db small{color:var(--muted)}
+.db .fld{display:flex;align-items:center;gap:10px;margin:8px 0}
+.db .fld input{flex:1;min-width:0;padding:5px 9px;border-radius:8px;border:.5px solid var(--edge);background:var(--content);color:var(--text);font:13px ui-monospace,Menlo,Consolas,monospace}
+.db .fld input:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.db .hint{color:var(--muted);font-size:12px;margin:10px 0 0}
 .db table{border-collapse:collapse}
 .db td{padding:2px 14px 2px 0}
 .db kbd{font:11px ui-monospace,Menlo,monospace;padding:1px 6px;border-radius:5px;background:var(--fill)}
@@ -388,6 +392,32 @@ body.mac #sortpane .phdr{padding-left:78px}
 #pgbar{flex:none;display:flex;align-items:center;gap:10px;height:32px;padding:0 14px;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden}
 #pgzoom{margin-left:4px;padding:2px 6px;border-radius:7px;border:.5px solid var(--edge);background:var(--fill)}
 @media (max-width:900px){#srtbody{width:236px}.thumb{height:127px}.thumb .pg{zoom:.6}}
+@media (max-width:1180px){#srtbackups{display:none}}
+#pgscr .pp.ed{cursor:text}
+#pgscr .pp.ed:hover{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent)}
+/* Bearbeiten: eigenes Feld statt der Seite */
+#srtview.editing #pgstage,#srtview.editing #pgbar{display:none}
+#pgedit[hidden]{display:none}
+#pgedit{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 14px;gap:8px}
+#edhdr{display:flex;align-items:center;gap:8px;min-height:30px}
+#edhdr b{font-size:13px}
+#edtools{display:flex;gap:4px;margin-left:8px}
+#edtools button{min-width:28px;height:26px;border:.5px solid var(--edge);border-radius:7px;background:var(--fill);font:600 12.5px/1 inherit;color:inherit;padding:0 7px}
+#edtools button.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+#edtools label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+#edtools input{width:150px;padding:3px 8px;border-radius:7px;border:.5px solid var(--edge);background:var(--content);color:var(--text);font:12.5px ui-monospace,Menlo,Consolas,monospace}
+#edbody{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:#fff;color:#000;color-scheme:light;
+  box-shadow:0 0 0 .5px var(--rim),var(--shadow1)}
+#edbody .fix{padding:6px 12px;background:#eef0f5;color:#555;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.ednotes{flex:1;overflow:auto;padding:12px 16px;outline:none;font:15px/1.45 "TI-Nspire Sans",-apple-system,"Segoe UI",sans-serif}
+.ednotes div{min-height:1.45em}
+.ednotes sup,.ednotes sub{font-size:.72em;line-height:0}
+.edobj{display:inline-block;padding:0 4px;margin:0 1px;border:1px solid #9aa5b8;border-radius:4px;background:#f4f6fa;user-select:all;cursor:default}
+.edobj img{max-width:300px;vertical-align:middle}
+.edcode{flex:1;resize:none;border:0;outline:none;padding:10px 12px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:2;background:#fff;color:#111;white-space:pre;overflow:auto}
+#edhint{color:var(--muted);font-size:11.5px;min-height:15px}
+.mi .mg{display:inline-flex;width:20px;justify-content:center;margin-right:6px}
+.tile .newp{color:var(--accent);font-weight:600}
 /* Inhalt einer Seite: immer hell wie der Bildschirm des Rechners */
 .pg{width:318px;height:212px;display:grid;overflow:hidden;background:#fff;color:#000;color-scheme:light;
   font:11.5px/1.32 "TI-Nspire Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-user-select:text;user-select:text;cursor:auto}
@@ -540,8 +570,10 @@ body.plain :is(#side,#tools){background:var(--win)}
       <button class="btn" id="srtback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button>
       <span id="srttitle">Dokument</span><span id="srtwhere"></span><span class="grow"></span>
       <div class="cap glass"><button class="tb" id="srtundo" data-need="undo" title="Widerrufen" aria-label="Widerrufen"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="tb" id="srtredo" data-need="redo" title="Wiederholen" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></div>
-      <button class="btn" id="srtnew" title="Neues Problem anlegen (mit der Auswahl, falls Seiten ausgewählt sind)">+ Problem</button>
+      <button class="btn" id="srtins" title="Seite oder Problem einfügen (⌘I) – hinter der gewählten Seite">Einfügen ▾</button>
+      <button class="btn" id="srtedit" data-need="edit" title="Gewählte Seite bearbeiten (↩ oder Doppelklick): Notes, Python, Programme">Bearbeiten</button>
       <button class="btn" id="srtdel" data-need="sel" title="Ausgewählte Seiten entfernen">Entfernen</button>
+      <button class="btn" id="srtcalc" data-need="calc" title="Dokument auf den Rechner schicken und dort bedienen (Rechner steuern)">Am Rechner<span class="wide"> öffnen</span></button>
       <button class="btn" id="srtbackups" title="Ordner mit den Sicherungen der Originale öffnen">Sicherungen</button>
       <button class="btn" id="srtcopy" title="Als neue Datei daneben sichern, das Original bleibt">Als Kopie<span class="wide"> sichern</span></button>
       <button class="btn pri" id="srtsave" data-need="save" title="Neue Reihenfolge sichern">Sichern</button>
@@ -550,6 +582,11 @@ body.plain :is(#side,#tools){background:var(--win)}
       <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
       <div id="srtview">
         <div id="pgstage"><div id="pgdev"><div id="pgtabs"><button id="pgprev" title="Vorige Seite (Bild ↑)" aria-label="Vorige Seite">◀</button><span id="pgtab"></span><button id="pgnext" title="Nächste Seite (Bild ↓)" aria-label="Nächste Seite">▶</button><span id="pgdoc"></span><span id="pgapp"></span></div><div id="pgscr"></div></div></div>
+        <div id="pgedit" hidden>
+          <div id="edhdr"><b id="edtitle"></b><span id="edtools"></span><span class="grow"></span><button class="btn" id="edcancel">Abbrechen</button><button class="btn pri" id="edok">Übernehmen</button></div>
+          <div id="edbody"></div>
+          <div id="edhint"></div>
+        </div>
         <div id="pgbar"><span id="pgpos"></span><span class="grow"></span><label>Zoom <select id="pgzoom"><option value="fit">Anpassen</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option><option value="3">300 %</option></select></label></div>
       </div>
     </div>
@@ -653,7 +690,7 @@ const C = {
   paste:     {label:'Einfügen', key:'⌘V', run:paste, on:() => !!S.clip},
   trash:     {label:'In den Papierkorb legen', key:'⌘⌫', run:trashSel, on:hasSel},
   selectAll: {label:'Alles auswählen', key:'⌘A', run:() => SORT.open ? SORT.selectAll() : selectAll()},
-  import:    {label:'Importieren …', key:'⌘I', run:importFiles},
+  import:    {label:'Importieren …', key:'⌘I', run:() => SORT.open ? SORT.insertMenu() : importFiles()},
   export:    {label:'Exportieren …', key:'⌘E', run:exportSel, on:hasSel},
   chooseRoot:{label:'Arbeitsordner wählen …', key:'⌘O', run:chooseRoot},
   refresh:   {label:'Aktualisieren', key:'⌘R', run:() => load(true)},
@@ -683,7 +720,7 @@ const MENUS = {
 // In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
 const ALWAYS = ['shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark','effects'];
 const CTL_IDS = ['control','calcInfo','calcReconnect', ...ALWAYS];
-const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll', ...ALWAYS];
+const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll','import', ...ALWAYS];
 const isTns = it => it && !it.dir && ext(it.name) === 'tns';
 const enabled = id => (CTL.open ? CTL_IDS.includes(id) : SORT.open ? SORT_IDS.includes(id) : !['docSave','docSaveCopy','undo','redo'].includes(id)) && (!C[id].on || C[id].on());
 async function run(id){
@@ -1278,7 +1315,11 @@ for (const [ev, id] of [['copy','copy'], ['cut','cut'], ['paste','paste']])
 if (ELECTRON) {
   window.nspire.onMenu(({id, key}) => {
     // Widerrufen & Co. in einem Textfeld gelten dem Text
-    if (['undo','redo','selectAll'].includes(id) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { document.execCommand(id); return; }
+    const ae = document.activeElement, typing = /^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable;
+    if (['undo','redo','selectAll'].includes(id) && typing) { document.execCommand(id); return; }
+    // Im Notes-Editor ist ⌘I „kursiv“, nicht „Importieren“
+    if (id === 'import' && ae.isContentEditable) { document.execCommand('italic'); ae.dispatchEvent(new Event('keyup')); return; }
+    if (SORT.editing && (id === 'docSave' || id === 'docSaveCopy') && !document.querySelector('.modal')) { run(id); return; }
     if (!C[id] || document.querySelector('.modal') || S.renaming) return;
     // Tastenkürzel in einem Textfeld gelten dem Text, nicht den Dateien
     if (key && !CTL.open && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
