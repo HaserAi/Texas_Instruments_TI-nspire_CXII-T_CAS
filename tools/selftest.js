@@ -49,7 +49,12 @@ const js = `
   await SORT.show(D);
   const tiles = document.querySelectorAll("#srtlist .tile");
   tiles[0].dispatchEvent(new MouseEvent("mousedown", {bubbles:true, button:0}));
+  const seen = () => $("#pgtab").textContent + " " + $("#pgscr").textContent.trim();
+  const v1 = seen();
   $("#srtbody").dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight", altKey:true, bubbles:true}));
+  const v2 = seen();
+  $("#srtbody").dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowDown", bubbles:true}));
+  out.push("ansicht=" + v1 + " → " + v2 + " → " + seen() + ", " + document.querySelectorAll("#srtlist .thumb .pg").length + " Vorschaubilder");
   const dirtyShown = $("#srtinfo").textContent.includes("Nicht gesichert");
   await SORT.save(false);
   out.push("ui=" + tiles.length + " Kacheln, " + (dirtyShown ? "ungesichert angezeigt" : "-") + " | " + fmt(await api("docOpen", {path:D})));
@@ -155,6 +160,7 @@ const expected = [
   'Vorlagen=Notizen.tns | Mathe=Funktionen (2).tns,Funktionen.tns | Physik=neu.tns | Ordner=x.tns',
   'self-move blockiert', 'ausserhalb blockiert', 'ungültiger Name blockiert',
   'sort1=Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]', 'veraltet blockiert', 'kaputt erkannt',
+  'ansicht=1.1 Epsilon → 1.2 Epsilon → 2.1 Gamma, 5 Vorschaubilder',
   'ui=5 Kacheln, ungesichert angezeigt | Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]',
   'kopie=Sortieren (sortiert).tns,Sortieren.tns', 'sicherungen=3 sortierer=true'
 ];

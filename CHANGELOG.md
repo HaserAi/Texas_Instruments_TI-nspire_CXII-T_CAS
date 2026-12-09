@@ -1,5 +1,24 @@
 # Änderungen
 
+## 1.5.0 – 9. Dezember 2026
+
+### Neu: Dokumentansicht
+- **Seiten sortieren** heißt jetzt **Dokument ansehen**: links Vorschaubilder aller Seiten, rechts die gewählte
+  Seite groß im Rechnerrahmen – aufgebaut wie in der TI-Nspire-Software.
+- Gezeigt werden Notes (fett, kursiv, Überschriften, Mathe-Felder mit Brüchen, Potenzen, Wurzeln, Matrizen, Bilder),
+  Calculator, Graphs (Fenster, Achsen, gezeichnete Funktionen, Hintergrundbild), Lists & Spreadsheet,
+  Python, TI-Basic, Lua-Skripte und geteilte Seiten. Andere Apps erscheinen mit ihrem Namen.
+- Blättern mit den Pfeiltasten, Bild↑/↓, Pos1/Ende und den Pfeilen im Rechnerrahmen. Zoom unten rechts.
+- Ordnen, Verschieben, Entfernen und Sichern funktionieren wie bisher. Bearbeiten der Inhalte folgt in 1.6.
+
+### Schneller
+- Große Ordner öffnen fast dreimal so schnell (1000 Dateien: 282 ms → 66 ms), Liste und Ordnerbaum werden
+  nur neu gezeichnet, wo sich etwas geändert hat.
+- Rückkehr ins Fenster liest Rechnerordner nicht mehr jedes Mal neu ein.
+- `.tns`-Dateien werden in einem eigenen Thread gelesen und gesichert – die Oberfläche bleibt dabei bedienbar.
+- Neuer Schalter **Ansicht → Durchsichtige Effekte**. Unter Windows ohne Grafikbeschleunigung ist er von Anfang an aus.
+- `npm run perf` misst Start, Ordner, Scrollen, Auswahl und Dokumente gegen feste Ziele.
+
 ## 1.4.0 – 9. Dezember 2026
 
 ### Neu: Updates in der App

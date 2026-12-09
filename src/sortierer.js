@@ -1,6 +1,8 @@
-/* ---------- Seitensortierer: Seiten und Probleme eines .tns-Dokuments ordnen ----------
-   Nutzt die Hilfen aus index.html ($, el, esc, api, toast, error, dialog, kl, S, IS_MAC, load, updateToolbar).
-   Gespeichert wird erst mit „Sichern“; vorher legt die App eine Sicherung des Originals an. */
+/* ---------- Dokumentansicht: Seiten ansehen, Seiten und Probleme eines .tns-Dokuments ordnen ----------
+   Links der Seitenbaum mit Vorschaubildern (wie in der TI-Nspire Software), rechts die gewählte Seite in
+   Rechnergröße. Nutzt die Hilfen aus index.html ($, el, esc, api, toast, error, dialog, kl, S, IS_MAC, load,
+   updateToolbar) und PAGE aus seite.js. Gespeichert wird erst mit „Sichern“; vorher legt die App eine Sicherung
+   des Originals an. */
 'use strict';
 const SORT = (() => {
   const view = $('#sorter'), body = $('#srtbody'), list = $('#srtlist'), info = $('#srtinfo');
@@ -12,6 +14,9 @@ const SORT = (() => {
   };
   const APP_NAME = { PythonShell: 'Python-Shell', ScriptApp: 'Widget', Leer: 'Leere Seite' };
   const appName = a => APP_NAME[a] || a;
+  const pv = { stage: $('#pgstage'), dev: $('#pgdev'), scr: $('#pgscr'), tab: $('#pgtab'), doc: $('#pgdoc'), app: $('#pgapp'), pos: $('#pgpos'), zoom: $('#pgzoom') };
+  let images = {}, cur = null, shown = null;
+  const thumbs = new Map();                           // Seiten-ID → fertiges Vorschaubild
 
   let open = false, doc = null, probs = [], sel = new Set(), anchor = null, hist = [], pos = -1, saved = '', busy = false;
   let drag = null, nextId = 1;
@@ -21,8 +26,9 @@ const SORT = (() => {
   function fromDoc(d){
     doc = d;
     probs = d.problems.map((p, i) => ({ id: nextId++, name: /^Problem \d+$/.test(p.name) ? '' : p.name, orig: i,
-      pages: p.pages.map((g, j) => ({ id: i + ':' + j, src: [i, j], apps: g.apps, text: g.text })) }));
-    sel.clear(); anchor = null;
+      pages: p.pages.map((g, j) => ({ id: i + ':' + j, src: [i, j], apps: g.apps, text: g.text, content: g.content })) }));
+    images = d.images || {}; thumbs.clear(); shown = null;
+    sel.clear(); anchor = null; cur = probs[0] && probs[0].pages[0] ? probs[0].pages[0].id : null;
     hist = []; pos = -1; snapshot(); saved = planKey();
   }
   const plan = () => probs.filter(p => p.pages.length).map(p => ({ name: p.name.trim(), pages: p.pages.map(g => g.src) }));
@@ -62,7 +68,7 @@ const SORT = (() => {
     if (open && !await askSave()) return;
     setBusy('Lese das Dokument …');
     open = true; document.body.classList.add('srt'); view.hidden = false; updateToolbar();
-    list.replaceChildren(); $('#srttitle').textContent = base(path); $('#srtwhere').textContent = '';
+    list.replaceChildren(); pv.scr.replaceChildren(); $('#srttitle').textContent = base(path); $('#srtwhere').textContent = '';
     try {
       const d = await api('docOpen', { path });
       allPagesEver = [];
@@ -78,7 +84,7 @@ const SORT = (() => {
     if (!open || busy) return;
     if (!await askSave()) return;
     if (doc) api('docClose', { token: doc.token }).catch(() => {});
-    open = false; doc = null; probs = []; hideView(); load(true);
+    open = false; doc = null; probs = []; images = {}; thumbs.clear(); pv.scr.replaceChildren(); shown = null; hideView(); load(true);
   }
   // true: weiter (gesichert oder verworfen), false: abbrechen
   async function askSave(){
@@ -115,6 +121,12 @@ const SORT = (() => {
 
   /* ---------- Anzeige ---------- */
   function badge(a){ const [g, c] = APPS[a] || [a.slice(0, 2), '#7a7f87']; return `<span class="app" style="background:${c}" title="${esc(appName(a))}">${esc(g)}</span>`; }
+  window.appBadge = badge;
+  function thumb(g){
+    let t = thumbs.get(g.id);
+    if (!t) { t = el('div', 'thumb'); t.appendChild(PAGE.render(g.content, images, true)); thumbs.set(g.id, t); }
+    return t;
+  }
   function render(){
     if (!doc) return;
     $('#srttitle').textContent = doc.name;
@@ -126,18 +138,18 @@ const SORT = (() => {
       const b = baseOf(p);
       sec.innerHTML = `<div class="phd" draggable="true" title="Ziehen, um das Problem zu verschieben"><span class="grip">⋮⋮</span>
         <span class="pname" title="Klicken zum Umbenennen">${esc(p.name || 'Problem ' + (pi + 1))}</span>
-        <span class="pcount">${plural(p.pages.length, 'Seite', 'Seiten')}</span>
-        <button class="pdel" title="Problem mit allen Seiten entfernen">Problem entfernen</button></div><div class="pgrid"></div>`;
+        <span class="pcount">${p.pages.length}</span>
+        <button class="pdel" title="Problem mit allen Seiten entfernen" aria-label="Problem entfernen">×</button></div><div class="pgrid"></div>`;
       const grid = sec.querySelector('.pgrid');
       if (!p.pages.length) grid.appendChild(el('div', 'pempty', 'Seiten hierher ziehen'));
       p.pages.forEach((g, gi) => {
-        const t = el('div', 'tile' + (sel.has(g.id) ? ' sel' : ''));
+        const t = el('div', 'tile' + (sel.has(g.id) ? ' sel' : '') + (g.id === cur ? ' cur' : ''));
         t.draggable = true; t.dataset.id = g.id; t.tabIndex = -1;
         const guest = g.src[0] !== b;
         const moved = g.src[0] !== pi || g.src[1] !== gi;
         t.title = `Vorher Seite ${g.src[0] + 1}.${g.src[1] + 1}` + (guest ? `\nStammt aus ${origName(g.src[0])}: ihre Variablen bleiben dort.` : '');
-        t.innerHTML = `<div class="th">${g.apps.map(badge).join('')}<span>${esc(g.apps.map(appName).join(' + '))}</span></div>
-          <div class="tx">${esc(g.text || '')}</div>${guest ? '<span class="guest">⚠ Variablen</span>' : ''}<span class="tn${moved ? ' mv' : ''}">${pi + 1}.${gi + 1}</span>`;
+        t.innerHTML = `<div class="tf">${g.apps.map(badge).join('')}<span>${esc(g.apps.map(appName).join(' + '))}</span>${guest ? '<span class="guest">⚠ Variablen</span>' : ''}<span class="tn${moved ? ' mv' : ''}">${pi + 1}.${gi + 1}</span></div>`;
+        t.prepend(thumb(g));
         grid.appendChild(t);
       });
       list.appendChild(sec);
@@ -146,7 +158,42 @@ const SORT = (() => {
     list.appendChild(zone);
     body.scrollTop = keepScroll;
     renderInfo();
+    showPage();
   }
+
+  /* ---------- Große Seitenansicht ---------- */
+  function showPage(){
+    if (!pageById(cur)) { const first = allPages()[0]; cur = first ? first.id : null; }
+    list.querySelectorAll('.tile.cur').forEach(t => t.classList.toggle('cur', t.dataset.id === cur));
+    list.querySelector(`.tile[data-id="${cur}"]`)?.classList.add('cur');
+    const at = pageById(cur);
+    if (!at) { pv.scr.replaceChildren(); pv.tab.textContent = ''; pv.app.textContent = ''; pv.pos.textContent = 'Keine Seiten'; return; }
+    const pi = probs.indexOf(at.p), order = allPages();
+    pv.tab.textContent = `${pi + 1}.${at.i + 1}`;
+    pv.doc.textContent = doc.name.replace(/\.tns$/i, '');
+    pv.app.textContent = at.g.apps.map(appName).join(' + ');
+    pv.pos.textContent = `Seite ${order.indexOf(at.g) + 1} von ${order.length}` + (at.p.name ? ` · ${at.p.name}` : ` · Problem ${pi + 1}`);
+    $('#pgprev').disabled = order[0] === at.g; $('#pgnext').disabled = order[order.length - 1] === at.g;
+    if (shown !== at.g) { pv.scr.replaceChildren(PAGE.render(at.g.content, images, false)); shown = at.g; }
+  }
+  function goPage(dir){
+    const order = allPages().map(g => g.id), i = order.indexOf(cur) + dir;
+    if (i < 0 || i >= order.length) return;
+    cur = anchor = order[i]; sel = new Set([cur]); updateSel();
+    list.querySelector(`.tile[data-id="${cur}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+  // Seite an den Platz anpassen oder feste Vergrößerung (dann wird gerollt)
+  function fit(){
+    const z = pv.zoom.value;
+    let k = +z;
+    if (z === 'fit') { const r = pv.stage.getBoundingClientRect(); k = Math.max(.6, Math.min((r.width - 40) / PAGE.W, (r.height - 40) / (PAGE.H + 24))); }
+    pv.dev.style.zoom = k;
+    pv.stage.classList.toggle('fixed', z !== 'fit');
+  }
+  new ResizeObserver(fit).observe(pv.stage);
+  pv.zoom.addEventListener('change', () => { fit(); body.focus({ preventScroll: true }); });
+  $('#pgprev').addEventListener('click', () => goPage(-1));
+  $('#pgnext').addEventListener('click', () => goPage(1));
   function renderInfo(){
     const n = allPages().length, guests = probs.reduce((k, p) => { const b = baseOf(p); return k + p.pages.filter(g => g.src[0] !== b).length; }, 0);
     const parts = [`${plural(probs.filter(p => p.pages.length).length, 'Problem', 'Probleme')} · ${plural(n, 'Seite', 'Seiten')}`];
@@ -159,8 +206,11 @@ const SORT = (() => {
     setBusy(busy ? $('#srtbusy span').textContent : '');
   }
   function updateSel(){
+    if (anchor && sel.has(anchor)) cur = anchor;
+    else if (sel.size === 1) cur = [...sel][0];
     list.querySelectorAll('.tile').forEach(t => t.classList.toggle('sel', sel.has(t.dataset.id)));
     renderInfo();
+    showPage();
   }
 
   /* ---------- Bearbeiten ---------- */
@@ -326,7 +376,7 @@ const SORT = (() => {
       const p = probs.find(x => x.id === +sec.dataset.pid);
       const t = e.target.closest('.tile');
       if (t) {
-        const i = p.pages.findIndex(g => g.id === t.dataset.id), r = t.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+        const i = p.pages.findIndex(g => g.id === t.dataset.id), r = t.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
         return { pid: p.id, idx: i + (after ? 1 : 0), mark: t, cls: after ? 'ins-after' : 'ins-before' };
       }
       // Freie Fläche im Problem: hinter die nächstgelegene Kachel davor (oder ans Ende)
@@ -334,7 +384,7 @@ const SORT = (() => {
       let idx = p.pages.length;
       for (let i = 0; i < tiles.length; i++) {
         const r = tiles[i].getBoundingClientRect();
-        if (e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2)) { idx = i; break; }
+        if (e.clientY < r.top + r.height / 2) { idx = i; break; }
       }
       return { pid: p.id, idx, mark: idx < tiles.length ? tiles[idx] : tiles[tiles.length - 1] || sec.querySelector('.pgrid'), cls: idx < tiles.length ? 'ins-before' : tiles.length ? 'ins-after' : 'drop' };
     }
@@ -373,22 +423,18 @@ const SORT = (() => {
     if (busy) return;
     if (k === 'Escape') { handled(); if (openMenu) return closeMenu(); if (sel.size) { sel.clear(); return updateSel(); } return hide(); }
     if ((k === 'Backspace' || k === 'Delete') && sel.size) { handled(); return removePages(allPages().filter(g => sel.has(g.id)).map(g => g.id)); }
+    if (k === 'PageUp' || k === 'PageDown') { handled(); return goPage(k === 'PageUp' ? -1 : 1); }
     if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowUp')) { handled(); return nudge(-1); }
     if (e.altKey && (k === 'ArrowRight' || k === 'ArrowDown')) { handled(); return nudge(1); }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) {
       handled();
       const order = allPages().map(g => g.id); if (!order.length) return;
       let i = anchor && order.includes(anchor) ? order.indexOf(anchor) : -1;
-      if (k === 'ArrowLeft') i = Math.max(0, i - 1);
-      else if (k === 'ArrowRight') i = Math.min(order.length - 1, i + 1);
+      // Die Seiten stehen untereinander: ↑/← zurück, ↓/→ weiter
+      if (k === 'ArrowLeft' || k === 'ArrowUp') i = Math.max(0, i - 1);
+      else if (k === 'ArrowRight' || k === 'ArrowDown') i = Math.min(order.length - 1, i + 1);
       else if (k === 'Home') i = 0;
-      else if (k === 'End') i = order.length - 1;
-      else {
-        // ↑/↓: erste Seite im vorigen/nächsten Problem
-        const cur = i >= 0 ? probs.indexOf(pageById(order[i]).p) : -1, step = k === 'ArrowUp' ? -1 : 1;
-        for (let j = cur + step; j >= 0 && j < probs.length; j += step) if (probs[j].pages.length) { i = order.indexOf(probs[j].pages[0].id); break; }
-        if (i < 0) i = 0;
-      }
+      else i = order.length - 1;
       const id = order[i];
       if (e.shiftKey) sel.add(id); else sel = new Set([id]);
       anchor = id; updateSel();

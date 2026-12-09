@@ -114,7 +114,7 @@ body:not(.mac) #side{margin-top:6px}
 body.mac .dragbar{height:46px}   /* Platz für die Ampelknöpfe */
 #split{cursor:col-resize}
 #tree{flex:1;overflow:auto;padding:0 8px 8px}
-.node{display:flex;align-items:center;gap:6px;height:28px;padding-right:8px;white-space:nowrap;border-radius:8px}
+.node{display:flex;align-items:center;gap:6px;height:28px;padding-right:8px;white-space:nowrap;border-radius:8px;content-visibility:auto;contain-intrinsic-size:auto 28px}
 .node svg.ic{color:var(--accent)}
 .node:hover{background:var(--fill)}
 .node.cur{background:var(--fill2);font-weight:600}
@@ -142,7 +142,7 @@ body.mac .dragbar{height:46px}   /* Platz für die Ampelknöpfe */
 #lhdr .num,.row .num{text-align:right}
 .arrow{font-size:8px;margin-left:5px}
 #rows{padding:4px 8px 0}
-.row{height:26px;align-items:center;border-radius:7px}
+.row{height:26px;align-items:center;border-radius:7px;content-visibility:auto;contain-intrinsic-size:auto 26px}
 .row:nth-child(even){background:var(--stripe)}
 .row .c{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .row .c.name{display:flex;align-items:center;gap:7px;color:var(--text)}
@@ -338,37 +338,109 @@ body.mac #sortpane .phdr{padding-left:78px}
 #sorthdr .btn:disabled{opacity:.4}
 @media (max-width:1000px){#sorthdr .wide{display:none}#srtwhere{display:none}}
 @media (max-width:860px){#srtbackups{display:none}}
-#srtbody{flex:1;overflow:auto;padding:4px 16px 24px;outline:none}
-.prb{margin:8px 0 2px;padding:4px 6px 8px;border-radius:14px;position:relative}
+#srtmain{flex:1;display:flex;min-height:0}
+#srtbody{width:262px;flex:none;overflow:auto;padding:2px 10px 24px;outline:none;border-right:.5px solid var(--sep)}
+.prb{margin:6px 0 2px;padding:2px 2px 6px;border-radius:12px;position:relative}
 .prb.dragging{opacity:.4}
 .prb.ins-before{box-shadow:0 -3px 0 var(--accent)}
 .prb.ins-after{box-shadow:0 3px 0 var(--accent)}
-.phd{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px;border-bottom:.5px solid var(--sep);margin-bottom:6px}
-.grip{cursor:grab;color:var(--faint);font-size:13px;letter-spacing:-3px;padding:0 4px 0 0}
-.pname{font-weight:700;font-size:13.5px;padding:2px 7px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.phd{display:flex;align-items:center;gap:6px;height:30px;padding:0 2px;margin-bottom:4px}
+.grip{cursor:grab;color:var(--faint);font-size:13px;letter-spacing:-3px;padding:0 3px 0 0}
+.pname{font-weight:700;font-size:13px;padding:2px 6px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pname:hover{background:var(--fill)}
-.phd .pin{font-weight:700;font-size:13.5px;padding:2px 7px;border:0;border-radius:7px;outline:none;width:260px;background:var(--content);
+.phd .pin{font-weight:700;font-size:13px;padding:2px 6px;border:0;border-radius:7px;outline:none;flex:1;min-width:0;background:var(--content);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
-.pcount{color:var(--muted);font-size:11.5px;white-space:nowrap}
-.pdel{margin-left:auto;border:0;background:none;color:var(--muted);border-radius:7px;padding:2px 9px;font-size:12px}
+.pcount{color:var(--muted);font-size:11px;padding:0 6px;border-radius:999px;background:var(--fill);white-space:nowrap}
+.pdel{margin-left:auto;border:0;background:none;color:var(--muted);border-radius:7px;width:24px;height:22px;font-size:16px;line-height:1;flex:none}
 .pdel:hover{background:var(--fill);color:var(--danger)}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,152px);gap:14px;padding:4px 4px 2px;min-height:40px;border-radius:12px}
-.pempty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;height:80px;border:1.5px dashed var(--sep);border-radius:12px;color:var(--muted)}
+.pgrid{display:flex;flex-direction:column;gap:12px;padding:2px 2px 2px;min-height:40px;border-radius:12px}
+.pempty{display:flex;align-items:center;justify-content:center;height:70px;border:1.5px dashed var(--sep);border-radius:12px;color:var(--muted)}
 .pgrid.drop .pempty{border-color:var(--accent);color:var(--accent)}
-.tile{position:relative;height:118px;display:flex;flex-direction:column;border-radius:11px;background:var(--content);
-  border:.5px solid var(--edge);box-shadow:var(--shadow)}
-.tile .th{display:flex;align-items:center;gap:4px;padding:5px 7px;font-size:11px;font-weight:600;border-bottom:.5px solid var(--sep);white-space:nowrap;overflow:hidden}
-.tile .th span:last-child{overflow:hidden;text-overflow:ellipsis;margin-left:2px}
-.tile .tx{flex:1;margin:5px 8px 18px;font-size:10.5px;line-height:1.35;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;word-break:break-word}
-.tile .tn{position:absolute;right:7px;bottom:4px;font-size:10.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.tile{position:relative;display:flex;flex-direction:column;border-radius:10px;background:var(--content);border:.5px solid var(--edge);box-shadow:var(--shadow);
+  content-visibility:auto;contain-intrinsic-size:auto 172px}
+.thumb{height:141px;overflow:hidden;border-radius:9.5px 9.5px 0 0;background:#fff;pointer-events:none}
+.thumb .pg{zoom:.6667}
+.tile .tf{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;font-size:11px;font-weight:600;border-top:.5px solid var(--sep);white-space:nowrap;overflow:hidden}
+.tile .tf>span:not(.app){overflow:hidden;text-overflow:ellipsis;margin-left:2px}
+.tile .tn{margin-left:auto;flex:none;font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .tile .tn.mv{color:var(--accent)}
-.tile .guest{position:absolute;left:8px;bottom:4px;font-size:10px;font-weight:600;color:var(--warn)}
+.tile .guest{flex:none;font-size:10px;font-weight:600;color:var(--warn)}
+.tile.cur{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent),var(--shadow)}
 .tile.sel{box-shadow:0 0 0 2.5px var(--accent),var(--shadow)}
 .tile.dragging{opacity:.35}
-.tile.ins-before::before,.tile.ins-after::after{content:'';position:absolute;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--accent)}
-.tile.ins-before::before{left:-9px}
-.tile.ins-after::after{right:-9px}
+.tile.ins-before::before,.tile.ins-after::after{content:'';position:absolute;left:6px;right:6px;height:3px;border-radius:2px;background:var(--accent)}
+.tile.ins-before::before{top:-8px}
+.tile.ins-after::after{bottom:-8px}
 .app{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:16px;padding:0 3px;border-radius:4px;color:#fff;font-size:9.5px;font-weight:700;flex:none}
+/* Große Seite wie auf dem Rechner */
+#srtview{flex:1;display:flex;flex-direction:column;min-width:0;background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 70%)}
+#pgstage{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:20px}
+#pgstage.fixed{overflow:auto;align-items:safe center;justify-content:safe center}
+#pgdev{flex:none;width:318px;border-radius:5px;overflow:hidden;background:#fff;box-shadow:0 0 0 .5px var(--rim),0 0 0 6px #101114,var(--shadow2);margin:6px}
+#pgtabs{display:flex;align-items:center;gap:3px;height:24px;padding:0 5px;background:#26272b;color:#f2f2f2;font:600 10.5px/1 -apple-system,"Segoe UI",sans-serif}
+#pgtabs button{border:0;background:none;color:#cfd2d8;font-size:8px;width:16px;height:18px;padding:0;border-radius:4px}
+#pgtabs button:hover:not(:disabled){background:rgba(255,255,255,.14)}
+#pgtabs button:disabled{opacity:.3}
+#pgtab{align-self:flex-end;height:20px;line-height:20px;padding:0 9px;border-radius:4px 4px 0 0;background:#fff;color:#111;font-variant-numeric:tabular-nums}
+#pgdoc{flex:1;min-width:0;text-align:center;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+#pgapp{color:#a5a9b1;font-weight:500;white-space:nowrap}
+#pgscr{width:318px;height:212px}
+#pgbar{flex:none;display:flex;align-items:center;gap:10px;height:32px;padding:0 14px;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden}
+#pgzoom{margin-left:4px;padding:2px 6px;border-radius:7px;border:.5px solid var(--edge);background:var(--fill)}
+@media (max-width:900px){#srtbody{width:236px}.thumb{height:127px}.thumb .pg{zoom:.6}}
+/* Inhalt einer Seite: immer hell wie der Bildschirm des Rechners */
+.pg{width:318px;height:212px;display:grid;overflow:hidden;background:#fff;color:#000;color-scheme:light;
+  font:11.5px/1.32 "TI-Nspire Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-user-select:text;user-select:text;cursor:auto}
+.pg.l1{grid-template:1fr/1fr}
+.pg.lh{grid-template-rows:1fr}
+.pg.lv{grid-template-columns:1fr}
+.pg.lg{grid-template-rows:1fr 1fr}
+.pg.lg .pp.tall{grid-row:span 2}
+.pp{min-width:0;min-height:0;overflow:hidden;position:relative}
+.pg.lh .pp+.pp{border-left:1.5px solid #7d8188}
+.pg.lv .pp+.pp{border-top:1.5px solid #7d8188}
+.pg.lg .pp{box-shadow:0 0 0 .75px #7d8188}
+.notes{padding:3px 5px;white-space:pre-wrap;overflow-wrap:break-word}
+.notes p{margin:0;min-height:1.32em}
+.notes p.title{font-size:1.12em;font-weight:700}
+.notes p.sub{font-weight:700}
+.notes img{display:block;max-width:100%;height:auto;margin:2px 0}
+.mbox{display:inline-block;padding:0 3px;margin:1px 0;border:1px solid #9aa0a8;border-radius:2px;background:#f2f4f7;white-space:nowrap;vertical-align:middle;line-height:1.25}
+.mout{color:#1c5fb0}
+.pg sup,.pg sub{font-size:.72em;line-height:0}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.92em;line-height:1.1}
+.fr>span:first-child{border-bottom:1px solid currentColor;padding:0 2px}
+.sq>span{border-top:1px solid currentColor;padding:0 1px}
+.sq .ix{margin-right:-2px}
+.mat{display:inline-grid;column-gap:6px;vertical-align:middle;padding:0 3px;border-left:1px solid;border-right:1px solid;border-radius:2px;font-size:.92em}
+.calc{height:100%;overflow:hidden}
+.cl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:2px 5px;border-bottom:1px solid #d9dce1}
+.co{margin-left:auto;text-align:right}
+.code{height:100%;display:flex;flex-direction:column}
+.code .ch{display:flex;justify-content:space-between;gap:8px;padding:2px 5px;background:#e8edf4;border-bottom:1px solid #c4ccd7;font-weight:600;font-size:10.5px;white-space:nowrap;overflow:hidden}
+.code .ch span{color:#5b6573;font-weight:500}
+.code pre{flex:1;margin:0;padding:3px 5px;font:9.5px/1.38 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:hidden}
+#pgscr .code pre{overflow:auto}
+.k-k{color:#0b4fb3;font-weight:600}.k-s{color:#a3271f}.k-n{color:#0d7a4e}.k-c{color:#767b84;font-style:italic}
+.code .none{padding:8px;color:#777}
+.tbl{border-collapse:collapse;table-layout:fixed;font-size:10px}
+.gr .fn{fill:none;stroke-width:1.6;stroke-linejoin:round}
+.tbl th,.tbl td{border:1px solid #cfd2d7;padding:0 3px;height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl thead th{background:#e9ebee;font-weight:600;text-align:left;height:auto;line-height:1.15}
+.tbl thead th small{display:block;font-weight:400;color:#333}
+.tbl tbody th{width:22px;background:#e9ebee;font-weight:400;text-align:right}
+.tbl thead th:first-child{width:22px}
+.tbl td{text-align:right}
+.tbl td.s{text-align:left}
+#pgscr .pp:has(.tbl){overflow:auto}
+.graph{position:relative;height:100%}
+.gr{position:absolute;inset:0;width:100%;height:100%}
+.gr .ax{stroke:#222;stroke-width:1}
+.gr text{font-size:9px;fill:#333}
+.fns{position:absolute;left:4px;top:3px;font-size:10px;color:#1c5fb0}
+.lbl{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center}
+.lbl .app{zoom:1.5;margin-bottom:3px}
+.lbl small{color:#6b7078}
 #srtnewzone{margin:14px 6px 0;height:52px;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px dashed var(--sep);border-radius:14px;color:var(--muted)}
 #srtnewzone:hover{background:var(--fill);color:var(--text)}
 #srtnewzone.drop{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -384,6 +456,10 @@ body.mac #sortpane .phdr{padding-left:78px}
   .glass,.menu,.dlg,.pick,#toast,#lhdr{background:var(--content);-webkit-backdrop-filter:none;backdrop-filter:none}
   #side,#tools{background:var(--win)}
 }
+/* Ohne durchsichtige Effekte (abschaltbar unter „Darstellung“, unter Windows ohne Grafikbeschleunigung automatisch) */
+body.plain,body.mac.plain{background:var(--win)}
+body.plain :is(.glass,.menu,.dlg,.pick,#toast,#tip,#lhdr,#upd){background:var(--content);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.plain :is(#side,#tools){background:var(--win)}
 @media (prefers-reduced-motion:reduce){*{animation-duration:0s !important;transition:none !important}}
 </style>
 </head>
@@ -402,7 +478,7 @@ body.mac #sortpane .phdr{padding-left:78px}
   <div class="cap glass"><button class="tb" data-cmd="newFolder" data-tip="Legt hier einen neuen Ordner an" data-key="⇧⌘N" aria-label="Neuer Ordner"><svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button><button class="tb" data-cmd="rename" data-tip="Gibt der Auswahl einen neuen Namen" data-key="F2" aria-label="Umbenennen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L15.6 5.2a2.1 2.1 0 0 1 3 3L8.4 18.8zM13.8 7l3.2 3.2"/></svg></button><button class="tb" data-cmd="trash" data-tip="Legt die Auswahl in den Papierkorb. Auf dem Rechner wird sie endgültig gelöscht." data-key="⌘⌫" aria-label="Löschen"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M10 4h4M6.5 7l.9 11.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8L17.5 7M10 11v5M14 11v5"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="cut" data-tip="Merkt die Auswahl zum Verschieben" data-key="⌘X" aria-label="Ausschneiden"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="2.6"/><circle cx="17" cy="17.5" r="2.6"/><path d="M8.6 15.4L17 4M15.4 15.4L7 4"/></svg></button><button class="tb" data-cmd="copy" data-tip="Merkt die Auswahl zum Kopieren" data-key="⌘C" aria-label="Kopieren"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 6V6a2.5 2.5 0 0 0-2.5-2h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6 15"/></svg></button><button class="tb" data-cmd="paste" data-tip="Fügt das Gemerkte in diesen Ordner ein" data-key="⌘V" aria-label="Einfügen"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.5"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="import" data-tip="Holt Dateien vom Computer in diesen Ordner" data-key="⌘I" aria-label="Importieren"><svg viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></button><button class="tb" data-cmd="export" data-tip="Speichert eine Kopie der Auswahl an einem anderen Ort" data-key="⌘E" aria-label="Exportieren"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
-  <div class="cap glass"><button class="tb" data-cmd="sortPages" data-tip="Seiten und Probleme eines Dokuments neu ordnen, verschieben oder entfernen" data-key="⌘P" aria-label="Seiten sortieren"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="6.5" rx="1.6"/><path d="M14 16.8h6.5M17.3 13.6l3.2 3.2-3.2 3.2"/></svg></button></div>
+  <div class="cap glass"><button class="tb" data-cmd="sortPages" data-tip="Dokument öffnen: Seiten ansehen, ordnen, verschieben oder entfernen" data-key="⌘P" aria-label="Dokument ansehen"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="6.5" rx="1.6"/><path d="M14 16.8h6.5M17.3 13.6l3.2 3.2-3.2 3.2"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="refresh" data-tip="Liest den Ordner neu ein" data-key="⌘R" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M18.5 3.8v4h-4"/></svg></button><button class="tb" data-cmd="chooseRoot" data-tip="Welcher Ordner links unter „Computer“ erscheint" data-key="⌘O" aria-label="Arbeitsordner wählen"><svg viewBox="0 0 24 24"><path d="M3 17V7.5a2 2 0 0 1 2-2h4l2 2h6.5a2 2 0 0 1 2 2V11M3 17l2.6-5.4a1 1 0 0 1 .9-.6H20a1 1 0 0 1 .9 1.4L18.6 17a2.5 2.5 0 0 1-2.3 2H5a2 2 0 0 1-2-2z"/></svg></button></div>
 </div>
 
@@ -462,7 +538,7 @@ body.mac #sortpane .phdr{padding-left:78px}
   <div class="pane" id="sortpane">
     <div class="phdr dragbar" id="sorthdr">
       <button class="btn" id="srtback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button>
-      <span id="srttitle">Seiten sortieren</span><span id="srtwhere"></span><span class="grow"></span>
+      <span id="srttitle">Dokument</span><span id="srtwhere"></span><span class="grow"></span>
       <div class="cap glass"><button class="tb" id="srtundo" data-need="undo" title="Widerrufen" aria-label="Widerrufen"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="tb" id="srtredo" data-need="redo" title="Wiederholen" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></div>
       <button class="btn" id="srtnew" title="Neues Problem anlegen (mit der Auswahl, falls Seiten ausgewählt sind)">+ Problem</button>
       <button class="btn" id="srtdel" data-need="sel" title="Ausgewählte Seiten entfernen">Entfernen</button>
@@ -470,7 +546,13 @@ body.mac #sortpane .phdr{padding-left:78px}
       <button class="btn" id="srtcopy" title="Als neue Datei daneben sichern, das Original bleibt">Als Kopie<span class="wide"> sichern</span></button>
       <button class="btn pri" id="srtsave" data-need="save" title="Neue Reihenfolge sichern">Sichern</button>
     </div>
-    <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
+    <div id="srtmain">
+      <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
+      <div id="srtview">
+        <div id="pgstage"><div id="pgdev"><div id="pgtabs"><button id="pgprev" title="Vorige Seite (Bild ↑)" aria-label="Vorige Seite">◀</button><span id="pgtab"></span><button id="pgnext" title="Nächste Seite (Bild ↓)" aria-label="Nächste Seite">▶</button><span id="pgdoc"></span><span id="pgapp"></span></div><div id="pgscr"></div></div></div>
+        <div id="pgbar"><span id="pgpos"></span><span class="grow"></span><label>Zoom <select id="pgzoom"><option value="fit">Anpassen</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option><option value="3">300 %</option></select></label></div>
+      </div>
+    </div>
     <div id="srtinfo"></div>
     <div id="srtbusy" hidden><i class="spin"></i><span></span></div>
   </div>
@@ -546,16 +628,17 @@ const calcReady = () => S.calc.state === 'ready' && !!S.calc.root;
 const sortCmd = (key, label) => ({ label: () => (S.sort.key === key ? '✓ ' : '') + label, run: () => setSort(key) });
 const themeCmd = (theme, label) => ({ label: () => (S.theme === theme ? '✓ ' : '') + label, run: () => appearance(theme), on:() => ELECTRON });
 // Gewähltes Erscheinungsbild laden
-async function appearance(theme){
+async function appearance(theme, effects){
   if (!ELECTRON) return;
-  const a = await api('appearance', {theme});
-  S.theme = a.theme;
+  const a = await api('appearance', {theme, effects});
+  S.theme = a.theme; S.effects = a.effects !== false;
+  document.body.classList.toggle('plain', !S.effects);
 }
 const C = {
   back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
   up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== rootOf(S.cwd).path},
   open:      {label:'Öffnen', key:'↩', run:openSel, on:hasSel},
-  sortPages: {label:'Seiten sortieren …', key:'⌘P', run:() => SORT.show(selItems()[0].path), on:() => S.sel.size === 1 && isTns(selItems()[0])},
+  sortPages: {label:'Dokument ansehen …', key:'⌘P', run:() => SORT.show(selItems()[0].path), on:() => S.sel.size === 1 && isTns(selItems()[0])},
   docSave:   {label:'Sichern', key:'⌘S', run:() => SORT.save(false), on:() => SORT.canSave()},
   docSaveCopy:{label:'Als Kopie sichern', key:'⇧⌘S', run:() => SORT.save(true), on:() => SORT.canCopy()},
   docBackups:{label:'Sicherungen zeigen', run:() => api('docBackups'), on:() => ELECTRON},
@@ -585,6 +668,7 @@ const C = {
   themeAuto: themeCmd('system', 'Erscheinungsbild: Automatisch'),
   themeLight:themeCmd('light', 'Erscheinungsbild: Hell'),
   themeDark: themeCmd('dark', 'Erscheinungsbild: Dunkel'),
+  effects:   {label:() => (S.effects !== false ? '✓ ' : '') + 'Durchsichtige Effekte', run:() => appearance(undefined, S.effects === false), on:() => ELECTRON},
   shortcuts: {label:'Tastenkürzel', run:showShortcuts},
   checkUpdates: {label:'Nach Updates suchen …', run:() => { toast('Suche nach Updates …'); return api('checkUpdates'); }, on:() => ELECTRON},
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
@@ -592,12 +676,12 @@ const C = {
 const MENUS = {
   'Datei':      ['newFolder','import','export','-','open','sortPages','reveal','-','docSave','docSaveCopy','docBackups','-','chooseRoot'],
   'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
-  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','-','back','up'],
+  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','effects','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
   'Hilfe':      ['shortcuts','checkUpdates','about']
 };
 // In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
-const ALWAYS = ['shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark'];
+const ALWAYS = ['shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark','effects'];
 const CTL_IDS = ['control','calcInfo','calcReconnect', ...ALWAYS];
 const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll', ...ALWAYS];
 const isTns = it => it && !it.dir && ext(it.name) === 'tns';
@@ -622,17 +706,25 @@ async function init(){
   await load();
 }
 
-async function load(keepSel){
+// mode: leer = alles neu einlesen (nach Änderungen, ⌘R) · 'nav' = anderer Ordner, der Baum bleibt zwischengespeichert ·
+// 'soft' = Fenster wieder aktiv: nur Ordner am Computer neu lesen (der Rechner hängt am langsamen USB) und
+// nichts neu zeichnen, wenn sich nichts geändert hat
+const listSig = l => l.map(i => i.path + '|' + i.size + '|' + i.mtime + '|' + i.count).join('\n');
+const treeSort = l => l.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'}));
+async function load(keepSel, mode){
+  if (isCalcPath(S.cwd) && !calcReady()) S.cwd = S.root.path;
+  const before = mode === 'soft' ? listSig(S.items) : null;
   try { S.items = await api('list', {path:S.cwd}); }
   catch (e) {
     if (S.cwd !== S.root.path) { S.cwd = S.root.path; return load(); }
     S.items = []; error(e);
   }
-  if (isCalcPath(S.cwd) && !calcReady()) S.cwd = S.root.path;
   if (keepSel) { const ex = new Set(S.items.map(i => i.path)); for (const p of [...S.sel]) if (!ex.has(p)) S.sel.delete(p); }
   else S.sel.clear();
-  S.tree.clear();
-  renderList(); renderCrumbs(); renderStatus(); updateToolbar();
+  if (!mode) S.tree.clear();
+  else if (mode === 'soft') for (const k of [...S.tree.keys()]) if (!isCalcPath(k)) S.tree.delete(k);
+  S.tree.set(S.cwd, treeSort(S.items.slice()));
+  if (mode !== 'soft' || listSig(S.items) !== before) { renderList(); renderCrumbs(); renderStatus(); updateToolbar(); }
   await renderTree();
 }
 
@@ -662,18 +754,33 @@ function cmp(a, b){
   return r * S.sort.dir;
 }
 
+// Zeilen bleiben erhalten, solange sich der Eintrag nicht ändert: neu sortieren, filtern oder auswählen baut nichts neu
+let rowCache = new Map();
 function renderList(){
   const f = S.filter.toLowerCase();
   S.vis = S.items.filter(i => !f || i.name.toLowerCase().includes(f)).sort(cmp);
   const cut = S.clip && S.clip.mode === 'cut' ? new Set(S.clip.paths) : null;
-  $('#rows').replaceChildren(...S.vis.map(it => {
-    const [tn, ic] = typeOf(it);
-    const r = el('div', 'row grid' + (S.sel.has(it.path) ? ' sel' : '') + (cut && cut.has(it.path) ? ' cut' : ''));
-    r.dataset.path = it.path; r.draggable = true;
-    r.innerHTML = `<div class="c name">${ICON[ic]}<span class="nm">${esc(it.name)}</span></div><div class="c">${esc(tn)}</div>`
-      + `<div class="c num">${it.dir ? (it.count == null ? '' : plural(it.count, 'Objekt', 'Objekte')) : fmtSize(it.size)}</div><div class="c">${fmtDate(it.mtime)}</div>`;
-    return r;
-  }));
+  const next = new Map(), frag = document.createDocumentFragment();
+  for (const it of S.items) {
+    const key = it.name + '|' + it.dir + '|' + it.size + '|' + it.mtime + '|' + it.count;
+    let c = rowCache.get(it.path);
+    if (!c || c.key !== key) {
+      const [tn, ic] = typeOf(it);
+      const r = el('div', 'row grid');
+      r.dataset.path = it.path; r.draggable = true;
+      r.innerHTML = `<div class="c name">${ICON[ic]}<span class="nm">${esc(it.name)}</span></div><div class="c">${esc(tn)}</div>`
+        + `<div class="c num">${it.dir ? (it.count == null ? '' : plural(it.count, 'Objekt', 'Objekte')) : fmtSize(it.size)}</div><div class="c">${fmtDate(it.mtime)}</div>`;
+      c = { key, el: r };
+    }
+    next.set(it.path, c);
+  }
+  rowCache = next;
+  for (const it of S.vis) {
+    const r = next.get(it.path).el;
+    r.classList.toggle('sel', S.sel.has(it.path)); r.classList.toggle('cut', !!(cut && cut.has(it.path)));
+    frag.appendChild(r);
+  }
+  $('#rows').replaceChildren(frag);
   const empty = $('#empty');
   empty.hidden = S.vis.length > 0;
   empty.textContent = S.filter ? `Keine Treffer für „${S.filter}“.` : 'Dieser Ordner ist leer. Ziehe Dateien hierher oder verwende „Importieren“.';
@@ -730,48 +837,43 @@ function renderCrumbs(){
   for (const part of rel) { p += '/' + part; add(p, part, ICON.folder); }
 }
 
+// Gleichzeitige Anfragen für denselben Ordner teilen sich eine Antwort
+const treeLoading = new Map();
 async function children(path){
-  if (!S.tree.has(path)) {
-    let l = [];
-    try { l = await api('list', {path}); } catch (e) {}
-    S.tree.set(path, l.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'})));
-  }
-  return S.tree.get(path);
+  if (S.tree.has(path)) return S.tree.get(path);
+  if (!treeLoading.has(path)) treeLoading.set(path, api('list', {path}).catch(() => []).then(l => { treeLoading.delete(path); S.tree.set(path, treeSort(l)); return S.tree.get(path); }));
+  return treeLoading.get(path);
 }
 
 let treeGen = 0;
+// Der Baum wird als ein HTML-Text gebaut und in einem Schritt eingesetzt; aufgeklappte Unterordner werden gleichzeitig gelesen
 async function renderTree(){
   const gen = ++treeGen;
-  const frag = document.createDocumentFragment();
+  const out = [];
   async function add(path, name, depth, hasSub, isRoot){
     const open = S.expanded.has(path) && hasSub;
-    const n = el('div', 'node' + (path === S.cwd ? ' cur' : ''));
-    n.dataset.path = path; n.style.paddingLeft = (4 + depth * 14) + 'px';
-    n.innerHTML = `<span class="tw${open ? ' open' : ''}">${hasSub ? '<span>›</span>' : ''}</span>${isRoot ? rootIcon(path) : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span>`;
-    frag.appendChild(n);
+    out.push(`<div class="node${path === S.cwd ? ' cur' : ''}" data-path="${esc(path)}" style="padding-left:${4 + depth * 14}px"><span class="tw${open ? ' open' : ''}">${hasSub ? '<span>›</span>' : ''}</span>${isRoot ? rootIcon(path) : (open || path === S.cwd ? ICON.folderOpen : ICON.folder)}<span class="nm">${esc(name)}</span></div>`);
     if (!open) return;
     const kids = await children(path);
+    kids.forEach(c => { if (c.dir && S.expanded.has(c.path)) children(c.path); });
+    const pad = 4 + (depth + 1) * 14;
     for (const c of kids) {
       if (c.dir) await add(c.path, c.name, depth + 1, c.count == null || c.count > 0, false);
-      else {
-        const f = el('div', 'node file' + (S.sel.has(c.path) ? ' picked' : ''), `<span class="tw"></span>${ICON[typeOf(c)[1]]}<span class="nm">${esc(c.name)}</span>`);
-        f.dataset.path = c.path; f.title = c.name; f.style.paddingLeft = (4 + (depth + 1) * 14) + 'px';
-        frag.appendChild(f);
-      }
+      else out.push(`<div class="node file${S.sel.has(c.path) ? ' picked' : ''}" data-path="${esc(c.path)}" title="${esc(c.name)}" style="padding-left:${pad}px"><span class="tw"></span>${ICON[typeOf(c)[1]]}<span class="nm">${esc(c.name)}</span></div>`);
     }
-    if (!kids.length) { const none = el('div', 'tnone', 'leer'); none.style.paddingLeft = (22 + (depth + 1) * 14) + 'px'; frag.appendChild(none); }
+    if (!kids.length) out.push(`<div class="tnone" style="padding-left:${18 + pad}px">leer</div>`);
   }
-  frag.appendChild(el('div', 'tsec', 'Computer'));
+  out.push('<div class="tsec">Computer</div>');
   await add(S.root.path, S.root.name, 0, true, true);
   if (ELECTRON || !NATIVE) {
-    frag.appendChild(el('div', 'tsec', 'Rechner'));
+    out.push('<div class="tsec">Rechner</div>');
     const st = S.calc.state;
     if (st === 'ready') await add(S.calc.root.path, S.calc.root.name, 0, true, true);
-    else if (st === 'connecting') frag.appendChild(el('div', 'tinfo', '<span class="spin"></span>Verbinde mit dem Rechner …'));
-    else if (st === 'error') frag.appendChild(el('div', 'tinfo err', esc(S.calc.message || 'Verbindung fehlgeschlagen.') + '<br><a data-act="reconnect">Erneut versuchen</a>'));
-    else frag.appendChild(el('div', 'tinfo', 'Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II per USB an und schalte ihn ein.'));
+    else if (st === 'connecting') out.push('<div class="tinfo"><span class="spin"></span>Verbinde mit dem Rechner …</div>');
+    else if (st === 'error') out.push('<div class="tinfo err">' + esc(S.calc.message || 'Verbindung fehlgeschlagen.') + '<br><a data-act="reconnect">Erneut versuchen</a></div>');
+    else out.push('<div class="tinfo">Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II per USB an und schalte ihn ein.</div>');
   }
-  if (gen === treeGen) $('#tree').replaceChildren(frag);
+  if (gen === treeGen) $('#tree').innerHTML = out.join('');
 }
 
 /* ---------- Navigation ---------- */
@@ -782,7 +884,7 @@ function navigate(path, push = true){
   const R = rootOf(path).path;
   for (let p = path; p.length > R.length; p = parent(p)) S.expanded.add(parent(p));
   S.filter = ''; $('#search').value = '';
-  return load();
+  return load(false, 'nav');
 }
 function goBack(){ if (S.hist.length) return navigate(S.hist.pop(), false); }
 function goUp(){ if (S.cwd !== rootOf(S.cwd).path) return navigate(parent(S.cwd)); }
@@ -945,7 +1047,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 function showShortcuts(){
   const rows = [['Öffnen','↩ oder Doppelklick'],['Umbenennen','F2'],['Neuer Ordner','⇧⌘N'],['Kopieren / Ausschneiden / Einfügen','⌘C / ⌘X / ⌘V'],
     ['Duplizieren','⌘D'],['In den Papierkorb','⌘⌫ oder Entf'],['Alles auswählen','⌘A'],['Zurück / Nach oben','⌘[ / ⌘↑'],['Suchen','⌘F'],
-    ['Importieren / Exportieren','⌘I / ⌘E'],['Seiten sortieren','⌘P'],['Im Seitensortierer: Sichern / Widerrufen','⌘S / ⌘Z'],['Seite verschieben','⌥← / ⌥→'],['Aktualisieren','⌘R'],['Rechner steuern','⌘T'],['Formel an den Rechner senden','⌘↩'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
+    ['Importieren / Exportieren','⌘I / ⌘E'],['Dokument ansehen','⌘P'],['Im Dokument: Sichern / Widerrufen','⌘S / ⌘Z'],['Im Dokument: Seite wechseln','↑ / ↓'],['Seite verschieben','⌥↑ / ⌥↓'],['Aktualisieren','⌘R'],['Rechner steuern','⌘T'],['Formel an den Rechner senden','⌘↩'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
   for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
@@ -1185,7 +1287,7 @@ if (ELECTRON) {
   appearance().catch(() => {});
   window.addEventListener('focus', () => appearance().catch(() => {}));
 }
-window.addEventListener('focus', () => { if (!CTL.open && !SORT.open && !S.renaming && !document.querySelector('.modal') && S.root) load(true); });
+window.addEventListener('focus', () => { if (!CTL.open && !SORT.open && !S.renaming && !document.querySelector('.modal') && S.root) load(true, 'soft'); });
 
 /* ---------- Demo-Dateisystem für den Browser ---------- */
 const mock = (() => {
@@ -1269,6 +1371,7 @@ async function apiRaw(cmd, args){
 <script src="bild.js"></script>
 <script src="maus.js"></script>
 <script src="steuern.js"></script>
+<script src="seite.js"></script>
 <script src="sortierer.js"></script>
 <script>
 'use strict';

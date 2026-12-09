@@ -87,23 +87,28 @@ Gut zu wissen:
 - Nicht über das Kabel möglich sind die roten Funktionen „?“ (über trig) und „capture“.
 - Wird das Kabel gezogen, bricht das Tippen ab. Nichts wird später nachgeholt oder doppelt gesendet.
 
-## Seiten sortieren
+## Dokument ansehen und Seiten ordnen
 
-Ein `.tns`-Dokument auswählen und **Seiten sortieren** wählen (Knopf in der Leiste, Rechtsklick, Menü *Datei*,
+Ein `.tns`-Dokument auswählen und **Dokument ansehen** wählen (Knopf in der Leiste, Rechtsklick, Menü *Datei*,
 ⌘P bzw. Strg+P). Das geht für Dateien auf dem Computer und direkt auf dem Rechner.
 
-- Jedes Problem erscheint als Gruppe, jede Seite als Kachel mit ihrer App (Notes, Graphs, Calculator …),
-  dem Anfang ihres Textes und ihrer Nummer (1.1, 1.2 …). Blaue Nummern zeigen verschobene Seiten.
+- Links stehen alle Seiten als **Vorschaubilder**, nach Problemen gruppiert, mit App und Nummer (1.1, 1.2 …).
+  Blaue Nummern zeigen verschobene Seiten.
+- Rechts erscheint die gewählte Seite groß im Rechnerrahmen, wie in der TI-Nspire-Software: Notes mit
+  Formatierung und Mathe-Feldern, Graphs mit Fenster und gezeichneten Funktionen, Lists & Spreadsheet als
+  Tabelle, Python-, TI-Basic- und Lua-Code, Bilder und geteilte Seiten (bis zu vier Bereiche).
+  Geometry, Data & Statistics und Vernier zeigen nur ihren Namen. Bearbeiten lassen sich die Inhalte noch nicht.
+- ↑/↓ (oder ←/→, Bild↑/Bild↓) blättert, Pos1/Ende springt an den Anfang/ans Ende. Unten rechts lässt sich zoomen.
 - **Seiten verschieben:** ziehen und ablegen, auch in ein anderes Problem. Mehrere Seiten mit ⌘/Strg- oder
-  ⇧-Klick auswählen. ⌥← / ⌥→ (Windows: Alt) verschiebt die Auswahl um eine Stelle.
-- **Probleme:** am Kopf ziehen zum Umordnen, auf den Namen klicken zum Umbenennen, „Problem entfernen“.
+  ⇧-Klick auswählen. ⌥↑ / ⌥↓ (Windows: Alt) verschiebt die Auswahl um eine Stelle.
+- **Probleme:** am Kopf ziehen zum Umordnen, auf den Namen klicken zum Umbenennen, × entfernt das Problem.
   Seiten auf „+ Neues Problem“ ziehen legt ein neues Problem damit an.
 - **Entfernen** (oder ⌫/Entf) nimmt die ausgewählten Seiten heraus. ⌘Z / ⇧⌘Z (Strg+Z / Strg+Y) widerruft und wiederholt.
 - **Sichern** (⌘S) ersetzt die Datei, **Als Kopie sichern** (⇧⌘S) legt „… (sortiert).tns“ daneben ab.
 
 Gut zu wissen:
 
-- Vor jedem Sichern legt die App das Original unter **Sicherungen** ab (Knopf im Seitensortierer, die letzten 40).
+- Vor jedem Sichern legt die App das Original unter **Sicherungen** ab (Knopf in der Dokumentansicht, die letzten 40).
   Die Datei wird erst ersetzt, wenn die neue Fassung vollständig geschrieben und geprüft ist.
 - Variablen gehören auf dem TI-Nspire zu einem Problem. Wandert eine Seite in ein anderes Problem, nimmt sie ihre
   Variablen nicht mit; solche Seiten sind mit „⚠ Variablen“ markiert. Rechnungen darauf eventuell neu ausführen.
@@ -121,7 +126,9 @@ Gut zu wissen:
 - Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
 - Importieren (auch Dateien und Ordner per Ziehen aus Finder/Explorer) und Exportieren
 - Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software (vom Rechner als Kopie)
-- Seitensortierer für `.tns`-Dokumente (siehe oben)
+- Dokumentansicht mit Vorschaubildern und Seitensortierer für `.tns`-Dokumente (siehe oben)
+- Ansicht → *Durchsichtige Effekte* abschalten, falls die App auf schwacher Grafik ruckelt (Windows ohne
+  Grafikbeschleunigung: automatisch aus)
 - Menü *Rechner → Rechner-Informationen*: OS-Version, Speicher, Boot-Versionen
 
 ## Entwickeln

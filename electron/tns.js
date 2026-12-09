@@ -374,6 +374,8 @@ const APPS = {
   'TI.Geometry': 'Geometry', 'TI.Notepad': 'Notes', 'TI.Notes': 'Notes', 'TI.ListsAndSpreadsheet': 'Lists & Spreadsheet',
   'TI.Spreadsheet': 'Lists & Spreadsheet', 'TI.DataAndStatistics': 'Data & Statistics', 'TI.DataStatistics': 'Data & Statistics',
   'TI.PythonEditor': 'Python', 'TI.ProgramEditor': 'Program Editor', 'TI.Question': 'Question', 'TI.Vernier': 'Vernier DataQuest',
+  'tabulator': 'Lists & Spreadsheet', 'TI.DataGrapher': 'Data & Statistics', 'TI.vstAppC1W': 'Vernier DataQuest',
+  'TI.PythonShell': 'PythonShell', 'TI.ScriptApp': 'ScriptApp',
 };
 
 // Teilt ein ProblemN.xml in: Kopf (alles vor der ersten Seite), Seiten (<card>…</card>) und Ende

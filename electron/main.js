@@ -8,7 +8,6 @@ const fsp = fs.promises;
 const os = require('os');
 const { CalcHost, HostError } = require('./host');
 const { textToStrokes } = require('./keys');
-const TNS = require('./tns');
 const crypto = require('crypto');
 const { findUpdate } = require('./updates');
 const updater = require('./updater');
@@ -151,7 +150,8 @@ function rescueRecording(){
 const handlers = {
   async appearance(a){
     if (THEMES.includes(a.theme)) { nativeTheme.themeSource = a.theme; saveSettings({ theme: a.theme }); buildMenu(); }
-    return { theme: a.theme || savedTheme() };
+    if (typeof a.effects === 'boolean') { saveSettings({ effects: a.effects }); applyEffects(); buildMenu(); }
+    return { theme: a.theme || savedTheme(), effects: effectsOn() };
   },
   async menuState(a){ return menuState(a); },
   async checkUpdates(){ return lookForUpdate(true); },
@@ -226,7 +226,7 @@ const handlers = {
       const q = await dialog.showMessageBox(win, { type: 'question', message: 'Aufnahme verwerfen?', buttons: ['Speichern …', 'Verwerfen'], defaultId: 0, cancelId: 0 });
       if (q.response === 1) { await fsp.unlink(r.file); recording = null; return null; }
     }
-    moveFile(r.file, target);
+    await moveAny(r.file, target);
     recording = null;
     return path.basename(target);
   },
@@ -331,11 +331,39 @@ async function readDoc(p){
   if (isCalc(p)) return Buffer.from((await calc.call('read', { path: p })).data);
   return fsp.readFile(checked(p));
 }
-function docView(token, p, data){
-  let d;
-  try { d = TNS.readDocument(data); }
-  catch (e) { throw new UserError(`„${docName(p)}“ lässt sich nicht sortieren: ${e.message}`); }
-  return { token, path: p, name: docName(p), size: data.length, onCalc: isCalc(p), problems: TNS.outline(d) };
+// Lesen, Umsortieren und Prüfen laufen in einem eigenen Thread; startet der nicht, direkt hier
+let tnsWorker = null, tnsNext = 1;
+const tnsWaiting = new Map();
+const tnsHere = (op, args) => Promise.resolve().then(() => require('./tns-jobs')[op](args));
+function tnsJob(op, args){
+  if (tnsWorker === false) return tnsHere(op, args);
+  if (!tnsWorker) {
+    try {
+      const { Worker } = require('worker_threads');
+      const w = tnsWorker = new Worker(path.join(__dirname, 'tns-worker.js'));
+      w.unref();
+      w.on('message', m => { const j = tnsWaiting.get(m.id); if (!j) return; tnsWaiting.delete(m.id);
+        if (m.ok) j.resolve(m.value); else j.reject(Object.assign(new Error(m.message), { code: m.code })); });
+      // Thread kaputt: offene Aufträge hier erledigen; startet er gar nicht, bleibt es dabei
+      const broken = (e, never) => {
+        if (tnsWorker !== w) return;
+        console.error('[tns-thread]', e && e.message || e);
+        tnsWorker = never ? false : null;
+        for (const [id, j] of tnsWaiting) { tnsWaiting.delete(id); tnsHere(j.op, j.args).then(j.resolve, j.reject); }
+      };
+      w.on('error', e => broken(e, true));
+      w.on('exit', code => broken('beendet mit ' + code, false));
+    } catch (e) { console.error('[tns-thread]', e.message); tnsWorker = false; return tnsHere(op, args); }
+  }
+  return new Promise((resolve, reject) => { const id = tnsNext++; tnsWaiting.set(id, { resolve, reject, op, args }); tnsWorker.postMessage({ id, op, args }); });
+}
+async function docView(token, p, data, known){
+  let v = known;
+  if (!v) {
+    try { v = await tnsJob('open', { data }); }
+    catch (e) { throw new UserError(`„${docName(p)}“ lässt sich nicht öffnen: ${e.message}`); }
+  }
+  return { token, path: p, name: docName(p), size: data.length, onCalc: isCalc(p), problems: v.problems, images: v.images };
 }
 // Vor jedem Speichern das Original sichern; nur die neuesten Sicherungen behalten
 async function backup(p, data){
@@ -353,7 +381,7 @@ Object.assign(handlers, {
     if (typeof a.path !== 'string' || !/\.tns$/i.test(a.path)) throw new UserError('Der Seitensortierer öffnet nur TI-Nspire-Dokumente (.tns).');
     const data = await readDoc(a.path);
     const token = crypto.randomUUID();
-    const view = docView(token, a.path, data);
+    const view = await docView(token, a.path, data);
     docs.set(token, { path: a.path, data });
     while (docs.size > 6) docs.delete(docs.keys().next().value);
     return view;
@@ -363,8 +391,8 @@ Object.assign(handlers, {
   async docSave(a){
     const doc = docs.get(a.token);
     if (!doc) throw new UserError('Das Dokument ist nicht mehr geöffnet. Öffne es neu im Seitensortierer.');
-    let out;
-    try { out = TNS.rearrange(doc.data, a.plan); }
+    let out, saved;
+    try { saved = await tnsJob('save', { data: doc.data, plan: a.plan }); out = Buffer.from(saved.data.buffer, saved.data.byteOffset, saved.data.byteLength); }
     catch (e) { throw new UserError('Speichern nicht möglich: ' + e.message); }
     const copy = !!a.asCopy, stem = docName(doc.path).replace(/\.tns$/i, '');
     if (!copy && !isCalc(doc.path) && !(await fsp.readFile(checked(doc.path))).equals(doc.data))
@@ -386,7 +414,7 @@ Object.assign(handlers, {
     docs.delete(a.token);
     const token = crypto.randomUUID();
     docs.set(token, { path: target, data: out });
-    return { ...docView(token, target, out), backup: backupName };
+    return { ...await docView(token, target, out, saved), backup: backupName };
   },
   async docBackups(){ const dir = backupDir(); await fsp.mkdir(dir, { recursive: true }); const err = await shell.openPath(dir); if (err) throw new UserError(err); return true; }
 });
@@ -510,6 +538,15 @@ async function askRestart(){
 
 /* ---------- Erscheinungsbild ---------- */
 const THEMES = ['system', 'light', 'dark'];
+// Durchsichtige Effekte: frei wählbar; ohne Wahl an, außer Windows rechnet ohne Grafikbeschleunigung
+function effectsOn(){
+  const v = loadSettings().effects;
+  if (typeof v === 'boolean') return v;
+  if (IS_MAC) return true;
+  try { return String(app.getGPUFeatureStatus().gpu_compositing || '').startsWith('enabled'); } catch { return true; }
+}
+// Auf dem Mac scheint ohne Effekte das Fenstermaterial nicht mehr durch
+function applyEffects(){ if (IS_MAC && win && !win.isDestroyed()) win.setVibrancy(effectsOn() ? 'sidebar' : null); }
 const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSettings().theme; return THEMES.includes(t) ? t : 'system'; };
 
 /* ---------- Fenster & Menü ---------- */
@@ -527,7 +564,7 @@ function buildMenu(){
       { role: 'hide', label: 'Nspire Datei-Manager ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, sep,
       { role: 'quit', label: 'Nspire Datei-Manager beenden' } ] },
     { label: 'Ablage', submenu: [
-      cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('sortPages', 'Seiten sortieren …', 'Cmd+P'), cmd('reveal', 'Im Finder zeigen'), sep,
+      cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('sortPages', 'Dokument ansehen …', 'Cmd+P'), cmd('reveal', 'Im Finder zeigen'), sep,
       cmd('docSave', 'Sichern', 'Cmd+S'), cmd('docSaveCopy', 'Als Kopie sichern', 'Shift+Cmd+S'), cmd('docBackups', 'Sicherungen zeigen'), sep,
       cmd('import', 'Importieren …', 'Cmd+I'), cmd('export', 'Exportieren …', 'Cmd+E'), sep,
       cmd('rename', 'Umbenennen'), cmd('duplicate', 'Duplizieren', 'Cmd+D'), cmd('trash', 'In den Papierkorb legen', 'Cmd+Backspace'), sep,
@@ -542,6 +579,7 @@ function buildMenu(){
       radio('sortSize', 'Nach Größe sortieren', false), radio('sortDate', 'Nach Datum sortieren', false), sep,
       { label: 'Erscheinungsbild', submenu: [
         radio('themeAuto', 'Automatisch', theme === 'system'), radio('themeLight', 'Hell', theme === 'light'), radio('themeDark', 'Dunkel', theme === 'dark') ] },
+      cmd('effects', 'Durchsichtige Effekte', undefined, { type: 'checkbox', checked: effectsOn() }),
       sep, cmd('back', 'Zurück', 'Cmd+['), cmd('up', 'Übergeordneter Ordner', 'Cmd+Up') ] },
     { label: 'Rechner', submenu: [
       cmd('control', 'Rechner steuern', 'Cmd+T'), cmd('calcOpen', 'Rechner öffnen'), cmd('calcInfo', 'Rechner-Informationen …'), sep,
@@ -569,7 +607,7 @@ function createWindow(){
     width: b.width || 1120, height: b.height || 720, x: b.x, y: b.y, minWidth: 780, minHeight: 460,
     title: 'Nspire Datei-Manager', show: false,
     // macOS: Titelleiste in der Oberfläche und das durchscheinende Fenstermaterial des Systems
-    ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 22, y: 22 }, vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000' }
+    ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 22, y: 22 }, ...(effectsOn() ? { vibrancy: 'sidebar' } : {}), visualEffectState: 'followWindow', backgroundColor: '#00000000' }
       : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#262628' : '#ececef' }),
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
@@ -578,7 +616,7 @@ function createWindow(){
   });
   win.webContents.on('will-navigate', e => e.preventDefault());           // hineingezogene Dateien nicht „öffnen“
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.show(); if (SELFTEST_ROOT) console.log('PERF ready', Math.round(process.uptime() * 1000)); });
   win.on('close', () => { if (!SELFTEST_ROOT) saveSettings({ bounds: win.getBounds() }); });
   win.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
 
