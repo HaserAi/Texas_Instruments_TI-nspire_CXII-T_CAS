@@ -69,10 +69,10 @@ Mit WinUSB gibt es keinen echten USB-Reset (`libusb_reset_device` setzt dort nur
 Nach einer sauber beendeten Verbindung meldet sich der Rechner beim nächsten Öffnen **nicht** von selbst neu an
 (kein NNSE-Handshake, er schweigt). Am Mac hat das bisher der USB-Reset überdeckt.
 
-Lösung: `Calculator.open()` schickt nach dem Belegen der Schnittstelle **SET_INTERFACE** (Alternate Setting 0).
-Darauf startet der Rechner den Handshake neu (nach etwa 0,25 s, nach einem Absturz mitten in einer Übertragung nach
-etwa 3 s). WinUSB unterstützt das (`WinUsb_SetCurrentAlternateSetting`). Am Mac/Linux wird nur, wenn danach kein
-Handshake kommt, zusätzlich ein USB-Reset versucht. Ausprobiert und wirkungslos: CLEAR_FEATURE(ENDPOINT_HALT),
+`Calculator.open()` versucht nach dem Belegen der Schnittstelle mit **SET_INTERFACE** (Alternate Setting 0),
+den Handshake neu zu starten. Unter Windows hat die Leseschleife danach zehn Sekunden Zeit für die Antwort auf derselben Verbindung.
+Bleibt die Antwort aus, gibt sie den Anschluss frei und zeigt einen Hinweis. Am Mac und unter Linux wird bei
+ausbleibender Antwort zusätzlich ein USB-Reset versucht. Ausprobiert und wirkungslos: CLEAR_FEATURE(ENDPOINT_HALT),
 SET_CONFIGURATION, eigene NNSE-Pakete.
 
 Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter Windows keinen Überlauf meldet.

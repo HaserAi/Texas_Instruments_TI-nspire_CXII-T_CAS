@@ -16,6 +16,7 @@ fs.writeFileSync(path.join(ext, 'Ordner', 'x.tns'), 'x');
 
 const js = `
   const R = (await api("root")).path, out = [];
+  if (MENUS.Hilfe.includes("checkUpdates") && enabled("checkUpdates")) out.push("Update-Menü verfügbar");
   const names = async p => (await api("list", {path:p})).map(i => i.name + (i.dir ? "/" + i.count : "")).sort().join(",");
   out.push("root=" + await names(R));
   const nf = await api("mkdir", {parent:R, name:"Neuer Ordner"});
@@ -50,6 +51,50 @@ const js = `
   await SORT.hide();
   out.push("kopie=" + (await api("list", {path:R})).filter(i => i.name.startsWith("Sortieren")).map(i => i.name).sort().join(","));
   out.push("sicherungen=" + (await api("list", {path:R + "/.Sicherungen"})).length + " sortierer=" + !document.body.classList.contains("srt"));
+
+  // Die Rechneroberfläche mit einer simulierten Verbindung prüfen, ohne Tasten an Hardware zu senden.
+  const originalApi = api, priorStatus = S.calc, strokes = [];
+  api = async (cmd, args) => {
+    if (cmd === "calcScreen") return {unchanged:true};
+    if (cmd === "calcKeys") { strokes.push(...args.keys); return; }
+    return originalApi(cmd, args);
+  };
+  try {
+    S.calc = {state:"ready", root:{path:CALC, name:"Testrechner"}};
+    CTL.show();
+    const ctrl = $('#pad [data-mod="CTRL"]');
+    const square = [...document.querySelectorAll("#pad .key-main")].find(e => e.textContent === "x²").parentElement;
+    const visibleText = key => [...key.querySelectorAll(".key-main, .key-alt")]
+      .filter(e => getComputedStyle(e).display !== "none").map(e => e.textContent).join("");
+    if (visibleText(square) !== "x²") throw Error("Falsche Grundfunktion");
+    ctrl.click();
+    if (visibleText(square) !== "√" || ctrl.getAttribute("aria-pressed") !== "true") throw Error("Ctrl-Taste schaltet die Beschriftung nicht um");
+    square.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (visibleText(square) !== "x²" || strokes.join(",") !== "CTRL_SQUARE") throw Error("Ctrl-Taste sendet nicht die Wurzelfunktion");
+    window.dispatchEvent(new KeyboardEvent("keydown", {key:"Control"}));
+    window.dispatchEvent(new KeyboardEvent("keyup", {key:"Control"}));
+    if (visibleText(square) !== "√") throw Error("Ctrl der Computertastatur schaltet nicht um");
+    square.click();
+    if (strokes.join(",") !== "CTRL_SQUARE,CTRL_SQUARE" || visibleText(square) !== "x²") throw Error("Ctrl der Computertastatur sendet nicht die Wurzelfunktion");
+    const template = $('#pad button[title^="Mathematische Vorlagen"]');
+    const space = $('#pad button[title^="Leerzeichen"]');
+    template.click();
+    ctrl.click();
+    if (visibleText(space) !== "_") throw Error("Unterstrich fehlt in der Ctrl-Ebene");
+    space.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (strokes.slice(2).join(",") !== "TEMPLATE,CTRL_SPACE") throw Error("Vorlage oder Unterstrich senden die falsche Taste");
+    const surface = {imageSmoothingEnabled:false, drawImage(){}};
+    makeUpscaler({width:10, height:10, getContext:type => type === "2d" ? surface : null})(document.createElement("canvas"));
+    if ($("#soft") || !surface.imageSmoothingEnabled) throw Error("Glättung ist nicht durchgehend aktiv");
+    if (!['#1766ad','#73b4ed'].includes(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())) throw Error("Blauer Akzent fehlt");
+    out.push("Rechnersteuerung: Ctrl schaltet auf Wurzel, Glättung aktiv, blauer Akzent");
+  } finally {
+    api = originalApi;
+    S.calc = priorStatus;
+    CTL.hide();
+  }
   return out.join("\\n");`;
 
 // Übersetzung von Formeln in Tastendrücke (ohne Rechner prüfbar)
@@ -96,6 +141,8 @@ try {
 const line = output.split('\n').filter(l => !/^\s*$/.test(l)).join('\n');
 console.log(line);
 const expected = [
+  'Update-Menü verfügbar',
+  'Rechnersteuerung: Ctrl schaltet auf Wurzel, Glättung aktiv, blauer Akzent',
   'root=Mathe/1,Notizen.tns,Physik/0,Sortieren.tns',
   'after=Mathe/2,Ordner/1,Physik/1,Sortieren.tns,Vorlagen/1',
   'Vorlagen=Notizen.tns | Mathe=Funktionen (2).tns,Funktionen.tns | Physik=neu.tns | Ordner=x.tns',

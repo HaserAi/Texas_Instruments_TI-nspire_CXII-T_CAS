@@ -16,17 +16,14 @@ const KEYPAD = (() => {
   const TRIG = ['sin', 'cos', 'tan'].map(f => [f, { t: f + '(' }])
     .concat(['sin', 'cos', 'tan'].map(f => [f + '⁻¹', { t: 'arc' + f + '(' }]))
     .concat(['csc', 'sec', 'cot', 'sinh', 'cosh', 'tanh'].map(f => [f, { t: f + '(' }]));
-  const TEMPLATES = [['Bruch', 'CTRL_SLASH'], ['Wurzel √', 'CTRL_SQUARE'], ['n-te Wurzel', 'CTRL_POWER'], ['Potenz', { t: '^' }], ['e hoch', 'E_POWER'],
-    ['log', 'CTRL_TEN_POWER'], ['Betrag', { t: 'abs(' }], ['Integral ∫', { t: '∫(' }], ['Summe Σ', { t: 'Σ(' }], ['Alle am Rechner …', 'TEMPLATE']];
-
   const left = [
-    { label: 'esc', main: 'ESC', ctrl: 'CTRL_ESC', red: '↺', title: 'Esc · ctrl: rückgängig' },
+    { label: 'esc', main: 'ESC', ctrl: 'CTRL_ESC', shift: 'CTRL_Y', red: '↶', title: 'Esc · ctrl: rückgängig · shift: wiederholen' },
     { icon: 'scratch', main: { seq: ['HOME', { t: 'a' }] }, ctrl: 'CTRL_S', red: 'save', title: 'Scratchpad · ctrl: Dokument speichern' },
     { label: 'tab', main: 'TAB', ctrl: 'CTRL_TAB', shift: 'SHIFT_TAB' }
   ];
   const right = [
-    { label: '⌂on', main: 'HOME', ctrl: { off: true }, red: 'off', title: 'Startbildschirm · ctrl: ausschalten' },
-    { label: 'doc▾', main: 'CTRL_HOME', ctrl: 'CTRL_I', red: '+page', title: 'Dokumentmenü · ctrl: neue Seite' },
+    { label: '⌂ on', main: 'HOME', ctrl: { off: true }, red: 'off', title: 'Startbildschirm · ctrl: ausschalten' },
+    { label: 'doc ▾', main: 'CTRL_HOME', ctrl: 'CTRL_I', red: '+ page', title: 'Dokumentmenü · ctrl: neue Seite' },
     { label: 'menu', main: 'MENU', ctrl: 'CTRL_MENU', red: '☰▸', title: 'Menü · ctrl: Kontextmenü' }
   ];
   const touch = {
@@ -40,18 +37,18 @@ const KEYPAD = (() => {
   // Fünf Spalten; eine Spalte mit zwei Tasten ist ein geteiltes Tastenpaar
   const middle = [
     [{ label: 'ctrl', main: { mod: 'CTRL' }, cls: 'ctrlkey', mod: 'CTRL' },
-     { label: '⇧shift', main: { mod: 'SHIFT' }, red: 'CAPS', ctrl: { mod: 'CAPS' }, mod: 'SHIFT' },
+     { label: '⇧ shift', main: { mod: 'SHIFT' }, red: 'CAPS', ctrl: { mod: 'CAPS' }, mod: 'SHIFT' },
      null,
      { label: 'var', main: 'VAR', ctrl: 'CTRL_VAR', red: 'sto→' },
-     { label: 'del', main: 'BACK_SPACE', ctrl: 'CTRL_BACK_SPACE', red: 'clear' }],
+     { label: 'del', icon: 'delete', main: 'BACK_SPACE', ctrl: 'CTRL_BACK_SPACE', red: 'clear', title: 'Löschen · ctrl: Eingabe leeren' }],
     [[{ label: '=', main: { t: '=' }, red: '|≠≥▸', ctrl: { pick: chars('| ≠ ≤ ≥ < > ⇒ ⇔') } },
-      { label: 'trig', main: { pick: TRIG }, red: '?', ctrl: { no: 'Die Hilfe (?) gibt es nur direkt am Rechner.' } }],
+      { label: 'trig ▸', main: { pick: TRIG }, red: '?', ctrl: { no: 'Die Hilfe (?) gibt es nur direkt am Rechner.' } }],
      digit('7'), digit('8'), digit('9'),
-     [{ label: '|▫|{▫', main: { pick: TEMPLATES }, red: ':=', ctrl: { t: ':=' }, title: 'Vorlagen', cls: 'small' },
+     [{ icon: 'template', main: 'TEMPLATE', red: ':=', ctrl: { t: ':=' }, title: 'Mathematische Vorlagen · ctrl: Zuweisung' },
       { icon: 'book', main: 'CATALOG', red: '∞β°', ctrl: { pick: chars('∞ ° α β γ δ ε θ λ μ σ φ ω Δ Σ Ω') }, title: 'Katalog · ctrl: Sonderzeichen' }]],
-    [[{ label: '^', main: { t: '^' }, ctrl: 'CTRL_POWER', red: 'ⁿ√x' }, { label: 'x²', main: 'SQUARE', ctrl: 'CTRL_SQUARE', red: '√' }],
+    [[{ label: '^', main: { t: '^' }, ctrl: 'CTRL_POWER', red: 'ⁿ√x' }, { label: 'x²', main: 'SQUARE', ctrl: 'CTRL_SQUARE', red: '√', title: 'Quadrat · ctrl: Quadratwurzel' }],
      digit('4'), digit('5'), digit('6'),
-     [{ label: '×', main: { t: '*' }, ctrl: { t: '"' }, red: '“a”' }, { label: '÷', main: { t: '/' }, ctrl: 'CTRL_SLASH', red: '▫⁄▫' }]],
+     [{ label: '×', main: { t: '*' }, ctrl: { t: '"' }, red: '“a”' }, { label: '÷', main: { t: '/' }, ctrl: 'CTRL_SLASH', shift: { t: '\\' }, red: '▫⁄▫' }]],
     [[{ label: 'eˣ', main: 'E_POWER', ctrl: 'CTRL_E_POWER', red: 'ln' }, { label: '10ˣ', main: 'TEN_POWER', ctrl: 'CTRL_TEN_POWER', red: 'log' }],
      digit('1'), digit('2'), digit('3'),
      [{ label: '+', main: { t: '+' }, ctrl: 'CTRL_PLUS', red: '◐+', title: 'Plus · ctrl: Kontrast dunkler' },
@@ -64,16 +61,18 @@ const KEYPAD = (() => {
   ];
 
   const alpha = [
-    [{ label: 'EE', main: 'EXP' }, ...[...'abcdefg'].map(letter), { label: '?!▸', main: { pick: chars('? ! $ ° \' % " : ; _ \\ & @') } }],
-    [{ label: 'π▸', cls: 'pi', main: { pick: [['π', { t: 'π' }], ['i', 'IMAGINARY'], ['θ', { t: 'θ' }], ['∞', { t: '∞' }], ['°', { t: '°' }]] } }, ...[...'hijklmn'].map(letter),
+    [{ label: 'EE', main: 'EXP' }, ...[...'abcdefg'].map(letter), { label: '?! ▸', main: { pick: chars('? ! $ ° \' % " : ; _ \\ & @') } }],
+    [{ label: 'π ▸', cls: 'pi', main: { pick: [['π', { t: 'π' }], ['i', 'IMAGINARY'], ['θ', { t: 'θ' }], ['∞', { t: '∞' }], ['°', { t: '°' }]] } }, ...[...'hijklmn'].map(letter),
      { label: '⚑', main: 'FLAG', ctrl: 'CTRL_FLAG' }],
     [{ label: ',', main: { t: ',' } }, ...[...'opqrstu'].map(letter), { label: '↵', main: 'NEW_LINE' }],
     [null, letter('v'), letter('w'), { ...letter('x'), dark: true }, { ...letter('y'), dark: true }, { ...letter('z'), dark: true },
-     { label: '␣', main: { t: ' ' }, span: 2 }]
+     { label: '⎵', main: { t: ' ' }, ctrl: 'CTRL_SPACE', ctrlLabel: '_', title: 'Leerzeichen · ctrl: Unterstrich', span: 2 }]
   ];
 
   const ICONS = {
     scratch: '<svg viewBox="0 0 20 16"><path d="M2 15L7 1M5.5 15l5-14" stroke="currentColor" stroke-width="1.6"/><rect x="11.5" y="3" width="7" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M13 6h4M13.5 9.5h.1M16 9.5h.1M13.5 12h.1M16 12h.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    delete: '<span class="delete-label">del<svg viewBox="0 0 16 6" aria-hidden="true"><path d="M14 3H3m0 0 2-2M3 3l2 2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>',
+    template: '<svg viewBox="0 0 28 16"><path d="M1 4v8m7-8v8M12 1h-2v14h2m3-7h12" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M3 6h3v4H3zM19 2h4v3h-4zm0 9h4v3h-4z" fill="none" stroke="currentColor"/></svg>',
     book: '<svg viewBox="0 0 20 16"><path d="M10 3C8 1.5 5 1.5 1.5 2.5v11C5 12.500 8 12.5 10 14c2-1.5 5-1.5 8.500-.5v-11C15 1.5 12 1.5 10 3zm0 0v11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
   };
 
@@ -85,10 +84,24 @@ const KEYPAD = (() => {
       const wrap = make('div', 'kw ' + (cls || ''));
       if (!def) return wrap;
       const red = make('span', 'red'); red.textContent = def.red || '';
+      red.setAttribute('aria-hidden', 'true');
       const b = make('button', 'k' + (def.dark ? ' dark' : '') + (def.cls ? ' ' + def.cls : ''));
-      if (def.icon) b.innerHTML = ICONS[def.icon]; else b.textContent = def.label;
+      const main = make('span', 'key-main');
+      if (def.icon) {
+        main.innerHTML = ICONS[def.icon];
+        main.setAttribute('role', 'img');
+        main.setAttribute('aria-label', def.title.split(' · ')[0]);
+      } else main.textContent = def.label;
+      b.append(main);
+      if (def.ctrl) {
+        b.classList.add('has-alt');
+        const legend = def.ctrlLabel || def.red;
+        const alternate = make('span', legend ? 'key-alt' : 'key-alt chord');
+        alternate.textContent = legend || 'ctrl+' + def.label;
+        b.append(alternate);
+      }
       if (def.title) b.title = def.title;
-      if (def.mod) b.dataset.mod = def.mod;
+      if (def.mod) { b.dataset.mod = def.mod; b.setAttribute('aria-pressed', 'false'); }
       if (def.letter) b.dataset.letter = def.letter;
       if (def.span) wrap.style.gridColumn = 'span ' + def.span;
       b.dataset.n = defs.push(def) - 1;

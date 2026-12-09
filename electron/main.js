@@ -1,7 +1,7 @@
 // Nspire Datei-Manager – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -10,10 +10,12 @@ const { CalcHost, HostError } = require('./host');
 const { textToStrokes } = require('./keys');
 const TNS = require('./tns');
 const crypto = require('crypto');
+const { findUpdate } = require('./updates');
 
 const IS_MAC = process.platform === 'darwin';
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
+let checkingUpdates = false;
 const calc = new CalcHost((event, data) => { if (win && !win.isDestroyed()) win.webContents.send(event === 'status' ? 'calc' : event, data); });
 const isCalc = p => typeof p === 'string' && p.startsWith('nspire:');
 
@@ -149,9 +151,34 @@ function rescueRecording(){
 const handlers = {
   async appearance(a){
     if (THEMES.includes(a.theme)) { nativeTheme.themeSource = a.theme; saveSettings({ theme: a.theme }); buildMenu(); }
-    return { theme: a.theme || savedTheme(), accent: accentColor() };
+    return { theme: a.theme || savedTheme() };
   },
   async menuState(a){ return menuState(a); },
+  async checkUpdates(){
+    if (checkingUpdates) return;
+    checkingUpdates = true;
+    try {
+      const installed = app.getVersion();
+      let update;
+      try { update = await findUpdate(installed, (url, options) => net.fetch(url, options)); }
+      catch { throw new UserError('Die Suche nach Updates ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.'); }
+      if (!win || win.isDestroyed()) return;
+      const title = 'Nach Updates suchen';
+      if (!update) {
+        await dialog.showMessageBox(win, { type: 'info', title, message: 'Die App ist auf dem neuesten Stand.', detail: `Installierte Version ${installed}` });
+        return;
+      }
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'info', title, message: `Version ${update.version} ist verfügbar.`,
+        detail: update.download
+          ? `Installierte Version ${installed}. Der Installer stammt aus dem offiziellen GitHub-Repository von HaserAi. Beende die App, bevor du den Installer öffnest.`
+          : `Installierte Version ${installed}. Die verfügbaren Installer findest du im offiziellen GitHub-Repository von HaserAi.`,
+        buttons: ['Später', update.download ? 'Installer herunterladen' : 'Release öffnen'],
+        defaultId: 0, cancelId: 0
+      });
+      if (response === 1) await shell.openExternal(update.url);
+    } finally { checkingUpdates = false; }
+  },
   // Nur im Selbsttest: USB-Hintergrundprozess abschießen, um den Neustart zu prüfen
   ...(SELFTEST_ROOT ? {
     async debugKillHost(){ calc.kill(); return true; },
@@ -414,9 +441,6 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
 /* ---------- Erscheinungsbild ---------- */
 const THEMES = ['system', 'light', 'dark'];
 const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSettings().theme; return THEMES.includes(t) ? t : 'system'; };
-function accentColor(){
-  try { const c = systemPreferences.getAccentColor(); return /^[0-9a-f]{8}$/i.test(c) ? '#' + c.slice(0, 6) : null; } catch { return null; }
-}
 
 /* ---------- Fenster & Menü ---------- */
 function buildMenu(){
@@ -455,7 +479,7 @@ function buildMenu(){
     { label: 'Fenster', role: 'window', submenu: [
       { role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { role: 'togglefullscreen', label: 'Vollbild' }, sep,
       { role: 'close', label: 'Schließen' } ] },
-    { label: 'Hilfe', role: 'help', submenu: [ cmd('shortcuts', 'Tastenkürzel') ] }
+    { label: 'Hilfe', role: 'help', submenu: [ cmd('shortcuts', 'Tastenkürzel'), cmd('checkUpdates', 'Nach Updates suchen …') ] }
   ]));
 }
 // Ausgegraute Einträge und Sortier-Häkchen an die Oberfläche angleichen

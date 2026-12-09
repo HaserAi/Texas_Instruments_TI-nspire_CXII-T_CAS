@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tools/selftest.js",
+    "test": "node --test tools/usbstatus-test.js tools/updates-test.js && node tools/selftest.js",
     "test:calc": "node tools/calctest.js",
     "test:usb": "node tools/usbtest.js",
     "test:tns": "node tools/tnstest.js",
