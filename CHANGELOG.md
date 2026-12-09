@@ -1,5 +1,19 @@
 # Änderungen
 
+## 1.3.0 – 9. Dezember 2026
+
+### Neu: Seitensortierer
+- `.tns`-Dokument wählen und **Seiten sortieren** (⌘P bzw. Strg+P, Knopf in der Leiste oder Rechtsklick) –
+  funktioniert für Dateien auf dem Computer und direkt auf dem Rechner
+- Probleme als Gruppen mit Seitenkacheln: App-Typ (Notes, Graphs, Calculator …) und Textanfang jeder Seite
+- Seiten per Ziehen innerhalb eines Problems und zwischen Problemen verschieben, mehrere auf einmal (⌘/⇧-Klick)
+- Probleme per Ziehen am Kopf umordnen, umbenennen, entfernen; neues Problem anlegen (auch durch Ablegen von Seiten)
+- Seiten entfernen, mit ⌥←/⌥→ verschieben, Widerrufen und Wiederholen
+- Hinweis, wenn Seiten in ein anderes Problem wandern: deren Variablen bleiben im alten Problem
+- **Sichern** ersetzt die Datei erst, wenn die neue Fassung vollständig geschrieben und geprüft ist; vorher wird
+  das Original unter *Sicherungen* abgelegt (die letzten 40). **Als Kopie sichern** lässt das Original unberührt.
+- Wurde die Datei inzwischen anderswo geändert, wird nichts überschrieben
+
 ## 1.2.1 – 9. Dezember 2026
 
 - Windows: kein zusätzlicher Treiber mehr nötig. Der Rechner meldet sich bei Windows 10/11 selbst als WinUSB-Gerät;

@@ -8,6 +8,8 @@ const fsp = fs.promises;
 const os = require('os');
 const { CalcHost, HostError } = require('./host');
 const { textToStrokes } = require('./keys');
+const TNS = require('./tns');
+const crypto = require('crypto');
 
 const IS_MAC = process.platform === 'darwin';
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
@@ -314,6 +316,78 @@ const handlers = {
   }
 };
 
+/* ---------- Seitensortierer ---------- */
+// Geöffnete Dokumente: Kennung → { path, data } mit den Bytes, so wie sie gelesen wurden
+const docs = new Map();
+const sha1 = b => crypto.createHash('sha1').update(b).digest('hex');
+const backupDir = () => SELFTEST_ROOT ? path.join(SELFTEST_ROOT, '.Sicherungen') : path.join(app.getPath('userData'), 'Sicherungen');
+const docName = p => p.slice(p.lastIndexOf('/') + 1);
+const BACKUPS_KEEP = 40;
+
+async function readDoc(p){
+  if (isCalc(p)) return Buffer.from((await calc.call('read', { path: p })).data);
+  return fsp.readFile(checked(p));
+}
+function docView(token, p, data){
+  let d;
+  try { d = TNS.readDocument(data); }
+  catch (e) { throw new UserError(`„${docName(p)}“ lässt sich nicht sortieren: ${e.message}`); }
+  return { token, path: p, name: docName(p), size: data.length, onCalc: isCalc(p), problems: TNS.outline(d) };
+}
+// Vor jedem Speichern das Original sichern; nur die neuesten Sicherungen behalten
+async function backup(p, data){
+  const dir = backupDir();
+  await fsp.mkdir(dir, { recursive: true });
+  const stamp = new Date().toLocaleString('sv-SE').replace(/:/g, '.');
+  const t = unique(dir, `${stamp} ${(isCalc(p) ? 'Rechner – ' : '') + docName(p)}`);
+  await fsp.writeFile(t, data);
+  const all = (await fsp.readdir(dir)).filter(n => n.toLowerCase().endsWith('.tns')).sort();
+  for (const n of all.slice(0, Math.max(0, all.length - BACKUPS_KEEP))) await fsp.unlink(path.join(dir, n)).catch(() => {});
+  return path.basename(t);
+}
+Object.assign(handlers, {
+  async docOpen(a){
+    if (typeof a.path !== 'string' || !/\.tns$/i.test(a.path)) throw new UserError('Der Seitensortierer öffnet nur TI-Nspire-Dokumente (.tns).');
+    const data = await readDoc(a.path);
+    const token = crypto.randomUUID();
+    const view = docView(token, a.path, data);
+    docs.set(token, { path: a.path, data });
+    while (docs.size > 6) docs.delete(docs.keys().next().value);
+    return view;
+  },
+  async docClose(a){ docs.delete(a.token); return true; },
+  // plan: [{ name, pages: [[Problem, Seite], …] }, …] bezogen auf das geöffnete Dokument
+  async docSave(a){
+    const doc = docs.get(a.token);
+    if (!doc) throw new UserError('Das Dokument ist nicht mehr geöffnet. Öffne es neu im Seitensortierer.');
+    let out;
+    try { out = TNS.rearrange(doc.data, a.plan); }
+    catch (e) { throw new UserError('Speichern nicht möglich: ' + e.message); }
+    const copy = !!a.asCopy, stem = docName(doc.path).replace(/\.tns$/i, '');
+    if (!copy && !isCalc(doc.path) && !(await fsp.readFile(checked(doc.path))).equals(doc.data))
+      throw new UserError(`„${docName(doc.path)}“ wurde inzwischen geändert. Öffne die Datei neu im Seitensortierer.`);
+    const backupName = copy ? null : await backup(doc.path, doc.data);
+    let target;
+    if (isCalc(doc.path)) {
+      target = await calc.call('saveDoc', { path: doc.path, data: out, expectHash: sha1(doc.data), copyName: copy ? `${stem} (sortiert).tns` : null });
+    } else {
+      const abs = checked(doc.path), dir = path.dirname(abs);
+      const t = copy ? unique(dir, `${stem} (sortiert).tns`) : abs;
+      // Erst vollständig in eine Hilfsdatei schreiben, dann in einem Schritt ersetzen
+      const tmp = path.join(dir, `.${path.basename(t)}.${process.pid}.speichern`);
+      try { await fsp.writeFile(tmp, out); await fsp.rename(tmp, t); }
+      catch (e) { await fsp.unlink(tmp).catch(() => {}); throw e; }
+      target = ui(t);
+    }
+    // Danach gilt die gespeicherte Datei als geöffnet
+    docs.delete(a.token);
+    const token = crypto.randomUUID();
+    docs.set(token, { path: target, data: out });
+    return { ...docView(token, target, out), backup: backupName };
+  },
+  async docBackups(){ const dir = backupDir(); await fsp.mkdir(dir, { recursive: true }); const err = await shell.openPath(dir); if (err) throw new UserError(err); return true; }
+});
+
 async function importPaths(list, dest){
   const out = [];
   for (const p of list) {
@@ -359,14 +433,15 @@ function buildMenu(){
       { role: 'hide', label: 'Nspire Datei-Manager ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, sep,
       { role: 'quit', label: 'Nspire Datei-Manager beenden' } ] },
     { label: 'Ablage', submenu: [
-      cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('reveal', 'Im Finder zeigen'), sep,
+      cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('sortPages', 'Seiten sortieren …', 'Cmd+P'), cmd('reveal', 'Im Finder zeigen'), sep,
+      cmd('docSave', 'Sichern', 'Cmd+S'), cmd('docSaveCopy', 'Als Kopie sichern', 'Shift+Cmd+S'), cmd('docBackups', 'Sicherungen zeigen'), sep,
       cmd('import', 'Importieren …', 'Cmd+I'), cmd('export', 'Exportieren …', 'Cmd+E'), sep,
       cmd('rename', 'Umbenennen'), cmd('duplicate', 'Duplizieren', 'Cmd+D'), cmd('trash', 'In den Papierkorb legen', 'Cmd+Backspace'), sep,
       cmd('chooseRoot', 'Arbeitsordner wählen …', 'Cmd+O') ] },
     { label: 'Bearbeiten', submenu: [
-      { role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, sep,
+      cmd('undo', 'Widerrufen', 'Cmd+Z'), cmd('redo', 'Wiederholen', 'Shift+Cmd+Z'), sep,
       { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' },
-      { role: 'selectAll', label: 'Alles auswählen' } ] },
+      cmd('selectAll', 'Alles auswählen', 'Cmd+A') ] },
     { label: 'Darstellung', submenu: [
       cmd('refresh', 'Aktualisieren', 'Cmd+R'), sep,
       radio('sortName', 'Nach Name sortieren', true), radio('sortType', 'Nach Typ sortieren', false),

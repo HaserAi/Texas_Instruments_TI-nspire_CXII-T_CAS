@@ -8,6 +8,9 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nspire-test-'));
 fs.mkdirSync(path.join(T, 'Mathe')); fs.mkdirSync(path.join(T, 'Physik'));
 fs.writeFileSync(path.join(T, 'Mathe', 'Funktionen.tns'), 'a');
 fs.writeFileSync(path.join(T, 'Notizen.tns'), 'bb');
+// Kleines .tns-Dokument für den Seitensortierer: 2 Probleme mit 3 und 2 Seiten
+const TNS = require('../electron/tns');
+fs.writeFileSync(path.join(T, 'Sortieren.tns'), TNS._test.build([{ name: 'Erstes', pages: ['Alpha', 'Beta', 'Gamma'] }, { name: 'Zweites', pages: ['Delta', 'Epsilon'] }]));
 const ext = path.join(T, '..', path.basename(T) + '-extern'); fs.mkdirSync(path.join(ext, 'Ordner'), { recursive: true });
 fs.writeFileSync(path.join(ext, 'Ordner', 'x.tns'), 'x');
 
@@ -26,6 +29,27 @@ const js = `
   try { await api("move", {paths:[R + "/Mathe"], dest:R + "/Mathe"}); out.push("FEHLER: self-move erlaubt"); } catch (e) { out.push("self-move blockiert: " + e.message); }
   try { await api("list", {path:R + "/.."}); out.push("FEHLER: Zugriff ausserhalb erlaubt"); } catch (e) { out.push("ausserhalb blockiert: " + e.message); }
   try { await api("rename", {path:R + "/Mathe", name:"a/b"}); out.push("FEHLER: ungültiger Name erlaubt"); } catch (e) { out.push("ungültiger Name blockiert"); }
+  // Seitensortierer: Datei-Ebene
+  const D = R + "/Sortieren.tns", fmt = d => d.problems.map(p => p.name + "[" + p.pages.map(g => g.text).join(",") + "]").join("|");
+  const d0 = await api("docOpen", {path:D});
+  const d1 = await api("docSave", {token:d0.token, plan:[{name:"Zweites", pages:[[1,0],[1,1]]}, {name:"Erstes", pages:[[0,2],[0,0],[0,1]]}]});
+  out.push("sort1=" + fmt(await api("docOpen", {path:D})));
+  const o1 = await api("docOpen", {path:D}), o2 = await api("docOpen", {path:D});
+  await api("docSave", {token:o1.token, plan:[{name:"Zweites", pages:[[0,1],[0,0]]}, {name:"Erstes", pages:[[1,0],[1,1],[1,2]]}]});
+  try { await api("docSave", {token:o2.token, plan:[{pages:[[0,0]]}]}); out.push("FEHLER: veraltete Fassung gesichert"); } catch (e) { out.push(/inzwischen geändert/.test(e.message) ? "veraltet blockiert" : "FEHLER " + e.message); }
+  try { await api("docOpen", {path:R + "/Mathe/Funktionen.tns"}); out.push("FEHLER: kaputte Datei geöffnet"); } catch (e) { out.push("kaputt erkannt"); }
+  // Seitensortierer: Oberfläche (Kachel wählen, mit ⌥→ verschieben, sichern)
+  await SORT.show(D);
+  const tiles = document.querySelectorAll("#srtlist .tile");
+  tiles[0].dispatchEvent(new MouseEvent("mousedown", {bubbles:true, button:0}));
+  $("#srtbody").dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight", altKey:true, bubbles:true}));
+  const dirtyShown = $("#srtinfo").textContent.includes("Nicht gesichert");
+  await SORT.save(false);
+  out.push("ui=" + tiles.length + " Kacheln, " + (dirtyShown ? "ungesichert angezeigt" : "-") + " | " + fmt(await api("docOpen", {path:D})));
+  await SORT.save(true);
+  await SORT.hide();
+  out.push("kopie=" + (await api("list", {path:R})).filter(i => i.name.startsWith("Sortieren")).map(i => i.name).sort().join(","));
+  out.push("sicherungen=" + (await api("list", {path:R + "/.Sicherungen"})).length + " sortierer=" + !document.body.classList.contains("srt"));
   return out.join("\\n");`;
 
 // Übersetzung von Formeln in Tastendrücke (ohne Rechner prüfbar)
@@ -72,10 +96,13 @@ try {
 const line = output.split('\n').filter(l => !/^\s*$/.test(l)).join('\n');
 console.log(line);
 const expected = [
-  'root=Mathe/1,Notizen.tns,Physik/0',
-  'after=Mathe/2,Ordner/1,Physik/1,Vorlagen/1',
+  'root=Mathe/1,Notizen.tns,Physik/0,Sortieren.tns',
+  'after=Mathe/2,Ordner/1,Physik/1,Sortieren.tns,Vorlagen/1',
   'Vorlagen=Notizen.tns | Mathe=Funktionen (2).tns,Funktionen.tns | Physik=neu.tns | Ordner=x.tns',
-  'self-move blockiert', 'ausserhalb blockiert', 'ungültiger Name blockiert'
+  'self-move blockiert', 'ausserhalb blockiert', 'ungültiger Name blockiert',
+  'sort1=Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]', 'veraltet blockiert', 'kaputt erkannt',
+  'ui=5 Kacheln, ungesichert angezeigt | Zweites[Delta,Epsilon]|Erstes[Gamma,Alpha,Beta]',
+  'kopie=Sortieren (sortiert).tns,Sortieren.tns', 'sicherungen=3 sortierer=true'
 ];
 const ok = !keyFails.length && output.includes('SELFTEST OK') && expected.every(e => output.includes(e)) && !output.includes('FEHLER');
 console.log(ok ? '\n✔ Alle Tests bestanden' : '\n✘ Test fehlgeschlagen');

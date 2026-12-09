@@ -313,6 +313,60 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
 .fempty{color:var(--muted)}
 @media (max-width:900px){#tools{width:290px}}
 
+/* ---------- Seitensortierer ---------- */
+body.srt{display:flex;flex-direction:column}
+body.srt #menubar{flex:none}
+body.srt #toolbar,body.srt #taskbar,body.srt #addr,body.srt #main,body.srt #status{display:none}
+#sorter{flex:1;display:flex;min-height:0;padding:8px}
+#sorter[hidden]{display:none}
+#sortpane{flex:1;background:var(--content);position:relative}
+body.mac #sortpane .phdr{padding-left:78px}
+#srttitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#srtwhere{font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+#sorthdr .cap .tb{width:30px}
+#sorthdr .btn:disabled{opacity:.4}
+@media (max-width:1000px){#sorthdr .wide{display:none}#srtwhere{display:none}}
+@media (max-width:860px){#srtbackups{display:none}}
+#srtbody{flex:1;overflow:auto;padding:4px 16px 24px;outline:none}
+.prb{margin:8px 0 2px;padding:4px 6px 8px;border-radius:14px;position:relative}
+.prb.dragging{opacity:.4}
+.prb.ins-before{box-shadow:0 -3px 0 var(--accent)}
+.prb.ins-after{box-shadow:0 3px 0 var(--accent)}
+.phd{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px;border-bottom:.5px solid var(--sep);margin-bottom:6px}
+.grip{cursor:grab;color:var(--faint);font-size:13px;letter-spacing:-3px;padding:0 4px 0 0}
+.pname{font-weight:700;font-size:13.5px;padding:2px 7px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.pname:hover{background:var(--fill)}
+.phd .pin{font-weight:700;font-size:13.5px;padding:2px 7px;border:0;border-radius:7px;outline:none;width:260px;background:var(--content);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
+.pcount{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.pdel{margin-left:auto;border:0;background:none;color:var(--muted);border-radius:7px;padding:2px 9px;font-size:12px}
+.pdel:hover{background:var(--fill);color:var(--danger)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,152px);gap:14px;padding:4px 4px 2px;min-height:40px;border-radius:12px}
+.pempty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;height:80px;border:1.5px dashed var(--sep);border-radius:12px;color:var(--muted)}
+.pgrid.drop .pempty{border-color:var(--accent);color:var(--accent)}
+.tile{position:relative;height:118px;display:flex;flex-direction:column;border-radius:11px;background:var(--content);
+  border:.5px solid var(--edge);box-shadow:var(--shadow)}
+.tile .th{display:flex;align-items:center;gap:4px;padding:5px 7px;font-size:11px;font-weight:600;border-bottom:.5px solid var(--sep);white-space:nowrap;overflow:hidden}
+.tile .th span:last-child{overflow:hidden;text-overflow:ellipsis;margin-left:2px}
+.tile .tx{flex:1;margin:5px 8px 18px;font-size:10.5px;line-height:1.35;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;word-break:break-word}
+.tile .tn{position:absolute;right:7px;bottom:4px;font-size:10.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.tile .tn.mv{color:var(--accent)}
+.tile .guest{position:absolute;left:8px;bottom:4px;font-size:10px;font-weight:600;color:var(--warn)}
+.tile.sel{box-shadow:0 0 0 2.5px var(--accent),var(--shadow)}
+.tile.dragging{opacity:.35}
+.tile.ins-before::before,.tile.ins-after::after{content:'';position:absolute;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--accent)}
+.tile.ins-before::before{left:-9px}
+.tile.ins-after::after{right:-9px}
+.app{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:16px;padding:0 3px;border-radius:4px;color:#fff;font-size:9.5px;font-weight:700;flex:none}
+#srtnewzone{margin:14px 6px 0;height:52px;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px dashed var(--sep);border-radius:14px;color:var(--muted)}
+#srtnewzone:hover{background:var(--fill);color:var(--text)}
+#srtnewzone.drop{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#srtinfo{flex:none;display:flex;align-items:center;gap:16px;min-height:30px;padding:4px 16px;border-top:.5px solid var(--sep);color:var(--muted);font-size:11.5px;overflow:hidden}
+#srtinfo span{white-space:nowrap}
+#srtinfo .warn{color:var(--warn);white-space:normal}
+#srtbusy{position:absolute;inset:48px 0 0;display:flex;align-items:center;justify-content:center;gap:4px;background:color-mix(in srgb,var(--content) 70%,transparent);font-weight:500;z-index:5}
+#srtbusy[hidden]{display:none}
+
 /* Windows und „Transparenz reduzieren“: ruhige, deckende Flächen */
 @media (prefers-reduced-transparency:reduce){
   body.mac{background:var(--win)}
@@ -337,6 +391,7 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
   <div class="cap glass"><button class="tb" data-cmd="newFolder" data-tip="Legt hier einen neuen Ordner an" data-key="⇧⌘N" aria-label="Neuer Ordner"><svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button><button class="tb" data-cmd="rename" data-tip="Gibt der Auswahl einen neuen Namen" data-key="F2" aria-label="Umbenennen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L15.6 5.2a2.1 2.1 0 0 1 3 3L8.4 18.8zM13.8 7l3.2 3.2"/></svg></button><button class="tb" data-cmd="trash" data-tip="Legt die Auswahl in den Papierkorb. Auf dem Rechner wird sie endgültig gelöscht." data-key="⌘⌫" aria-label="Löschen"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M10 4h4M6.5 7l.9 11.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8L17.5 7M10 11v5M14 11v5"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="cut" data-tip="Merkt die Auswahl zum Verschieben" data-key="⌘X" aria-label="Ausschneiden"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="2.6"/><circle cx="17" cy="17.5" r="2.6"/><path d="M8.6 15.4L17 4M15.4 15.4L7 4"/></svg></button><button class="tb" data-cmd="copy" data-tip="Merkt die Auswahl zum Kopieren" data-key="⌘C" aria-label="Kopieren"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 6V6a2.5 2.5 0 0 0-2.5-2h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6 15"/></svg></button><button class="tb" data-cmd="paste" data-tip="Fügt das Gemerkte in diesen Ordner ein" data-key="⌘V" aria-label="Einfügen"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.5"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="import" data-tip="Holt Dateien vom Computer in diesen Ordner" data-key="⌘I" aria-label="Importieren"><svg viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></button><button class="tb" data-cmd="export" data-tip="Speichert eine Kopie der Auswahl an einem anderen Ort" data-key="⌘E" aria-label="Exportieren"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+  <div class="cap glass"><button class="tb" data-cmd="sortPages" data-tip="Seiten und Probleme eines Dokuments neu ordnen, verschieben oder entfernen" data-key="⌘P" aria-label="Seiten sortieren"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="7" height="6.5" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="6.5" rx="1.6"/><path d="M14 16.8h6.5M17.3 13.6l3.2 3.2-3.2 3.2"/></svg></button></div>
   <div class="cap glass"><button class="tb" data-cmd="refresh" data-tip="Liest den Ordner neu ein" data-key="⌘R" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M18.5 3.8v4h-4"/></svg></button><button class="tb" data-cmd="chooseRoot" data-tip="Welcher Ordner links unter „Computer“ erscheint" data-key="⌘O" aria-label="Arbeitsordner wählen"><svg viewBox="0 0 24 24"><path d="M3 17V7.5a2 2 0 0 1 2-2h4l2 2h6.5a2 2 0 0 1 2 2V11M3 17l2.6-5.4a1 1 0 0 1 .9-.6H20a1 1 0 0 1 .9 1.4L18.6 17a2.5 2.5 0 0 1-2.3 2H5a2 2 0 0 1-2-2z"/></svg></button></div>
 </div>
 
@@ -390,6 +445,24 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
       <progress id="fprog" hidden></progress>
       <div id="flist"></div>
     </div>
+  </div>
+</div>
+
+<div id="sorter" hidden>
+  <div class="pane" id="sortpane">
+    <div class="phdr dragbar" id="sorthdr">
+      <button class="btn" id="srtback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button>
+      <span id="srttitle">Seiten sortieren</span><span id="srtwhere"></span><span class="grow"></span>
+      <div class="cap glass"><button class="tb" id="srtundo" data-need="undo" title="Widerrufen" aria-label="Widerrufen"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="tb" id="srtredo" data-need="redo" title="Wiederholen" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></div>
+      <button class="btn" id="srtnew" title="Neues Problem anlegen (mit der Auswahl, falls Seiten ausgewählt sind)">+ Problem</button>
+      <button class="btn" id="srtdel" data-need="sel" title="Ausgewählte Seiten entfernen">Entfernen</button>
+      <button class="btn" id="srtbackups" title="Ordner mit den Sicherungen der Originale öffnen">Sicherungen</button>
+      <button class="btn" id="srtcopy" title="Als neue Datei daneben sichern, das Original bleibt">Als Kopie<span class="wide"> sichern</span></button>
+      <button class="btn pri" id="srtsave" data-need="save" title="Neue Reihenfolge sichern">Sichern</button>
+    </div>
+    <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
+    <div id="srtinfo"></div>
+    <div id="srtbusy" hidden><i class="spin"></i><span></span></div>
   </div>
 </div>
 
@@ -472,6 +545,12 @@ const C = {
   back:      {label:'Zurück', key:'⌘[', run:goBack, on:() => S.hist.length > 0},
   up:        {label:'Übergeordneter Ordner', key:'⌘↑', run:goUp, on:() => S.cwd !== rootOf(S.cwd).path},
   open:      {label:'Öffnen', key:'↩', run:openSel, on:hasSel},
+  sortPages: {label:'Seiten sortieren …', key:'⌘P', run:() => SORT.show(selItems()[0].path), on:() => S.sel.size === 1 && isTns(selItems()[0])},
+  docSave:   {label:'Sichern', key:'⌘S', run:() => SORT.save(false), on:() => SORT.canSave()},
+  docSaveCopy:{label:'Als Kopie sichern', key:'⇧⌘S', run:() => SORT.save(true), on:() => SORT.canCopy()},
+  docBackups:{label:'Sicherungen zeigen', run:() => api('docBackups'), on:() => ELECTRON},
+  undo:      {label:'Widerrufen', key:'⌘Z', run:() => SORT.undo(), on:() => SORT.canUndo()},
+  redo:      {label:'Wiederholen', key:'⇧⌘Z', run:() => SORT.redo(), on:() => SORT.canRedo()},
   reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE && !isCalcPath(S.cwd)},
   newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder},
   rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1},
@@ -480,7 +559,7 @@ const C = {
   copy:      {label:'Kopieren', key:'⌘C', run:() => setClip('copy'), on:hasSel},
   paste:     {label:'Einfügen', key:'⌘V', run:paste, on:() => !!S.clip},
   trash:     {label:'In den Papierkorb legen', key:'⌘⌫', run:trashSel, on:hasSel},
-  selectAll: {label:'Alles auswählen', key:'⌘A', run:selectAll},
+  selectAll: {label:'Alles auswählen', key:'⌘A', run:() => SORT.open ? SORT.selectAll() : selectAll()},
   import:    {label:'Importieren …', key:'⌘I', run:importFiles},
   export:    {label:'Exportieren …', key:'⌘E', run:exportSel, on:hasSel},
   chooseRoot:{label:'Arbeitsordner wählen …', key:'⌘O', run:chooseRoot},
@@ -500,14 +579,18 @@ const C = {
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
 };
 const MENUS = {
-  'Datei':      ['newFolder','import','export','-','open','reveal','-','chooseRoot'],
-  'Bearbeiten': ['cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
+  'Datei':      ['newFolder','import','export','-','open','sortPages','reveal','-','docSave','docSaveCopy','docBackups','-','chooseRoot'],
+  'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
   'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
   'Hilfe':      ['shortcuts','about']
 };
-// In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner
-const enabled = id => (!CTL.open || ['control','calcInfo','calcReconnect','shortcuts','about','themeAuto','themeLight','themeDark'].includes(id)) && (!C[id].on || C[id].on());
+// In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
+const ALWAYS = ['shortcuts','about','themeAuto','themeLight','themeDark'];
+const CTL_IDS = ['control','calcInfo','calcReconnect', ...ALWAYS];
+const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll', ...ALWAYS];
+const isTns = it => it && !it.dir && ext(it.name) === 'tns';
+const enabled = id => (CTL.open ? CTL_IDS.includes(id) : SORT.open ? SORT_IDS.includes(id) : !['docSave','docSaveCopy','undo','redo'].includes(id)) && (!C[id].on || C[id].on());
 async function run(id){
   if (!enabled(id)) return;
   try { await C[id].run(); } catch (e) { error(e); }
@@ -543,7 +626,7 @@ async function load(keepSel){
 async function onCalcStatus(st){
   const was = S.calc.state;
   S.calc = st || {state:'none'};
-  CTL.statusChanged();
+  CTL.statusChanged(); SORT.statusChanged();
   if (S.calc.root) S.expanded.add(S.calc.root.path);
   if (was !== 'ready' && S.calc.state === 'ready') toast('Rechner verbunden: ' + S.calc.root.name);
   if (was === 'ready' && S.calc.state !== 'ready') {
@@ -615,7 +698,8 @@ function updateToolbar(){
 let menuSent = '';
 function syncMenu(){
   if (!ELECTRON || !IS_MAC || !S.root) return;
-  const state = {off: Object.keys(C).filter(id => !enabled(id)), sort: {name:'sortName', type:'sortType', size:'sortSize', mtime:'sortDate'}[S.sort.key]};
+  // Widerrufen/Alles auswählen bleiben an: in Textfeldern gelten sie dem Text
+  const state = {off: Object.keys(C).filter(id => !enabled(id) && !['undo','redo','selectAll'].includes(id)), sort: {name:'sortName', type:'sortType', size:'sortSize', mtime:'sortDate'}[S.sort.key]};
   const key = JSON.stringify(state);
   if (key !== menuSent) { menuSent = key; api('menuState', state).catch(() => {}); }
 }
@@ -834,7 +918,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 function showShortcuts(){
   const rows = [['Öffnen','↩ oder Doppelklick'],['Umbenennen','F2'],['Neuer Ordner','⇧⌘N'],['Kopieren / Ausschneiden / Einfügen','⌘C / ⌘X / ⌘V'],
     ['Duplizieren','⌘D'],['In den Papierkorb','⌘⌫ oder Entf'],['Alles auswählen','⌘A'],['Zurück / Nach oben','⌘[ / ⌘↑'],['Suchen','⌘F'],
-    ['Importieren / Exportieren','⌘I / ⌘E'],['Aktualisieren','⌘R'],['Rechner steuern','⌘T'],['Formel an den Rechner senden','⌘↩'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
+    ['Importieren / Exportieren','⌘I / ⌘E'],['Seiten sortieren','⌘P'],['Im Seitensortierer: Sichern / Widerrufen','⌘S / ⌘Z'],['Seite verschieben','⌥← / ⌥→'],['Aktualisieren','⌘R'],['Rechner steuern','⌘T'],['Formel an den Rechner senden','⌘↩'],['Kopieren statt Verschieben beim Ziehen','⌥ gedrückt halten']];
   for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
@@ -847,7 +931,7 @@ async function showCalcInfo(){
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 function showAbout(){
-  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.2</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.3</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 
@@ -932,14 +1016,14 @@ wrap.addEventListener('mousedown', e => { if (!e.target.closest('.row') && !e.ta
 $('#lhdr').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (h) setSort(h.dataset.sort); });
 
 document.addEventListener('contextmenu', e => {
-  if (CTL.open) return;
+  if (CTL.open || SORT.open) return;
   e.preventDefault();
   if (e.target.closest('input')) return;
-  if (e.target.closest('.row')) return showMenu(['open','reveal','-','cut','copy','paste','duplicate','-','rename','export','trash'], e.clientX, e.clientY);
+  if (e.target.closest('.row')) return showMenu(['open','sortPages','reveal','-','cut','copy','paste','duplicate','-','rename','export','trash'], e.clientX, e.clientY);
   const n = e.target.closest('.node');
   if (n && n.classList.contains('file')) {
     const x = e.clientX, y = e.clientY;
-    return void pickInTree(n.dataset.path).then(() => showMenu(['open','reveal','-','cut','copy','duplicate','-','rename','export','trash'], x, y));
+    return void pickInTree(n.dataset.path).then(() => showMenu(['open','sortPages','reveal','-','cut','copy','duplicate','-','rename','export','trash'], x, y));
   }
   if (n) { navigate(n.dataset.path); return showMenu(['newFolder','paste','import','-','reveal'], e.clientX, e.clientY); }
   if (e.target.closest('#listwrap')) { S.sel.clear(); updateSel(); return showMenu(['newFolder','paste','import','-','refresh','sortName','sortType','sortSize','sortDate'], e.clientX, e.clientY); }
@@ -989,6 +1073,7 @@ $('#search').addEventListener('keydown', e => {
 
 /* ---------- Ziehen & Ablegen ---------- */
 document.addEventListener('dragstart', e => {
+  if (SORT.open) return;
   const r = e.target.closest && e.target.closest('.row'); if (!r) return;
   const p = r.dataset.path;
   if (!S.sel.has(p)) { S.sel = new Set([p]); updateSel(); }
@@ -1012,6 +1097,7 @@ function canDrop(d, copy){
 }
 let springT = null, springP = null;
 document.addEventListener('dragover', e => {
+  if (SORT.open) return;
   e.preventDefault();
   const d = destOf(e); clearDrop();
   const cp = copyMod(e) || (S.drag && d && crossLoc(S.drag, d.path));
@@ -1025,7 +1111,8 @@ document.addEventListener('dragover', e => {
   } else e.dataTransfer.dropEffect = 'none';
 });
 document.addEventListener('drop', async e => {
-  e.preventDefault(); clearTimeout(springT); springP = null;
+  e.preventDefault();
+  if (SORT.open) return; clearTimeout(springT); springP = null;
   const d = destOf(e); clearDrop();
   if (!d) return;
   try {
@@ -1036,11 +1123,11 @@ document.addEventListener('drop', async e => {
 
 /* ---------- Tastatur ---------- */
 document.addEventListener('keydown', e => {
-  if (CTL.open || document.querySelector('.modal') || S.renaming) return;
+  if (CTL.open || SORT.open || document.querySelector('.modal') || S.renaming) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, m = e.metaKey || e.ctrlKey;
   if (k === 'Escape') { if (openMenu) closeMenu(); else { S.sel.clear(); updateSel(); } return; }
   const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', t:'control', i:'import', e:'export', o:'chooseRoot', r:'refresh',
-                   '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null}
+                   '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null, p:'sortPages'}
                 : {Enter:'open', F2:'rename', Delete:'trash'};
   if (e.altKey && !m && (k === 'ArrowLeft' || k === 'ArrowUp')) { e.preventDefault(); run(k === 'ArrowLeft' ? 'back' : 'up'); return; }
   if (m && k === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); return; }
@@ -1056,11 +1143,13 @@ document.addEventListener('keydown', e => {
 });
 for (const [ev, id] of [['copy','copy'], ['cut','cut'], ['paste','paste']])
   document.addEventListener(ev, e => {
-    if (CTL.open || e.target.closest && e.target.closest('input') || document.querySelector('.modal') || S.renaming) return;
+    if (CTL.open || SORT.open || e.target.closest && e.target.closest('input') || document.querySelector('.modal') || S.renaming) return;
     e.preventDefault(); run(id);
   });
 if (ELECTRON) {
   window.nspire.onMenu(({id, key}) => {
+    // Widerrufen & Co. in einem Textfeld gelten dem Text
+    if (['undo','redo','selectAll'].includes(id) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { document.execCommand(id); return; }
     if (!C[id] || document.querySelector('.modal') || S.renaming) return;
     // Tastenkürzel in einem Textfeld gelten dem Text, nicht den Dateien
     if (key && !CTL.open && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
@@ -1069,7 +1158,7 @@ if (ELECTRON) {
   appearance().catch(() => {});
   window.addEventListener('focus', () => appearance().catch(() => {}));
 }
-window.addEventListener('focus', () => { if (!CTL.open && !S.renaming && !document.querySelector('.modal') && S.root) load(true); });
+window.addEventListener('focus', () => { if (!CTL.open && !SORT.open && !S.renaming && !document.querySelector('.modal') && S.root) load(true); });
 
 /* ---------- Demo-Dateisystem für den Browser ---------- */
 const mock = (() => {
@@ -1153,6 +1242,7 @@ async function apiRaw(cmd, args){
 <script src="bild.js"></script>
 <script src="maus.js"></script>
 <script src="steuern.js"></script>
+<script src="sortierer.js"></script>
 <script>
 'use strict';
 init().catch(e => console.error("INIT-FEHLER", e && e.stack || e));

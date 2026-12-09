@@ -4,6 +4,7 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const crypto = require('crypto');
 const K = require('./calc');
 const { isCalc, cpath, cui, cjoin, cparent, cbase, NspireError } = K;
 
@@ -96,6 +97,31 @@ module.exports = (calc, emit) => ({
     return calc.run(async c => {
       if ((await K.stat(c, s)).dir) throw fail('Ordner auf dem Rechner öffnest du direkt hier in der App.');
       return { name: K.localName(cbase(s)), data: await c.readFile(s) };
+    });
+  },
+
+  // Seitensortierer: Dokument auf dem Rechner ersetzen (oder als Kopie daneben ablegen). Erst unter einem
+  // Hilfsnamen vollständig schreiben und prüfen, dann tauschen – so geht das Original nie verloren.
+  saveDoc: ({ path: p, data, expectHash, copyName }) => {
+    const s = cpath(p), buf = Buffer.from(data);
+    return calc.run(async c => {
+      const dir = cparent(s);
+      if (copyName) {
+        const t = await K.uniqueName(c, dir, copyName);
+        await c.writeFile(t, buf);
+        return cui(t);
+      }
+      const cur = await c.readFile(s).catch(() => null);
+      if (!cur) throw fail(`„${cbase(s)}“ wurde auf dem Rechner nicht mehr gefunden.`);
+      if (crypto.createHash('sha1').update(cur).digest('hex') !== expectHash)
+        throw fail(`„${cbase(s)}“ wurde auf dem Rechner inzwischen geändert. Öffne die Datei neu im Seitensortierer.`);
+      const tmp = await K.uniqueName(c, dir, cbase(s).replace(/\.tns$/i, '') + ' (wird gespeichert).tns');
+      await c.writeFile(tmp, buf);
+      const a = await c.attr(tmp).catch(() => null);
+      if (!a || a.size !== buf.length) { await c.remove(tmp).catch(() => {}); throw fail('Die Datei kam nicht vollständig auf dem Rechner an. Das Original ist unverändert.'); }
+      await c.remove(s);
+      await c.move(tmp, s);
+      return cui(s);
     });
   },
 

@@ -78,8 +78,9 @@ jobs:
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
             Für die Verbindung zum Rechner ist unter Windows 10/11 kein zusätzlicher Treiber nötig.
 
-            ## Neu seit 1.2.0
-            Rechner steuern (Bildschirm, Tasten, Formeln, Aufnahme) und eine neue Oberfläche in Hell und Dunkel.
+            ## Neu in 1.3.0: Seitensortierer
+            Seiten und Probleme eines .tns-Dokuments ordnen, zwischen Problemen verschieben, umbenennen und entfernen –
+            auf dem Computer und direkt auf dem Rechner. Vor dem Sichern wird das Original gesichert.
             Alle Änderungen: CHANGELOG.md
 
             ## Rechner verbinden
