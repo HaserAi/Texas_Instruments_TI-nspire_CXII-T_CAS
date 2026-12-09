@@ -11,11 +11,11 @@ const { textToStrokes } = require('./keys');
 const TNS = require('./tns');
 const crypto = require('crypto');
 const { findUpdate } = require('./updates');
+const updater = require('./updater');
 
 const IS_MAC = process.platform === 'darwin';
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
-let checkingUpdates = false;
 const calc = new CalcHost((event, data) => { if (win && !win.isDestroyed()) win.webContents.send(event === 'status' ? 'calc' : event, data); });
 const isCalc = p => typeof p === 'string' && p.startsWith('nspire:');
 
@@ -154,31 +154,7 @@ const handlers = {
     return { theme: a.theme || savedTheme() };
   },
   async menuState(a){ return menuState(a); },
-  async checkUpdates(){
-    if (checkingUpdates) return;
-    checkingUpdates = true;
-    try {
-      const installed = app.getVersion();
-      let update;
-      try { update = await findUpdate(installed, (url, options) => net.fetch(url, options)); }
-      catch { throw new UserError('Die Suche nach Updates ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.'); }
-      if (!win || win.isDestroyed()) return;
-      const title = 'Nach Updates suchen';
-      if (!update) {
-        await dialog.showMessageBox(win, { type: 'info', title, message: 'Die App ist auf dem neuesten Stand.', detail: `Installierte Version ${installed}` });
-        return;
-      }
-      const { response } = await dialog.showMessageBox(win, {
-        type: 'info', title, message: `Version ${update.version} ist verfügbar.`,
-        detail: update.download
-          ? `Installierte Version ${installed}. Der Installer stammt aus dem offiziellen GitHub-Repository von HaserAi. Beende die App, bevor du den Installer öffnest.`
-          : `Installierte Version ${installed}. Die verfügbaren Installer findest du im offiziellen GitHub-Repository von HaserAi.`,
-        buttons: ['Später', update.download ? 'Installer herunterladen' : 'Release öffnen'],
-        defaultId: 0, cancelId: 0
-      });
-      if (response === 1) await shell.openExternal(update.url);
-    } finally { checkingUpdates = false; }
-  },
+  async checkUpdates(){ return lookForUpdate(true); },
   // Nur im Selbsttest: USB-Hintergrundprozess abschießen, um den Neustart zu prüfen
   ...(SELFTEST_ROOT ? {
     async debugKillHost(){ calc.kill(); return true; },
@@ -438,6 +414,100 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
   catch (e) { return { ok: false, code: e.code, error: CODES[e.code] || e.message }; }
 });
 
+/* ---------- Updates ----------
+   Gesucht wird beim Start (abschaltbar) und über „Hilfe → Nach Updates suchen“. Geladen und installiert wird nur,
+   wenn der Benutzer zustimmt; vor dem Neustart fragt die App noch einmal. */
+const UPD = { busy: false, pending: null, relaunch: false };
+const updateDir = () => path.join(app.getPath('userData'), 'Update');
+const mb = n => Math.round(n / 1048576) + ' MB';
+function updateStatus(s){
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('update', s);
+    win.setProgressBar(s && s.state === 'download' && s.total ? s.done / s.total : -1);
+  }
+}
+async function ask(opts){
+  if (!win || win.isDestroyed()) return { response: opts.cancelId ?? 0, checkboxChecked: false };
+  return dialog.showMessageBox(win, { type: 'info', title: 'Software-Update', noLink: true, ...opts });
+}
+const autoCheck = () => loadSettings().updateCheck !== false;
+
+async function lookForUpdate(manual){
+  if (UPD.pending) return askRestart();
+  if (UPD.busy) { if (manual) updateStatus({ state: 'note', text: 'Das Update wird bereits geladen …' }); return; }
+  UPD.busy = true;
+  try {
+    const installed = app.getVersion();
+    let update;
+    try { update = await findUpdate(installed, (url, options) => net.fetch(url, options)); }
+    catch (e) {
+      if (manual) throw new UserError('Die Suche nach Updates ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.');
+      return;
+    }
+    const checkbox = { checkboxLabel: 'Beim Start automatisch nach Updates suchen', checkboxChecked: autoCheck() };
+    if (!update) {
+      if (!manual) return;
+      const r = await ask({ message: 'Die App ist auf dem neuesten Stand.', detail: `Installierte Version ${installed}`, buttons: ['OK'], ...checkbox });
+      saveSettings({ updateCheck: r.checkboxChecked });
+      return;
+    }
+    // Beim automatischen Suchen dieselbe Version höchstens alle drei Tage anbieten
+    const later = loadSettings().updateLater;
+    if (!manual && later && later.version === update.version && Date.now() - later.at < 3 * 86400000) return;
+
+    const target = update.asset && updater.installTarget({ exePath: app.getPath('exe'), isPackaged: app.isPackaged });
+    const notes = update.notes ? `\n\n${update.notes}` : '';
+    const how = target
+      ? `\n\nDas Update (${mb(update.asset.size)}) wird geladen und geprüft. Danach kannst du wählen, ob die App gleich neu startet.`
+      : `\n\n${app.isPackaged ? 'Die App kann sich hier nicht selbst aktualisieren (z. B. weil sie nicht im Ordner „Programme“ liegt).' : 'Diese Version kann sich nicht selbst aktualisieren.'} Der Installer öffnet sich im Browser.`;
+    const r = await ask({
+      message: `Version ${update.version} ist verfügbar.`,
+      detail: `Installiert ist Version ${installed}.${notes}${how}`,
+      buttons: ['Später', target ? 'Jetzt aktualisieren' : (update.download ? 'Installer herunterladen' : 'Release öffnen')],
+      // Beim automatischen Suchen ist „Später“ vorgewählt: ein versehentliches Return lädt nichts
+      defaultId: manual ? 1 : 0, cancelId: 0, ...checkbox
+    });
+    saveSettings({ updateCheck: r.checkboxChecked, updateLater: r.response === 0 ? { version: update.version, at: Date.now() } : null });
+    if (r.response !== 1) return;
+    if (!target) return shell.openExternal(update.url);
+
+    const total = update.asset.size;
+    updateStatus({ state: 'download', version: update.version, done: 0, total });
+    try {
+      await fsp.rm(updateDir(), { recursive: true, force: true });
+      const file = await updater.download(update.asset, updateDir(), (url, options) => net.fetch(url, options),
+        done => updateStatus({ state: 'download', version: update.version, done, total }));
+      UPD.pending = target.kind === 'mac'
+        ? { kind: 'mac', version: update.version, bundle: target.bundle, dir: updateDir(), staged: await updater.prepareMac(file, target.bundle, update.version) }
+        : { kind: 'win', version: update.version, file };
+    } catch (e) {
+      updateStatus(null);
+      await fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
+      const r2 = await ask({ type: 'error', message: 'Das Update konnte nicht installiert werden.', detail: e.message, buttons: ['OK', 'Installer im Browser öffnen'], cancelId: 0 });
+      if (r2.response === 1) await shell.openExternal(update.url);
+      return;
+    }
+    updateStatus({ state: 'ready', version: update.version });
+    await askRestart();
+  } finally { UPD.busy = false; }
+}
+
+async function askRestart(){
+  const p = UPD.pending;
+  let work = {};
+  try { work = await win.webContents.executeJavaScript('({sort: typeof SORT !== "undefined" && SORT.open && SORT.canSave(), busy: S.busy > 0})'); } catch {}
+  const warn = [work.sort && 'Im Seitensortierer gibt es ungesicherte Änderungen.', work.busy && 'Gerade läuft eine Übertragung mit dem Rechner.'].filter(Boolean).join(' ');
+  const r = await ask({
+    message: `Version ${p.version} ist bereit zur Installation.`,
+    detail: 'Zum Installieren beendet sich die App und startet danach neu. Du kannst das Update auch beim nächsten Beenden installieren lassen.'
+      + (warn ? `\n\n${warn} Sichere bzw. warte zuerst, bevor du neu startest.` : ''),
+    // Neu gestartet wird nur auf ausdrücklichen Klick, nie mit Return
+    buttons: ['Beim Beenden installieren', 'Jetzt neu starten'], defaultId: 0, cancelId: 0
+  });
+  if (r.response === 1) { UPD.relaunch = true; app.quit(); }
+  else updateStatus({ state: 'ready', version: p.version });
+}
+
 /* ---------- Erscheinungsbild ---------- */
 const THEMES = ['system', 'light', 'dark'];
 const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSettings().theme; return THEMES.includes(t) ? t : 'system'; };
@@ -533,6 +603,15 @@ else {
     nativeTheme.themeSource = savedTheme();
     buildMenu(); createWindow();
     if (!SELFTEST_ROOT || process.env.NSPIRE_SELFTEST_CALC) calc.start();
+    // Reste eines installierten Updates entfernen, dann (falls gewünscht) nach einer neuen Version suchen
+    if (!SELFTEST_ROOT && app.isPackaged) {
+      fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
+      if (autoCheck()) setTimeout(() => lookForUpdate(false).catch(() => {}), 6000);
+    }
+  });
+  // Ein bereitliegendes Update wird erst installiert, wenn das Beenden wirklich passiert
+  app.on('will-quit', () => {
+    if (UPD.pending) { try { updater.install(UPD.pending, { relaunch: UPD.relaunch }); } catch (e) { console.error('[update]', e.message); } UPD.pending = null; }
   });
   // Erst den Rechner freigeben, dann beenden
   let released = false;

@@ -23,9 +23,12 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 **Windows:** Installer starten. Erscheint „Der Computer wurde durch Windows geschützt“, auf
 *„Weitere Informationen“ → „Trotzdem ausführen“* klicken. Danach gibt es eine Verknüpfung im Startmenü und auf dem Desktop.
 
-Unter **Hilfe → Nach Updates suchen** kannst du die neueste stabile Version prüfen und den passenden Installer aus den
-offiziellen [GitHub-Releases von HaserAi](https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases) herunterladen.
-Schließe den Dateimanager vor der Installation.
+**Updates** (ab Version 1.4.0): Beim Start schaut die App, ob es eine neue Version gibt, und fragt nach.
+Sagst du ja, lädt sie das Update, prüft es und fragt dann, ob sie gleich neu starten oder das Update beim Beenden
+installieren soll. Ohne Zustimmung wird nichts geladen oder installiert. Von Hand: **Hilfe → Nach Updates suchen**;
+dort lässt sich die automatische Suche auch abschalten. Auf dem Mac muss die App dafür in einem beschreibbaren Ordner
+liegen (z. B. „Programme“), sonst öffnet sich der Installer aus den
+[GitHub-Releases](https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases) im Browser.
 
 ## Rechner verbinden
 
@@ -157,8 +160,8 @@ Was sich je Version geändert hat: [CHANGELOG.md](CHANGELOG.md).
 Version in `package.json` erhöhen und `CHANGELOG.md` ergänzen, dann:
 
 ```bash
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 GitHub baut dann die Installer für Mac und Windows und legt ein neues Release an.

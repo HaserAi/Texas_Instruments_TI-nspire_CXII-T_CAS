@@ -42,6 +42,22 @@ jobs:
       - name: USB-Bibliothek in der fertigen App prüfen
         shell: bash
         run: node tools/usbsmoke.js dist/${{ matrix.target == 'win' && 'win-unpacked' || 'mac-arm64' }}
+      # So installiert die App ein Update unter Windows: Installer still (/S) als Update über die vorhandene Installation
+      - name: Windows-Installer still installieren und aktualisieren
+        if: matrix.target == 'win'
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $setup = (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
+          function Installed { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Nspire Datei-Manager.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $exe = Installed
+          if (-not $exe) { throw 'Erstinstallation fehlgeschlagen' }
+          Write-Host "Installiert: $($exe.FullName)"
+          Start-Process $setup -ArgumentList '--updated','/S' -Wait
+          $exe = Installed
+          if (-not $exe) { throw 'Update-Installation fehlgeschlagen' }
+          Write-Host "Aktualisiert: $($exe.FullName)"
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.target }}
@@ -78,9 +94,10 @@ jobs:
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
             Für die Verbindung zum Rechner ist unter Windows 10/11 kein zusätzlicher Treiber nötig.
 
-            ## Neu in 1.3.0: Seitensortierer
-            Seiten und Probleme eines .tns-Dokuments ordnen, zwischen Problemen verschieben, umbenennen und entfernen –
-            auf dem Computer und direkt auf dem Rechner. Vor dem Sichern wird das Original gesichert.
+            ## Neu in 1.4.0
+            - Updates direkt in der App: Sie fragt nach, lädt und prüft das Update und installiert es auf Wunsch beim Neustart oder beim Beenden.
+            - Tastenfeld wie am CX II-T CAS: ctrl zeigt die Zweitfunktionen auf den Tasten.
+            - Zuverlässigere USB-Verbindung, auch wenn die TI-Nspire-Software geöffnet wird.
             Alle Änderungen: CHANGELOG.md
 
             ## Rechner verbinden

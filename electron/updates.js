@@ -1,4 +1,6 @@
 'use strict';
+// Neue Version auf GitHub finden. Die Antwort nennt den passenden Installer samt SHA-256-Prüfsumme,
+// damit die App ihn selbst laden und prüfen kann (siehe updater.js).
 
 const REPOSITORY = 'HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS';
 const RELEASES = `https://github.com/${REPOSITORY}/releases`;
@@ -9,6 +11,15 @@ function versionParts(version){
   const parts = match && match.slice(1).map(Number);
   if (!parts || !parts.every(Number.isSafeInteger)) throw new Error('Ungültige Versionsnummer.');
   return parts;
+}
+
+// Aus dem Release-Text nur den Abschnitt „Neu in …“ zeigen, ohne Markdown-Zeichen
+function releaseNotes(body){
+  if (typeof body !== 'string') return '';
+  const m = /^##\s*Neu[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body.replace(/\r/g, ''));
+  if (!m) return '';
+  const text = m[1].replace(/\*\*|`/g, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/\n{3,}/g, '\n\n').trim();
+  return text.length > 700 ? text.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : text;
 }
 
 async function findUpdate(installed, request, platform = process.platform, arch = process.arch){
@@ -31,13 +42,20 @@ async function findUpdate(installed, request, platform = process.platform, arch 
   if (platform === 'win32' && arch === 'x64') suffix = 'win-x64.exe';
   if (platform === 'darwin' && ['arm64', 'x64'].includes(arch)) suffix = `mac-${arch}.dmg`;
   const installer = suffix && `Nspire-Datei-Manager-${version}-${suffix}`;
-  const hasInstaller = !!installer && Array.isArray(release.assets) && release.assets.some(asset => asset?.name === installer && asset.state === 'uploaded');
+  const found = installer && Array.isArray(release.assets) && release.assets.find(asset => asset?.name === installer && asset.state === 'uploaded');
   const tag = release.tag_name;
+  const url = found ? `${RELEASES}/download/${tag}/${installer}` : `${RELEASES}/tag/${tag}`;
+  // Selbst installieren nur mit Prüfsumme von GitHub
+  const sha256 = found && /^sha256:([0-9a-f]{64})$/i.exec(found.digest || '');
   return {
     version,
-    download: hasInstaller,
-    url: hasInstaller ? `${RELEASES}/download/${tag}/${installer}` : `${RELEASES}/tag/${tag}`
+    download: !!found,
+    url,
+    notes: releaseNotes(release.body),
+    asset: sha256 && Number.isSafeInteger(found.size) && found.size > 0
+      ? { name: installer, size: found.size, sha256: sha256[1].toLowerCase(), url }
+      : null
   };
 }
 
-module.exports = { findUpdate };
+module.exports = { findUpdate, releaseNotes, versionParts };

@@ -1,9 +1,18 @@
 # Änderungen
 
-## Unveröffentlicht
+## 1.4.0 – 9. Dezember 2026
 
+### Neu: Updates in der App
+- Beim Start sucht die App nach einer neuen Version (abschaltbar) und **fragt**, ob sie aktualisieren soll –
+  nichts passiert ohne Zustimmung. Auch über **Hilfe → Nach Updates suchen**.
+- Das Update wird geladen und mit der SHA-256-Prüfsumme von GitHub geprüft. Danach fragt die App noch einmal:
+  **Jetzt neu starten** oder **Beim Beenden installieren**. Kein Installer, kein DMG, kein Ziehen in „Programme“ mehr.
+- Mac: Die App ersetzt sich selbst (wenn sie in einem beschreibbaren Ordner wie „Programme“ liegt).
+  Windows: Der Installer läuft unsichtbar als Update über die vorhandene Installation.
+- Klappt das nicht, öffnet sich wie bisher der Installer im Browser.
+
+### Außerdem (von Nico)
 - Blauer Akzent in Hell und Dunkel. Der Rechnerbildschirm wird immer geglättet, und ctrl zeigt die Zweitfunktionen auf den Tasten.
-- Unter **Hilfe → Nach Updates suchen** lässt sich die neueste stabile Version mit passendem Installer finden.
 - Der Status des Rechners aktualisiert sich auch im Leerlauf, wenn die TI-Nspire-Software geöffnet wird.
 - Nach einer vorübergehenden USB-Belegung versucht die App automatisch, den Rechner erneut zu verbinden.
 - Windows: Wenn der Rechner beim Verbindungsaufbau nicht antwortet, erscheint nach wenigen Sekunden ein Hinweis.

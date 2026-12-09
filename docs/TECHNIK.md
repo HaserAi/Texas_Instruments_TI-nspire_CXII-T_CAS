@@ -99,6 +99,24 @@ Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter
 - Ersetzen auf dem Rechner: unter „… (wird gespeichert).tns“ schreiben, Größe prüfen, Original löschen, umbenennen.
   Vorher wird die Datei neu gelesen und mit der geöffneten Fassung verglichen (SHA-1).
 
+## Updates
+
+`updates.js` fragt `releases/latest` bei GitHub ab und sucht den Installer für System und Prozessor. Selbst installiert
+wird nur mit der SHA-256-Prüfsumme, die GitHub zu jeder Release-Datei liefert (`digest`); fehlt sie, öffnet sich der
+Browser. `updater.js` lädt, prüft Größe und Prüfsumme und installiert – immer erst nach zwei Fragen
+(laden? neu starten oder beim Beenden?). Bei der Neustart-Frage ist „Beim Beenden installieren“ vorgewählt,
+damit ein versehentliches Return nichts neu startet.
+
+- **macOS:** Squirrel (electron-updater) verlangt eine Apple-Signatur, die App ist nur ad-hoc signiert. Deshalb:
+  DMG mit `hdiutil` einhängen, App mit `ditto` als versteckte `.… Update.app` neben die laufende kopieren,
+  Version prüfen. Beim Beenden wartet ein kleines Shell-Skript, bis der Prozess weg ist, tauscht die Bundles per
+  `mv` (geht das schief, bleibt die alte App) und startet auf Wunsch neu. Aus dem DMG, aus App Translocation
+  oder ohne Schreibrecht: kein Selbst-Update, sondern Browser.
+- **Windows:** `Setup.exe --updated /S [--force-run]` – der NSIS-Installer von electron-builder aktualisiert damit
+  still die vorhandene Installation (pro Benutzer, keine Adminrechte). Der Build prüft das auf dem Windows-Runner.
+- Ausprobiert am Mac: gebaute App mit Version 1.2.9 → Update auf das echte Release 1.3.0, beide Wege
+  (sofort neu starten / beim Beenden).
+
 ## Oberfläche
 
 - Aufnahme: Chromium gibt MP4-Daten nur an Schlüsselbildern heraus, daher `videoKeyFrameIntervalDuration: 2000`.
@@ -120,6 +138,8 @@ Gelesen wird in Blöcken von 1536 Bytes (Vielfaches von 512), damit libusb unter
 Tests mit Tastendrücken nur durchführen, wenn auf dem Rechner kein ungespeichertes Dokument offen ist.
 
 ## Nicht getestet
+
+- Selbst-Update unter Windows mit echtem Neustart (`--force-run`); im Build geprüft ist nur die stille Installation.
 
 - Windows mit angeschlossenem Rechner (die Verbindung ohne USB-Reset ist am Mac getestet, siehe „Windows“)
 - Abziehen des Kabels während einer Aufnahme

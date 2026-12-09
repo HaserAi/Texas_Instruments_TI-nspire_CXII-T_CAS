@@ -17,6 +17,12 @@ fs.writeFileSync(path.join(ext, 'Ordner', 'x.tns'), 'x');
 const js = `
   const R = (await api("root")).path, out = [];
   if (MENUS.Hilfe.includes("checkUpdates") && enabled("checkUpdates")) out.push("Update-Menü verfügbar");
+  showUpdate({state:"download", version:"9.9.9", done:50, total:200});
+  const upd1 = !$("#upd").hidden && $("#updtext").textContent === "Update 9.9.9 wird geladen … 25 %";
+  showUpdate({state:"ready", version:"9.9.9"});
+  const upd2 = $("#upd").classList.contains("ready") && $("#updbar").hidden;
+  showUpdate(null);
+  if (upd1 && upd2 && $("#upd").hidden) out.push("Update-Anzeige ok");
   const names = async p => (await api("list", {path:p})).map(i => i.name + (i.dir ? "/" + i.count : "")).sort().join(",");
   out.push("root=" + await names(R));
   const nf = await api("mkdir", {parent:R, name:"Neuer Ordner"});
@@ -142,6 +148,7 @@ const line = output.split('\n').filter(l => !/^\s*$/.test(l)).join('\n');
 console.log(line);
 const expected = [
   'Update-Menü verfügbar',
+  'Update-Anzeige ok',
   'Rechnersteuerung: Ctrl schaltet auf Wurzel, Glättung aktiv, blauer Akzent',
   'root=Mathe/1,Notizen.tns,Physik/0,Sortieren.tns',
   'after=Mathe/2,Ordner/1,Physik/1,Sortieren.tns,Vorlagen/1',
