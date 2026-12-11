@@ -180,6 +180,9 @@ Gemini hat ein kostenloses Kontingent; Claude und ChatGPT rechnen pro Anfrage ü
   den offenen Ordner, **Auf den Rechner** direkt auf den angeschlossenen Rechner.
 - Über die Uhr oben öffnest du frühere Gespräche; dort lässt sich der Verlauf auch löschen.
 
+Im Arbeitsordner legt die App zwei Ordner an: **KI-Dateien** (hier legst du Material ab; die Leiste zeigt diese Dateien
+zum Anhängen mit einem Klick) und **KI-Ergebnisse** (hierhin speichert „In KI-Ergebnisse speichern“ die fertigen Dokumente).
+
 Die Schlüssel liegen verschlüsselt auf deinem Computer und gehen nur an den jeweiligen Anbieter.
 Nachrichten und Anhänge werden vom gewählten Anbieter verarbeitet.
 

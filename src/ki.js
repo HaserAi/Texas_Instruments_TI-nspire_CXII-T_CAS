@@ -5,6 +5,7 @@
 const KIUI = (() => {
   const box = $('#ki'), msgs = $('#kimsgs'), text = $('#kitext'), chips = $('#kianh'), sel = $('#kianb'), quick = $('#kiquick');
   let st = null, gespraech = null, nachrichten = [], anhaenge = [], busy = false, open = false;
+  let anfrage = null, stand = { text: '', seiten: 0 };   // laufende Anfrage und ihr Zwischenstand
 
   const SCHNELL = [
     ['Zusammenfassung als Notes', 'Fasse den Inhalt der angehängten Datei als Notes-Seiten für den Rechner zusammen.'],
@@ -19,7 +20,7 @@ const KIUI = (() => {
   async function toggle(force){
     open = force ?? !open;
     document.body.classList.toggle('kiopen', open);
-    if (open) { await refresh(); text.focus(); }
+    if (open) { await refresh(); dateienZeigen(); text.focus(); }
   }
   async function refresh(){
     st = await api('kiStatus');
@@ -44,9 +45,11 @@ const KIUI = (() => {
     const seiten = d.probleme.flatMap((p, i) => p.seiten.map((s, j) => `<li><span class="kn">${i + 1}.${j + 1}</span>${esc(seitenInfo(s))}</li>`));
     const inhalt = d.probleme.flatMap((p, i) => p.seiten.map((s, j) => `<div class="kpg"><b>${i + 1}.${j + 1} ${esc(seitenInfo(s))}</b><pre>${esc((s.titel && s.typ === 'notes' ? s.titel + '\n' : '') + s.text)}</pre></div>`)).join('');
     const hier = rootOf(S.cwd).path === S.cwd ? rootOf(S.cwd).name : base(S.cwd);
+    const zielKi = S.ki && S.ki.ausgang, auchHier = !zielKi || (S.cwd !== zielKi && S.cwd !== S.ki.eingang);
     return `<div class="kdoc" data-i="${idx}"><div class="kdt">${ICON.tns || ''}<b>${esc(d.name)}.tns</b><small>${seiten.length} Seite${seiten.length === 1 ? '' : 'n'}</small></div>
       <ol>${seiten.join('')}</ol><details><summary>Inhalt ansehen</summary>${inhalt}</details>
-      <div class="kda"><button class="btn" data-act="hier" title="In den gerade geöffneten Ordner speichern">In „${esc(hier)}“ speichern</button>`
+      <div class="kda">${zielKi ? '<button class="btn pri" data-act="ki" title="In den Ordner „KI-Ergebnisse“ im Arbeitsordner speichern">In KI-Ergebnisse speichern</button>' : ''}`
+      + (auchHier ? `<button class="btn" data-act="hier" title="In den gerade geöffneten Ordner speichern">In „${esc(hier)}“ speichern</button>` : '')
       + `<button class="btn" data-act="rechner"${calcReady() ? '' : ' disabled title="Kein Rechner angeschlossen"'}>Auf den Rechner</button></div><div class="kdone"></div></div>`;
   }
   function renderAll(){
@@ -60,16 +63,53 @@ const KIUI = (() => {
       if (m.rolle === 'user') out.push(`<div class="kmsg ku">${(m.anhaenge || []).map(x => `<span class="kchip">${esc(x.name)}</span>`).join('')}${m.text ? `<div>${md(m.text)}</div>` : ''}</div>`);
       else out.push(`<div class="kmsg ka"><div>${md(m.text)}</div>${m.dokument ? karte(m.dokument, i) : ''}${m.anbieter ? `<small class="kvon">${esc(m.anbieter)} · ${esc(m.model || '')}</small>` : ''}</div>`);
     });
-    if (busy) out.push('<div class="kmsg ka kbusy"><span class="spin"></span>Denkt nach … <a data-act="stop">Abbrechen</a></div>');
+    if (busy) out.push(`<div class="kmsg ka kbusy">${laufend()}</div>`);
     msgs.innerHTML = out.join('');
     msgs.scrollTop = msgs.scrollHeight;
     quick.hidden = nachrichten.length > 0 || busy;
     $('#kisend').disabled = busy;
   }
+  // Antwort, die gerade entsteht: Text Wort für Wort, darunter der Stand des Dokuments
+  function laufend(){
+    const doc = stand.seiten ? `<div class="kwerd"><span class="spin"></span>Dokument entsteht … ${stand.seiten} Seite${stand.seiten === 1 ? '' : 'n'}</div>` : '';
+    const kopf = stand.text ? `<div class="kstream">${md(stand.text)}<span class="kcur"></span></div>` : '<div class="kdenkt"><span class="spin"></span>Denkt nach …</div>';
+    return kopf + doc + '<div class="kstop"><a data-act="stop">Abbrechen</a></div>';
+  }
+  if (window.nspire && window.nspire.onKi) window.nspire.onKi(d => {
+    if (!busy || d.anfrage !== anfrage) return;
+    stand = { text: d.text || '', seiten: d.seiten || 0 };
+    const b = msgs.querySelector('.kbusy'); if (!b) return;
+    const unten = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 40;   // nur mitscrollen, wenn man unten ist
+    b.innerHTML = laufend();
+    if (unten) msgs.scrollTop = msgs.scrollHeight;
+  });
   quick.innerHTML = SCHNELL.map(([l], i) => `<button class="kq" data-q="${i}">${esc(l)}</button>`).join('');
   quick.addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
     text.value = SCHNELL[+b.dataset.q][1]; text.focus(); text.setSelectionRange(text.value.length, text.value.length);
+  });
+
+  /* ---------- Ordner „KI-Dateien“: Dateien mit einem Klick anhängen ---------- */
+  const ein = $('#kiein');
+  let einListe = [];
+  async function dateienZeigen(){
+    if (!S.ki) { ein.innerHTML = ''; return; }
+    einListe = await api('kiEingang').catch(() => []);
+    const dran = new Set(anhaenge.map(a => a.quelle));
+    const kopf = `<div class="kehd">${ICON.kiIn}<b>KI-Dateien</b><a data-ein="ordner">Ordner öffnen</a></div>`;
+    ein.innerHTML = kopf + (einListe.length
+      ? `<div class="kel">${einListe.slice(0, 8).map((f, i) => `<button class="kadd${dran.has(f.path) ? ' dran' : ''}" data-ein="${i}" title="${esc(f.name)} anhängen">${dran.has(f.path) ? '✓' : '+'} ${esc(f.name)}</button>`).join('')}`
+        + (einListe.length > 8 ? `<button class="kadd" data-ein="ordner">… ${einListe.length - 8} weitere</button>` : '') + '</div>'
+      : '<p>Leg PDFs, Fotos, Word- oder .tns-Dateien in diesen Ordner. Dann hängst du sie hier mit einem Klick an.</p>');
+  }
+  ein.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ein]'); if (!b) return;
+    if (b.dataset.ein === 'ordner') return navigate(S.ki.eingang);
+    const f = einListe[+b.dataset.ein]; if (!f) return;
+    const schon = anhaenge.findIndex(a => a.quelle === f.path);
+    if (schon >= 0) anhaenge.splice(schon, 1);
+    else { try { const [a] = await api('kiAnhaengen', { paths: [f.path] }); anhaenge.push({ ...a, quelle: f.path }); } catch (err) { return error(err); } }
+    renderChips(); dateienZeigen();
   });
 
   /* ---------- Anhänge ---------- */
@@ -77,7 +117,7 @@ const KIUI = (() => {
     chips.innerHTML = anhaenge.map((a, i) => `<span class="kchip">${esc(a.name)}<button data-x="${i}" title="Entfernen">×</button></span>`).join('');
     chips.hidden = !anhaenge.length;
   }
-  chips.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { anhaenge.splice(+b.dataset.x, 1); renderChips(); } });
+  chips.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { anhaenge.splice(+b.dataset.x, 1); renderChips(); dateienZeigen(); } });
   async function anhaengen(paths){
     if (!paths.length) return;
     try { anhaenge.push(...await api('kiAnhaengen', { paths })); renderChips(); }
@@ -112,18 +152,19 @@ const KIUI = (() => {
     if (!t && !anhaenge.length) return;
     if (!await datenschutz()) return;
     const mit = anhaenge.slice();
-    busy = true;
+    busy = true; anfrage = Math.random().toString(36).slice(2); stand = { text: '', seiten: 0 };
     nachrichten.push({ rolle: 'user', text: t, anhaenge: mit.map(a => ({ name: a.name })) });
-    text.value = ''; anhaenge = []; renderChips(); renderAll();
+    text.value = ''; anhaenge = []; renderChips(); renderAll(); dateienZeigen();
     try {
-      const r = await api('kiSenden', { gespraech, text: t, anhaenge: mit.map(a => a.id) });
+      const r = await api('kiSenden', { gespraech, text: t, anhaenge: mit.map(a => a.id), anfrage });
       gespraech = r.gespraech;
       nachrichten[nachrichten.length - 1] = r.frage;
       nachrichten.push(r.antwort);
     } catch (e) {
       // Nachricht zurück ins Eingabefeld, damit nichts verloren geht
       nachrichten.pop(); text.value = t; anhaenge = mit; renderChips();
-      busy = false; renderAll();
+      busy = false; renderAll(); dateienZeigen();
+      if (/Abgebrochen/.test(e && e.message || '')) return toast('Abgebrochen – deine Nachricht steht wieder im Eingabefeld.');
       return error(e);
     }
     busy = false; renderAll();
@@ -141,21 +182,23 @@ const KIUI = (() => {
     if (act.dataset.act === 'stop') return api('kiAbbrechen');
     if (act.dataset.act === 'set') return einstellungen();
     if (act.dataset.act === 'oeffnen') return SORT.show(act.dataset.path);
+    if (act.dataset.act === 'ordner') return navigate(act.dataset.path);
     const card = act.closest('.kdoc'), d = nachrichten[+card.dataset.i].dokument;
-    const dest = act.dataset.act === 'rechner' ? (calcReady() && S.calc.root.path) : S.cwd;
+    const dest = act.dataset.act === 'rechner' ? (calcReady() && S.calc.root.path) : act.dataset.act === 'ki' ? S.ki && S.ki.ausgang : S.cwd;
     if (!dest) return toast('Kein Rechner angeschlossen.');
     act.disabled = true;
     try {
       const p = await api('kiSpeichern', { dokument: d, dest });
       const wo = act.dataset.act === 'rechner' ? 'auf dem Rechner' : `in „${rootOf(dest).path === dest ? rootOf(dest).name : base(dest)}“`;
-      card.querySelector('.kdone').innerHTML = `✓ ${esc(base(p))} liegt ${esc(wo)}. <a data-act="oeffnen" data-path="${esc(p)}">Ansehen</a>`;
-      if (dest === S.cwd) { await load(true); selectOnly([p]); }
+      card.querySelector('.kdone').innerHTML = `✓ ${esc(base(p))} liegt ${esc(wo)}. <a data-act="oeffnen" data-path="${esc(p)}">Ansehen</a>`
+        + (act.dataset.act === 'rechner' || dest === S.cwd ? '' : ` · <a data-act="ordner" data-path="${esc(dest)}">Ordner öffnen</a>`);
+      if (dest === S.cwd) { await load(true); selectOnly([p]); } else if (!isCalcPath(dest)) await load(true, 'soft');
     } catch (err) { error(err); }
     act.disabled = false;
   });
 
   /* ---------- Neues Gespräch, Verlauf ---------- */
-  function neu(){ if (busy) return; gespraech = null; nachrichten = []; anhaenge = []; renderChips(); renderAll(); text.focus(); }
+  function neu(){ if (busy) return; gespraech = null; nachrichten = []; anhaenge = []; renderChips(); renderAll(); dateienZeigen(); text.focus(); }
   $('#kineu').addEventListener('click', neu);
   $('#kiverl').addEventListener('click', async e => {
     const liste = await api('kiVerlauf').catch(error); if (!liste) return;
@@ -230,5 +273,5 @@ const KIUI = (() => {
   $('#kimodel').addEventListener('click', einstellungen);
   $('#kizu').addEventListener('click', () => toggle(false));
 
-  return { toggle, refresh, get open(){ return open; }, anhaengen, _state: () => ({ gespraech, nachrichten, anhaenge, busy }) };
+  return { toggle, refresh, dateienZeigen, get open(){ return open; }, anhaengen, _state: () => ({ gespraech, nachrichten, anhaenge, busy }) };
 })();

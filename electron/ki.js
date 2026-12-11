@@ -19,6 +19,46 @@ const ANBIETER = {
 
 class KiError extends Error {}
 
+/* ---------- Streaming ---------- */
+// Text von „antwort“ aus einem noch unvollständigen JSON lesen (das Feld steht im Schema vorn)
+function teilAntwort(s){
+  const m = /"antwort"\s*:\s*"/.exec(s);
+  if (!m) return '';
+  let i = m.index + m[0].length, out = '';
+  const ESC = { n: '\n', t: '\t', r: '', b: '', f: '', '"': '"', '\\': '\\', '/': '/' };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '"') break;
+    if (c === '\\') {
+      if (i + 1 >= s.length) break;
+      const n = s[i + 1];
+      if (n === 'u') { if (i + 6 > s.length) break; out += String.fromCharCode(parseInt(s.slice(i + 2, i + 6), 16)); i += 6; continue; }
+      out += n in ESC ? ESC[n] : n; i += 2; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+// Stand für die Anzeige: bisheriger Antworttext und wie viele Seiten das Dokument schon hat
+const fortschritt = s => ({ text: teilAntwort(s), seiten: (s.match(/"typ"\s*:/g) || []).length });
+// Server-Sent Events aus einem fetch-Body lesen
+async function* sse(body){
+  const reader = body.getReader(), dec = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    rest += done ? dec.decode() : dec.decode(value, { stream: true });
+    const teile = rest.split(/\r?\n\r?\n/);
+    rest = done ? '' : teile.pop();
+    for (const t of teile) {
+      const data = t.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n');
+      if (!data || data === '[DONE]') continue;
+      try { yield JSON.parse(data); } catch {}
+    }
+    if (done) return;
+  }
+}
+
 /* ---------- Antwortformat ---------- */
 const SEITE = {
   type: 'object', additionalProperties: false, required: ['typ', 'titel', 'text', 'name', 'parameter'],
@@ -165,19 +205,34 @@ function nachrichtenFuer(anbieter, verlauf){
   });
 }
 
-function create({ fetch, Anthropic, schluessel, mock }){
-  const claude = key => new Anthropic({ apiKey: key, maxRetries: 2, timeout: 15 * 60 * 1000 });
+function create({ fetch, Anthropic, schluessel, mock, claudeFetch }){
+  const claude = key => new Anthropic({ apiKey: key, maxRetries: 2, timeout: 15 * 60 * 1000, ...(claudeFetch ? { fetch: claudeFetch } : {}) });
 
-  async function httpJson(url, options, signal){
-    let r;
-    try { r = await fetch(url, { ...options, signal }); }
+  async function http(url, options, signal){
+    try { return await fetch(url, { ...options, signal }); }
     catch (e) { if (signal && signal.aborted) throw new KiError('Abgebrochen.'); throw new KiError('Keine Verbindung zum Anbieter. Prüfe die Internetverbindung.'); }
+  }
+  // Antwort mit Fehlerstatus in eine verständliche Meldung übersetzen
+  async function fehler(r){
+    let j = null; try { j = await r.json(); } catch {}
+    return fehlerAus(r.status, j);
+  }
+  function fehlerAus(status, j){
+    const msg = j && j.error && (j.error.message || j.error.status);
+    if (status === 401 || status === 403 || (status === 400 && /API key/i.test(msg || ''))) return new KiError('Der API-Schlüssel wurde abgelehnt. Prüfe ihn in den KI-Einstellungen.');
+    if (status === 429) return new KiError('Zu viele Anfragen oder kein Guthaben mehr beim Anbieter. ' + (msg || ''));
+    return new KiError(`Der Anbieter meldet einen Fehler (${status})${msg ? ': ' + msg : '.'}`);
+  }
+  async function httpJson(url, options, signal){
+    const r = await http(url, options, signal);
     let j = null; try { j = await r.json(); } catch {}
     if (r.ok && j) return j;
-    const msg = j && j.error && (j.error.message || j.error.status);
-    if (r.status === 401 || r.status === 403 || (r.status === 400 && /API key/i.test(msg || ''))) throw new KiError('Der API-Schlüssel wurde abgelehnt. Prüfe ihn in den KI-Einstellungen.');
-    if (r.status === 429) throw new KiError('Zu viele Anfragen oder kein Guthaben mehr beim Anbieter. ' + (msg || ''));
-    throw new KiError(`Der Anbieter meldet einen Fehler (${r.status})${msg ? ': ' + msg : '.'}`);
+    throw fehlerAus(r.status, j);
+  }
+  // Stream lesen; Abbruch durch die Person als „Abgebrochen.“ melden
+  async function* lesenSse(r, signal){
+    try { for await (const ev of sse(r.body)) yield ev; }
+    catch (e) { if (signal && signal.aborted) throw new KiError('Abgebrochen.'); throw new KiError('Die Verbindung zum Anbieter ist abgebrochen. Versuche es noch einmal.'); }
   }
 
   const modelle = {
@@ -219,7 +274,7 @@ function create({ fetch, Anthropic, schluessel, mock }){
   }
 
   const fragen = {
-    async claude(key, model, verlauf, signal){
+    async claude(key, model, verlauf, signal, neu){
       let msg;
       try {
         const stream = claude(key).beta.messages.stream({
@@ -229,41 +284,69 @@ function create({ fetch, Anthropic, schluessel, mock }){
           // Lehnt das Modell aus Sicherheitsgründen ab, versucht es die API mit einem passenden anderen Modell
           betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'
         }, { signal });
+        stream.on('text', (_d, snapshot) => neu(snapshot));
         msg = await stream.finalMessage();
       } catch (e) { throw claudeFehler(e); }
       if (msg.stop_reason === 'refusal') throw new KiError('Claude hat diese Anfrage abgelehnt.' + (msg.stop_details && msg.stop_details.explanation ? ' ' + msg.stop_details.explanation : ''));
       if (msg.stop_reason === 'max_tokens') throw new KiError('Die Antwort wurde zu lang und ist abgebrochen. Bitte um weniger Seiten.');
       return msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
     },
-    async openai(key, model, verlauf, signal){
-      const j = await httpJson('https://api.openai.com/v1/responses', {
+    async openai(key, model, verlauf, signal, neu){
+      const r = await http('https://api.openai.com/v1/responses', {
         method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model, instructions: SYSTEM, input: nachrichtenFuer('openai', verlauf), store: false,
+        body: JSON.stringify({ model, instructions: SYSTEM, input: nachrichtenFuer('openai', verlauf), store: false, stream: true,
           text: { format: { type: 'json_schema', name: 'nspire_antwort', schema: SCHEMA, strict: true } } })
       }, signal);
+      if (!r.ok) throw await fehler(r);
+      let j = null, text = '';
+      for await (const ev of lesenSse(r, signal)) {
+        if (ev.type === 'response.output_text.delta') { text += ev.delta || ''; neu(text); }
+        else if (['response.completed', 'response.incomplete', 'response.failed'].includes(ev.type)) j = ev.response;
+        else if (ev.type === 'error') throw new KiError('ChatGPT meldet einen Fehler: ' + (ev.message || (ev.error && ev.error.message) || 'unbekannt'));
+      }
+      if (!j) throw new KiError('Die Antwort von ChatGPT ist unvollständig angekommen. Versuche es noch einmal.');
+      if (j.status === 'failed') throw new KiError('ChatGPT meldet einen Fehler: ' + ((j.error && j.error.message) || 'unbekannt'));
       if (j.status === 'incomplete') throw new KiError('Die Antwort ist unvollständig geblieben' + (j.incomplete_details && j.incomplete_details.reason === 'max_output_tokens' ? ' (zu lang). Bitte um weniger Seiten.' : '.'));
       const teile = (j.output || []).filter(o => o.type === 'message').flatMap(o => o.content || []);
       const ref = teile.find(t => t.type === 'refusal');
       if (ref) throw new KiError('ChatGPT hat diese Anfrage abgelehnt. ' + (ref.refusal || ''));
-      return teile.filter(t => t.type === 'output_text').map(t => t.text).join('');
+      return teile.filter(t => t.type === 'output_text').map(t => t.text).join('') || text;
     },
-    async gemini(key, model, verlauf, signal){
-      const j = await httpJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    async gemini(key, model, verlauf, signal, neu){
+      const r = await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: nachrichtenFuer('gemini', verlauf),
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA } })
       }, signal);
-      if (j.promptFeedback && j.promptFeedback.blockReason) throw new KiError('Gemini hat diese Anfrage abgelehnt (' + j.promptFeedback.blockReason + ').');
-      const c = (j.candidates || [])[0];
-      if (!c) throw new KiError('Gemini hat keine Antwort geliefert.');
-      if (c.finishReason === 'MAX_TOKENS') throw new KiError('Die Antwort wurde zu lang und ist abgebrochen. Bitte um weniger Seiten.');
-      if (c.finishReason && !['STOP', 'FINISH_REASON_UNSPECIFIED'].includes(c.finishReason) && !(c.content && c.content.parts)) throw new KiError('Gemini hat abgebrochen (' + c.finishReason + ').');
-      return ((c.content && c.content.parts) || []).map(p => p.text || '').join('');
+      if (!r.ok) throw await fehler(r);
+      let text = '', ende = null, teile = 0;
+      for await (const j of lesenSse(r, signal)) {
+        if (j.error) throw fehlerAus(j.error.code || 500, j);
+        if (j.promptFeedback && j.promptFeedback.blockReason) throw new KiError('Gemini hat diese Anfrage abgelehnt (' + j.promptFeedback.blockReason + ').');
+        const c = (j.candidates || [])[0];
+        if (!c) continue;
+        teile++;
+        const stueck = ((c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        if (stueck) { text += stueck; neu(text); }
+        if (c.finishReason) ende = c.finishReason;
+      }
+      if (!teile) throw new KiError('Gemini hat keine Antwort geliefert.');
+      if (ende === 'MAX_TOKENS') throw new KiError('Die Antwort wurde zu lang und ist abgebrochen. Bitte um weniger Seiten.');
+      if (ende && !['STOP', 'FINISH_REASON_UNSPECIFIED'].includes(ende) && !text) throw new KiError('Gemini hat abgebrochen (' + ende + ').');
+      return text;
     }
   };
 
   // Testmodus (Selbsttest): feste Antwort, kein Netz
-  async function mockFragen(verlauf){
+  async function mockFragen(verlauf, neu, signal){
+    const voll = mockText(verlauf), warte = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 24; i < voll.length; i += 24) {
+      if (signal && signal.aborted) throw new KiError('Abgebrochen.');
+      neu(voll.slice(0, i)); await warte(Number(process.env.NSPIRE_KI_MOCK_MS || 15));
+    }
+    return voll;
+  }
+  function mockText(verlauf){
     const letzte = verlauf[verlauf.length - 1];
     const anh = (letzte.anhaenge || []).map(a => a.name).join(', ');
     return JSON.stringify({
@@ -295,11 +378,13 @@ function create({ fetch, Anthropic, schluessel, mock }){
       return modelle[anbieter](key || await schluessel(anbieter));
     },
     vorschlag,
-    async fragen({ anbieter, model, verlauf, signal }){
-      if (mock) return lesen(await mockFragen(verlauf));
+    // fortschrittMelden({ text, seiten }) wird während der Antwort laufend aufgerufen
+    async fragen({ anbieter, model, verlauf, signal, fortschrittMelden }){
+      const neu = snap => { if (fortschrittMelden) fortschrittMelden(fortschritt(snap)); };
+      if (mock) return lesen(await mockFragen(verlauf, neu, signal));
       const key = await schluessel(anbieter);
       if (!key) throw new KiError(`Für ${ANBIETER[anbieter].name} ist noch kein API-Schlüssel eingetragen. Öffne die KI-Einstellungen (Zahnrad).`);
-      return lesen(await fragen[anbieter](key, model, verlauf, signal));
+      return lesen(await fragen[anbieter](key, model, verlauf, signal, neu));
     }
   };
 }
@@ -354,4 +439,4 @@ function bauen(dokument, { TNS, leer }){
 }
 const dateiname = n => (String(n || 'KI-Dokument').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 60) || 'KI-Dokument') + '.tns';
 
-module.exports = { create, anhang, erlaubt, bauen, dateiname, KiError, ANBIETER, SCHEMA, _test: { absaetze, programmRumpf, sauber, wordText, nachrichtenFuer } };
+module.exports = { create, anhang, erlaubt, bauen, dateiname, KiError, ANBIETER, SCHEMA, _test: { teilAntwort, fortschritt, sse, absaetze, programmRumpf, sauber, wordText, nachrichtenFuer } };

@@ -36,18 +36,74 @@ test('Define/Prgm/EndPrgm werden aus dem Programmrumpf entfernt', () => {
   assert.strictEqual(KI._test.programmRumpf('Define f(a)=\nPrgm\nDisp a\nEndPrgm'), 'Disp a');
 });
 
-test('Ungültige Antworten, abgelehnte Schlüssel und leere Dokumente', async () => {
-  const antwort = (status, body) => async () => ({ ok: status === 200, status, json: async () => body });
-  const mit = f => KI.create({ fetch: f, Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: () => 'k', mock: false });
+test('Ungültige Antworten, abgelehnte Schlüssel und leere Dokumente (mit Streaming)', async () => {
+  const ev = list => list.map(o => `data: ${JSON.stringify(o)}\n\n`).join('');
+  const antwort = (status, body) => async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+  const mit = f => KI.create({ fetch: f, Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: async () => 'k', mock: false });
   const v = [{ rolle: 'user', text: 'x', anhaenge: [] }];
-  await assert.rejects(mit(antwort(200, { output: [{ type: 'message', content: [{ type: 'output_text', text: 'kein json' }] }] })).fragen({ anbieter: 'openai', model: 'm', verlauf: v }), /kein gültiges JSON/);
-  await assert.rejects(mit(antwort(200, { output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'nein' }] }] })).fragen({ anbieter: 'openai', model: 'm', verlauf: v }), /abgelehnt/);
+  const fertig = out => ({ type: 'response.completed', response: { status: 'completed', output: [{ type: 'message', content: out }] } });
+  await assert.rejects(mit(antwort(200, ev([{ type: 'response.output_text.delta', delta: 'kein json' }, fertig([{ type: 'output_text', text: 'kein json' }])])))
+    .fragen({ anbieter: 'openai', model: 'm', verlauf: v }), /kein gültiges JSON/);
+  await assert.rejects(mit(antwort(200, ev([fertig([{ type: 'refusal', refusal: 'nein' }])]))).fragen({ anbieter: 'openai', model: 'm', verlauf: v }), /abgelehnt/);
+  await assert.rejects(mit(antwort(200, ev([{ type: 'response.output_text.delta', delta: '{"ant' }]))).fragen({ anbieter: 'openai', model: 'm', verlauf: v }), /unvollständig/);
   await assert.rejects(mit(antwort(401, { error: { message: 'bad key' } })).fragen({ anbieter: 'gemini', model: 'm', verlauf: v }), /Schlüssel wurde abgelehnt/);
-  const ok = await mit(antwort(200, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ antwort: 'Hallo', dokument: { name: '', probleme: [] } }) }] } }] }))
-    .fragen({ anbieter: 'gemini', model: 'm', verlauf: v });
-  assert.deepStrictEqual(ok, { antwort: 'Hallo', dokument: null });
-  await assert.rejects(KI.create({ fetch: null, Anthropic: null, schluessel: () => null, mock: false }).fragen({ anbieter: 'claude', model: 'm', verlauf: v }), /kein API-Schlüssel/);
+  // Gemini in drei Stücken, Zwischenstände kommen an
+  const json = JSON.stringify({ antwort: 'Hallo "Welt"\nZeile 2', dokument: { name: '', probleme: [] } });
+  const stuecke = [json.slice(0, 15), json.slice(15, 30), json.slice(30)].map((t, i) => ({ candidates: [{ content: { parts: [{ text: t }] }, ...(i === 2 ? { finishReason: 'STOP' } : {}) }] }));
+  const zwischen = [];
+  const ok = await mit(antwort(200, ev(stuecke))).fragen({ anbieter: 'gemini', model: 'm', verlauf: v, fortschrittMelden: d => zwischen.push(d.text) });
+  assert.deepStrictEqual(ok, { antwort: 'Hallo "Welt"\nZeile 2', dokument: null });
+  assert.strictEqual(zwischen.length, 3);
+  assert.ok(zwischen[0].length < zwischen[2].length && zwischen[2] === 'Hallo "Welt"\nZeile 2');
+  await assert.rejects(KI.create({ fetch: null, Anthropic: null, schluessel: async () => null, mock: false }).fragen({ anbieter: 'claude', model: 'm', verlauf: v }), /kein API-Schlüssel/);
   assert.strictEqual(KI.dateiname('Kapitel 3: Ableitungen?'), 'Kapitel 3 Ableitungen.tns');
+});
+
+test('Teilantwort aus unvollständigem JSON und SSE-Stücke über Paketgrenzen', async () => {
+  const { teilAntwort, fortschritt, sse } = KI._test;
+  assert.strictEqual(teilAntwort('{"antwort":"Gu'), 'Gu');
+  assert.strictEqual(teilAntwort('{"antwort": "a\\nb \\"c\\" \\u00e4'), 'a\nb "c" ä');
+  assert.strictEqual(teilAntwort('{"antwort":"x\\'), 'x');
+  assert.strictEqual(teilAntwort('{"antwort":"x\\u00'), 'x');
+  assert.strictEqual(teilAntwort('{"antwort":"fertig","dokument":{"name":"a"'), 'fertig');
+  assert.strictEqual(teilAntwort('{"dok'), '');
+  assert.deepStrictEqual(fortschritt('{"antwort":"ok","dokument":{"probleme":[{"seiten":[{"typ":"notes"},{"typ":"py'), { text: 'ok', seiten: 2 });
+  // Ereignis mitten im Paket getrennt
+  const enc = new TextEncoder(), teile = ['data: {"a":', '1}\n\nda', 'ta: {"a":2}\r\n\r\ndata: [DONE]\n\n'];
+  const body = new ReadableStream({ start(c){ for (const t of teile) c.enqueue(enc.encode(t)); c.close(); } });
+  const out = []; for await (const e of sse(body)) out.push(e.a);
+  assert.deepStrictEqual(out, [1, 2]);
+});
+
+test('Claude: Stream über das SDK, Anfrage mit Schema und Fallback, Ablehnung erkannt', async () => {
+  const json = JSON.stringify({ antwort: 'Hallo von Claude', dokument: { name: '', probleme: [] } });
+  const sseText = (stop, teile) => [
+    ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 0 } } }],
+    ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+    ...teile.map(t => ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } }]),
+    ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+    ['message_delta', { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 9 } }],
+    ['message_stop', { type: 'message_stop' }]
+  ].map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+  let gesendet = null;
+  const mit = (stop, teile) => KI.create({ fetch: null, Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: async () => 'sk-test', mock: false,
+    claudeFetch: async (url, init) => { gesendet = { url: String(url), body: JSON.parse(init.body), headers: init.headers }; return new Response(sseText(stop, teile), { status: 200, headers: { 'content-type': 'text/event-stream' } }); } });
+  const zwischen = [];
+  const r = await mit('end_turn', [json.slice(0, 20), json.slice(20)]).fragen({ anbieter: 'claude', model: 'claude-opus-5-5', verlauf: [{ rolle: 'user', text: 'Hi', anhaenge: [] }], fortschrittMelden: d => zwischen.push(d.text) });
+  assert.deepStrictEqual(r, { antwort: 'Hallo von Claude', dokument: null });
+  assert.deepStrictEqual(zwischen, ['Hallo vo', 'Hallo von Claude']);
+  assert.strictEqual(gesendet.body.stream, true);
+  assert.strictEqual(gesendet.body.fallbacks, 'default');
+  assert.strictEqual(gesendet.body.output_config.format.type, 'json_schema');
+  await assert.rejects(mit('refusal', ['']).fragen({ anbieter: 'claude', model: 'claude-opus-5-5', verlauf: [{ rolle: 'user', text: 'Hi', anhaenge: [] }] }), /abgelehnt/);
+});
+
+test('Testmodus streamt Zwischenstände', async () => {
+  const stand = [];
+  const r = await ki.fragen({ anbieter: 'claude', model: 'x', verlauf: [{ rolle: 'user', text: 'Hi', anhaenge: [] }], fortschrittMelden: d => stand.push(d) });
+  assert.ok(stand.length > 5);
+  assert.ok(stand.some(d => d.text && d.text.length < r.antwort.length));
+  assert.ok(stand[stand.length - 1].seiten >= 2);
 });
 
 test('Anhänge: Word, Text, .tns, PDF; falsche Typen abgelehnt', () => {

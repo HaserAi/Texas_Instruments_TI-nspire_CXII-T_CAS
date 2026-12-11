@@ -1,5 +1,24 @@
 # Änderungen
 
+## 1.10.0 – 11. Dezember 2026
+
+### Antworten erscheinen sofort (Streaming)
+- Die KI-Leiste zeigt die Antwort Wort für Wort, während sie entsteht – bei Claude, ChatGPT und Gemini.
+  Solange das Modell noch überlegt, steht „Denkt nach …“; baut es ein Dokument, zählt „Dokument entsteht … 3 Seiten“ mit.
+- „Abbrechen“ stoppt die Antwort sofort; deine Nachricht und die Anhänge stehen dann wieder im Eingabefeld.
+
+### KI-Ordner
+- Im Arbeitsordner gibt es jetzt zwei Ordner mit eigenem Symbol: **KI-Dateien** für Material (PDF, Fotos, Word,
+  .tns) und **KI-Ergebnisse** für die fertigen Dokumente. Die App legt sie beim Start an.
+- Die KI-Leiste zeigt die Dateien aus „KI-Dateien“; ein Klick hängt sie an (nochmal klicken nimmt sie wieder weg).
+  Die Büroklammer öffnet direkt diesen Ordner.
+- „In KI-Ergebnisse speichern“ ist der Hauptknopf auf jeder Dokument-Karte; danach führt „Ordner öffnen“ hin.
+
+### Aussehen
+- Die Knöpfe oben sind sauberer: „Rechner steuern“ flach in der Akzentfarbe ohne verschwommenes Leuchten und mit
+  Rechner-Symbol; „KI“ als ruhiger Knopf mit klarem Funkel-Symbol, bei offener Leiste farbig hinterlegt.
+  Suche und Knöpfe haben dieselbe Höhe.
+
 ## 1.9.0 – 11. Dezember 2026
 
 ### Schwebender Rechner

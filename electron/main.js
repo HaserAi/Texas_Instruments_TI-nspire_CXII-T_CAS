@@ -268,11 +268,32 @@ async function kiLesen(paths){
   }
   return out;
 }
+// Zwei feste Ordner im Arbeitsordner: Material für die KI und fertige Ergebnisse
+const KI_EIN = 'KI-Dateien', KI_AUS = 'KI-Ergebnisse';
+async function kiOrdner(){
+  if (SELFTEST_ROOT && !KI_MOCK) return null;   // Selbsttests zählen die Dateien im Arbeitsordner
+  const r = rootDir(), ein = path.join(r, KI_EIN), aus = path.join(r, KI_AUS);
+  for (const d of [ein, aus]) {
+    try { if (!(await fsp.stat(d)).isDirectory()) return null; }   // gleichnamige Datei: nichts anlegen
+    catch { await fsp.mkdir(d, { recursive: true }).catch(() => {}); }
+  }
+  return { eingang: ui(ein), ausgang: ui(aus) };
+}
 const kiOhneInhalt = m => ({ ...m, anhaenge: (m.anhaenge || []).map(a => ({ id: a.id, name: a.name })) });
 
 /* ---------- Befehle ---------- */
 const handlers = {
   async kiStatus(){ return kiStatus(); },
+  async kiOrdner(){ return kiOrdner(); },
+  // Dateien im Ordner „KI-Dateien“, neueste zuerst (zum schnellen Anhängen)
+  async kiEingang(){
+    const o = await kiOrdner(); if (!o) return [];
+    const dir = path.join(rootDir(), KI_EIN);
+    const names = (await fsp.readdir(dir).catch(() => [])).filter(n => visible(n) && KI.erlaubt(n));
+    const out = [];
+    for (const n of names) { try { const st = await fsp.stat(path.join(dir, n)); if (st.isFile()) out.push({ name: n, path: ui(path.join(dir, n)), mtime: st.mtimeMs, size: st.size }); } catch {} }
+    return out.sort((a, b) => b.mtime - a.mtime).slice(0, 30);
+  },
   async kiEinstellen(a){
     const s = kiSettings();
     const patch = {};
@@ -303,7 +324,9 @@ const handlers = {
   },
   async kiAnhaengen(a){ return kiLesen(Array.isArray(a.paths) ? a.paths : []); },
   async kiDateiWaehlen(){
+    const o = await kiOrdner();
     const r = await dialog.showOpenDialog(front(), { title: 'Datei für die KI anhängen', buttonLabel: 'Anhängen', properties: ['openFile', 'multiSelections'],
+      ...(o ? { defaultPath: path.join(rootDir(), KI_EIN) } : {}),
       filters: [{ name: 'PDF, Bilder, Word, Text, TI-Nspire', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'docx', 'txt', 'md', 'py', 'csv', 'tns'] }] });
     return r.canceled ? [] : kiLesen(r.filePaths);
   },
@@ -328,9 +351,18 @@ const handlers = {
     });
     kiLaeuft = new AbortController();
     let r;
-    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal }); }
+    // Zwischenstand an die Leiste schicken, höchstens etwa 20-mal pro Sekunde
+    const anfrage = String(a.anfrage || ''), senden = d => { if (alive(win)) win.webContents.send('ki', { anfrage, ...d }); };
+    let zuletzt = 0, wartend = null, timer = null;
+    const fortschrittMelden = d => {
+      wartend = d;
+      const jetzt = Date.now();
+      if (jetzt - zuletzt >= 50) { zuletzt = jetzt; senden(wartend); wartend = null; }
+      else if (!timer) timer = setTimeout(() => { timer = null; if (wartend) { zuletzt = Date.now(); senden(wartend); wartend = null; } }, 50);
+    };
+    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal, fortschrittMelden }); }
     catch (e) { throw new UserError(e.message); }
-    finally { kiLaeuft = null; }
+    finally { kiLaeuft = null; clearTimeout(timer); }
     const antwort = { rolle: 'assistant', text: r.antwort, dokument: r.dokument, anbieter: KI.ANBIETER[anbieter].name, model, zeit: Date.now() };
     g.nachrichten.push(frage, antwort);
     g.zeit = Date.now();

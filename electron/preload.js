@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('nspire', {
   onTyping: cb => ipcRenderer.on('typing', (_e, p) => cb(p)),
   // Fortschritt eines Software-Updates
   onUpdate: cb => ipcRenderer.on('update', (_e, s) => cb(s)),
+  // Zwischenstand einer KI-Antwort (Streaming)
+  onKi: cb => ipcRenderer.on('ki', (_e, d) => cb(d)),
   // Befehl aus der Menüleiste von macOS
   onMenu: cb => ipcRenderer.on('menu', (_e, m) => cb(m)),
   // Pfad einer aus dem Finder/Explorer hineingezogenen Datei

@@ -68,7 +68,7 @@ Vernier DataQuest, Lehrer-Werkzeuge. Dafür ist der Rechner da.
 
 ---
 
-## 2. KI-Seitenleiste (Claude, ChatGPT, Gemini) ✓ (umgesetzt in 1.9, ohne Streaming)
+## 2. KI-Seitenleiste (Claude, ChatGPT, Gemini) ✓ (umgesetzt in 1.9, Streaming in 1.10)
 
 ### Ziel
 
@@ -238,7 +238,8 @@ hochlädt, sehen alle, die denselben Code eingegeben haben, und können es auf i
 | **1.7** ✓ | Schwebender Rechner · automatische Updates · geteilte Ordner mit Code (Supabase) |
 | **1.8** ✓ | Neuer Name „Cal-Nspire“ · App-Symbol · Einstellungsfenster |
 | **1.9** ✓ | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
-| **1.10** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
+| **1.10** ✓ | KI-Leiste: Streaming · Ordner KI-Dateien und KI-Ergebnisse · sauberere Knöpfe |
+| **1.11** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
 
 ## Offene Entscheidungen
 
