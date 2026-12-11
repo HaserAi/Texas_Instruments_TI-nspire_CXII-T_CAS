@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const VORLAGEN = require('./vorlagen.json');
 
 class BauError extends Error { constructor(m){ super(m); this.code = 'TNS'; } }
+const unx = s => String(s).replace(/&#13;/g, '\r').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r/g, '&#13;');
 const guid = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 const freshGuids = xml => xml.replace(/<(\w+):guid>[0-9A-Fa-f]{32}<\/\1:guid>/g, (_, ns) => `<${ns}:guid>${guid()}</${ns}:guid>`);
@@ -123,7 +124,10 @@ function programWidget(name, params, lines){
 }
 // Programm in die Variablenliste <sym> eines Problemkopfs schreiben (gleicher Name: ersetzen, sonst alphabetisch einsortieren)
 function setProgram(head, name, params, lines){
-  const e = `<e t="7" f="0" c="0"><n>${x(name)}</n><p>${x(params)}</p><v>${x(prgValue(lines))}</v></e>`;
+  return setSym(head, name, `<e t="7" f="0" c="0"><n>${x(name)}</n><p>${x(params)}</p><v>${x(prgValue(lines))}</v></e>`);
+}
+// Eintrag e in die Variablenliste <sym> des Problems setzen (ersetzt gleichen Namen, sonst alphabetisch einsortiert)
+function setSym(head, name, e){
   let m = /<sym>([\s\S]*?)<\/sym>/.exec(head);
   if (!m) {
     if (/<sym\/>/.test(head)) head = head.replace('<sym/>', '<sym></sym>');
@@ -141,6 +145,95 @@ function setProgram(head, name, params, lines){
   return head.slice(0, start) + list.join('') + head.slice(start + m[1].length);
 }
 
+/* ---------- Lists & Spreadsheet ---------- */
+// Wie die TI-Software: jede Zelle als <formula>=Wert</formula><data>Wert</data>; Text in Anführungszeichen,
+// Minus als „−“. Eine benannte Spalte ist zugleich eine Liste im Problem (<e t="1"><n>Name</n><v>{…}</v></e>).
+const MAX_TAB_ROWS = 200;
+const RESERVED = new Set(['x', 'y', 'e', 'i', 'pi', 'ans', 'sin', 'cos', 'tan', 'ln', 'log', 'abs', 'sqrt', 'max', 'min', 'sum', 'mean', 'median',
+  'seq', 'list', 'dim', 'det', 'solve', 'factor', 'expand', 'int', 'round', 'not', 'and', 'or', 'xor', 'true', 'false', 'stat', 'define']);
+function listName(n){
+  const s = String(n ?? '').trim();
+  if (!s) return '';
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(s)) throw new BauError(`„${s}“ ist als Spaltenname nicht erlaubt: bis zu 16 Zeichen, Buchstaben, Ziffern und _, am Anfang ein Buchstabe.`);
+  if (/^[A-Za-z]{1,2}\d+$/.test(s)) throw new BauError(`„${s}“ sieht aus wie eine Zelle (z. B. a1) und geht darum nicht als Spaltenname.`);
+  if (RESERVED.has(s.toLowerCase())) throw new BauError(`„${s}“ ist auf dem Rechner schon vergeben und geht nicht als Spaltenname.`);
+  return s;
+}
+// Ein Zellwert: Zahl (auch mit Komma) oder Text. Rückgabe: Wert, wie die TI-Software ihn schreibt (unescaped)
+function cellValue(v){
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  if (s.startsWith('=')) throw new BauError('Formeln (mit „=“ am Anfang) bitte am Rechner eingeben – hier gehen nur Zahlen und Text.');
+  const n = s.replace(/[−–]/g, '-').replace(/,/g, '.');
+  if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(n)) {
+    if (n.replace(/\D/g, '').length > 14) throw new BauError(`„${s}“ hat mehr Stellen, als der Rechner speichert (14).`);
+    return n.replace(/^\+/, '').replace(/^-/, '−');
+  }
+  const t = s.replace(/^"(.*)"$/s, '$1');
+  if (t.includes('"')) throw new BauError(`Text mit Anführungszeichen geht nicht: ${s}`);
+  if (t.length > 200) throw new BauError('Ein Zelltext darf höchstens 200 Zeichen haben.');
+  return `"${t}"`;
+}
+// xml: Widget „tabulator“; cols[i] = { name, cells: [Text, …] } für Spalte i (fehlend = unverändert)
+function tableWidget(xml, cols){
+  if (!Array.isArray(cols)) throw new BauError('Ungültige Tabelle.');
+  const ns = (/xmlns:(\w+)="urn:tabulator"/.exec(xml) || [])[1];
+  if (!ns) throw new BauError('Diese Tabelle hat ein unbekanntes Format.');
+  const T = t => `${ns}:${t}`;
+  const open = xml.indexOf(`<${T('columns')}>`), close = open < 0 ? -1 : xml.indexOf(`</${T('columns')}>`, open);
+  if (open < 0 || close < 0) throw new BauError('Diese Tabelle hat ein unbekanntes Format.');
+  const inner = xml.slice(open + T('columns').length + 2, close);
+  const COL = new RegExp(`<${T('column')} type="([^"]+)">([\\s\\S]*?)</${T('column')}>`, 'g');
+  const parts = [...inner.matchAll(COL)];
+  if (cols.length > parts.length) throw new BauError(`Die Tabelle hat nur ${parts.length} Spalten.`);
+  const names = new Set(), lists = [];
+  const out = parts.map((m, i) => {
+    const c = cols[i];
+    if (!c || m[1] !== 'cell-column') return m[0];
+    let body = m[2];
+    // Vorhandene Zellen: mit echter Formel bleiben sie, wie sie sind; unveränderte Werte ebenso (Zeichen für Zeichen)
+    const orig = new Map();
+    for (const cm of body.matchAll(new RegExp(`<${T('cell')}>([\\s\\S]*?)</${T('cell')}>`, 'g'))) {
+      const row = +(new RegExp(`<${T('rowId')}>(\\d+)<`).exec(cm[1]) || [])[1];
+      const f = (new RegExp(`<${T('formula')}>([\\s\\S]*?)</${T('formula')}>`).exec(cm[1]) || [])[1];
+      const d = (new RegExp(`<${T('data')}>([\\s\\S]*?)</${T('data')}>`).exec(cm[1]) || [])[1] ?? '';
+      if (row) orig.set(row, { xml: cm[0], d: unx(d), locked: f !== undefined && f !== '=' + d });
+    }
+    if (!Array.isArray(c.cells) || c.cells.length > MAX_TAB_ROWS) throw new BauError(`Eine Spalte hat höchstens ${MAX_TAB_ROWS} Zeilen.`);
+    const vals = [], cells = [];
+    const rows = Math.max(c.cells.length, ...[...orig].filter(([, o]) => o.locked).map(([r]) => r));
+    for (let r = 1; r <= rows; r++) {
+      const o = orig.get(r), given = c.cells[r - 1];
+      if (o && o.locked) { cells.push(o.xml); vals.push(undefined); continue; }
+      if (o && given === o.d) { cells.push(o.xml); vals.push(o.d); continue; }
+      const v = cellValue(given);
+      vals.push(v);
+      if (v !== null) cells.push(`<${T('cell')}><${T('rowId')}>${r}</${T('rowId')}><${T('formula')}>${x('=' + v)}</${T('formula')}><${T('data')}>${x(v)}</${T('data')}></${T('cell')}>`);
+    }
+    body = body.replace(new RegExp(`<${T('cells')}>[\\s\\S]*?</${T('cells')}>|<${T('cells')}/>`), `<${T('cells')}>${cells.join('')}</${T('cells')}>`);
+    const name = listName(c.name);
+    body = body.replace(new RegExp(`<${T('globalName')}>[^<]*</${T('globalName')}>`), '');
+    if (name) {
+      if (names.has(name.toLowerCase())) throw new BauError(`Der Spaltenname „${name}“ kommt zweimal vor.`);
+      names.add(name.toLowerCase());
+      while (vals.length && vals[vals.length - 1] === null) vals.pop();
+      if (vals.includes(undefined)) throw new BauError(`Die Spalte „${name}“ enthält Formeln. Benannte Spalten mit Formeln bitte am Rechner ändern.`);
+      if (vals.includes(null)) throw new BauError(`Die Spalte „${name}“ hat leere Zellen zwischen den Werten. Eine benannte Spalte ist eine Liste und darf keine Lücken haben.`);
+      body = `<${T('globalName')}>${x(name)}</${T('globalName')}>` + body;
+      lists.push({ name, value: `{${vals.join(',')}}` });
+    }
+    return `<${T('column')} type="cell-column">${body}</${T('column')}>`;
+  });
+  return { xml: xml.slice(0, open + T('columns').length + 2) + out.join('') + xml.slice(close), lists };
+}
+// Liste im Kopf des Problems setzen. Eine Variable gleichen Namens, die keine Liste ist, wird nicht überschrieben.
+function setList(head, name, value){
+  const m = /<sym>([\s\S]*?)<\/sym>/.exec(head);
+  const other = m && [...m[1].matchAll(/<e t="(\d+)"[^>]*><n>([^<]*)<\/n>/g)].find(y => y[2].toLowerCase() === name.toLowerCase() && y[1] !== '1');
+  if (other) throw new BauError(`Im Problem gibt es schon eine Variable „${name}“, die keine Liste ist. Bitte einen anderen Spaltennamen wählen.`);
+  return setSym(head, name, `<e t="1" f="0" c="0"><n>${x(name)}</n><v>${x(value)}</v></e>`);
+}
+
 /* ---------- Neue Seiten ---------- */
 const TYPES = ['leer', 'calculator', 'graphs', 'geometry', 'lists', 'data', 'notes', 'python', 'program'];
 // Gibt { card, python?: { name, code }, program?: { name, params, lines } } zurück
@@ -153,6 +246,7 @@ function newPage(make){
     return { card: CARD(programWidget(name, params, lines)), program: { name, params, lines } };
   }
   if (type === 'notes' && make.paras) return { card: CARD(notesWidget(make.paras)) };
+  if (type === 'lists' && make.cols) { const card = freshGuids(VORLAGEN.lists), t = tableWidget(card, make.cols); return { card: t.xml, lists: t.lists }; }
   return { card: freshGuids(VORLAGEN[type]) };
 }
 // Änderung einer App auf einer vorhandenen Seite. edit: { kind: 'notes', paras } | { kind: 'python', name, code } | { kind: 'program', name, params, code }
@@ -174,8 +268,13 @@ function editPane(card, i, edit){
     const name = prgName(edit.name), params = prgParams(edit.params), lines = prgLines(edit.code);
     return { card: replaceWidget(card, i, programWidget(name, params, lines)), program: { name, params, lines } };
   }
+  if (edit.kind === 'table') {
+    if (w.type !== 'tabulator') throw new BauError('Dieser Bereich ist keine Tabelle, die die App ändern kann.');
+    const t = tableWidget(w.xml, edit.cols);
+    return { card: replaceWidget(card, i, t.xml), lists: t.lists };
+  }
   throw new BauError('Diese Änderung wird nicht unterstützt.');
 }
 
-module.exports = { BauError, newPage, editPane, setProgram, widgets, problemHead: () => VORLAGEN.problem.head, problemTail: () => VORLAGEN.problem.tail,
-  _test: { notesTree, programWidget, prgValue, pyName, prgName } };
+module.exports = { BauError, newPage, editPane, setProgram, setList, widgets, problemHead: () => VORLAGEN.problem.head, problemTail: () => VORLAGEN.problem.tail,
+  _test: { notesTree, programWidget, prgValue, pyName, prgName, tableWidget, cellValue, listName } };

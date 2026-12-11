@@ -495,7 +495,28 @@ body.mac #sortpane .phdr{padding-left:78px}
 @media (max-width:1000px){#sorthdr .wide{display:none}#srtwhere{display:none}}
 @media (max-width:860px){#srtbackups{display:none}}
 #srtmain{flex:1;display:flex;min-height:0}
-#srtbody{width:262px;flex:none;overflow:auto;padding:2px 10px 24px;outline:none;border-right:.5px solid var(--sep)}
+#srtleft{width:262px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:.5px solid var(--sep)}
+#srtbody{flex:1;min-height:0;overflow:auto;padding:2px 10px 24px;outline:none}
+#srttabs{display:flex;gap:2px;margin:8px 10px 2px;padding:2px;border-radius:9px;background:var(--fill);flex:none}
+#srttabs button{flex:1;height:24px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 12.5px/1 inherit}
+#srttabs button.on{background:var(--content);color:var(--text);box-shadow:0 .5px 2px rgba(0,0,0,.18)}
+#srthilf{flex:1;min-height:0;overflow:auto;padding:4px 10px 20px}
+/* Hilfsmittel-Palette */
+.hilf section{margin:8px 0 4px}
+.hilf h4{margin:0 2px 5px;font:600 11px/1.2 inherit;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.hgrid{display:grid;gap:4px}
+.hgrid.tpl{grid-template-columns:repeat(4,1fr)}
+.hgrid.cmd{grid-template-columns:repeat(3,1fr)}
+.hgrid.sym{grid-template-columns:repeat(6,1fr)}
+.hb{height:32px;min-width:0;border:.5px solid var(--edge);border-radius:8px;background:var(--fill);color:var(--text);font:15px/1 "Cambria Math","STIX Two Math","Times New Roman",serif;padding:0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hgrid.cmd .hb{font:500 12px/1 ui-monospace,Menlo,Consolas,monospace}
+.hb:hover{background:color-mix(in srgb,var(--accent) 14%,var(--fill));border-color:color-mix(in srgb,var(--accent) 40%,var(--edge))}
+.hb:active{transform:scale(.96)}
+.hhint{margin:10px 2px 0;color:var(--muted);font-size:11.5px;line-height:1.4}
+.hilf.compact .hgrid.tpl{grid-template-columns:repeat(6,1fr)}
+.hilf.compact .hgrid.cmd{grid-template-columns:repeat(4,1fr)}
+.hilf.compact .hgrid.sym{grid-template-columns:repeat(9,1fr)}
+.hpop{position:fixed;z-index:60;width:340px;max-height:min(460px,70vh);overflow:auto;padding:6px 10px 10px;border-radius:14px;background:var(--content);border:.5px solid var(--edge);box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .prb{margin:6px 0 2px;padding:2px 2px 6px;border-radius:12px;position:relative}
 .prb.dragging{opacity:.4}
 .prb.ins-before{box-shadow:0 -3px 0 var(--accent)}
@@ -543,7 +564,7 @@ body.mac #sortpane .phdr{padding-left:78px}
 #pgscr{width:318px;height:212px}
 #pgbar{flex:none;display:flex;align-items:center;gap:10px;height:32px;padding:0 14px;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden}
 #pgzoom{margin-left:4px;padding:2px 6px;border-radius:7px;border:.5px solid var(--edge);background:var(--fill)}
-@media (max-width:900px){#srtbody{width:236px}.thumb{height:127px}.thumb .pg{zoom:.6}}
+@media (max-width:900px){#srtleft{width:236px}.thumb{height:127px}.thumb .pg{zoom:.6}}
 @media (max-width:1180px){#srtbackups{display:none}}
 #pgscr .pp.ed{cursor:text}
 #pgscr .pp.ed:hover{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent)}
@@ -566,6 +587,21 @@ body.mac #sortpane .phdr{padding-left:78px}
 .ednotes sup,.ednotes sub{font-size:.72em;line-height:0}
 .edobj{display:inline-block;padding:0 4px;margin:0 1px;border:1px solid #9aa5b8;border-radius:4px;background:#f4f6fa;user-select:all;cursor:default}
 .edobj img{max-width:300px;vertical-align:middle}
+/* Tabellen-Editor (Lists & Spreadsheet) */
+.edtab{flex:1;min-height:0;overflow:auto;background:#fff}
+.edtab table{border-collapse:separate;border-spacing:0;font:13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111}
+.edtab th,.edtab td{border-right:1px solid #e1e4ea;border-bottom:1px solid #e1e4ea;padding:0}
+.edtab thead th{position:sticky;background:#eef0f5;color:#555;font-weight:600;z-index:2}
+.edtab thead tr:first-child th{top:0;height:22px;text-align:center}
+.edtab thead tr.nm th{top:22px}
+.edtab tbody th{position:sticky;left:0;background:#eef0f5;color:#777;font-weight:500;min-width:34px;text-align:right;padding:0 6px;z-index:1}
+.edtab thead th:first-child{left:0;z-index:3}
+.edtab tr.nm th:first-child{font-size:11px;font-weight:500;text-align:right;padding:0 6px}
+.edtab input{width:92px;border:0;outline:none;padding:5px 7px;font:inherit;background:transparent;color:inherit}
+.edtab tr.nm input{font-weight:600;color:#1d4ed8;background:#f6f8fc}
+.edtab input:focus{box-shadow:inset 0 0 0 2px var(--accent);background:#fff}
+.edtab .lock,.edtab .lock input{background:#f1f2f4;color:#888;cursor:default}
+.edmore{margin-left:4px}
 .edcode{flex:1;resize:none;border:0;outline:none;padding:10px 12px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:2;background:#fff;color:#111;white-space:pre;overflow:auto}
 #edhint{color:var(--muted);font-size:11.5px;min-height:15px}
 .mi .mg{display:inline-flex;width:20px;justify-content:center;margin-right:6px}
@@ -726,6 +762,7 @@ body.plain :is(#side,#tools){background:var(--win)}
         <button class="btn pri" id="fsend" title="⌘↩" disabled>An Rechner senden</button>
         <button class="btn" id="fstop" disabled>Stopp</button>
         <button class="btn" id="fsave">Merken</button>
+        <button class="btn" id="fhilf" title="Vorlagen, Symbole und Befehle einfügen (Bruch, Wurzel, Integral, solve …)">Vorlagen ▾</button>
       </div>
       <div id="finfo"></div>
       <div class="frow"><button class="btn" id="mathbox" title="In Notes: ein Feld für Rechnungen einfügen (ctrl+M)">Mathe-Feld einfügen (Notes)</button></div>
@@ -750,7 +787,11 @@ body.plain :is(#side,#tools){background:var(--win)}
       <button class="btn pri" id="srtsave" data-need="save" title="Neue Reihenfolge sichern">Sichern</button>
     </div>
     <div id="srtmain">
-      <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
+      <div id="srtleft">
+        <div id="srttabs" role="tablist"><button class="on" data-t="seiten" role="tab">Seiten</button><button data-t="hilf" role="tab" title="Vorlagen, Symbole und Befehle zum Einfügen beim Bearbeiten">Hilfsmittel</button></div>
+        <div id="srtbody" tabindex="-1"><div id="srtlist"></div></div>
+        <div id="srthilf" hidden></div>
+      </div>
       <div id="srtview">
         <div id="pgstage"><div id="pgdev"><div id="pgtabs"><button id="pgprev" title="Vorige Seite (Bild ↑)" aria-label="Vorige Seite">◀</button><span id="pgtab"></span><button id="pgnext" title="Nächste Seite (Bild ↓)" aria-label="Nächste Seite">▶</button><span id="pgdoc"></span><span id="pgapp"></span></div><div id="pgscr"></div></div></div>
         <div id="pgedit" hidden>
@@ -1824,6 +1865,7 @@ async function apiRaw(cmd, args){
 <script src="maus.js"></script>
 <script src="steuern.js"></script>
 <script src="seite.js"></script>
+<script src="hilfsmittel.js"></script>
 <script src="sortierer.js"></script>
 <script src="ki.js"></script>
 <script>

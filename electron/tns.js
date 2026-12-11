@@ -454,10 +454,22 @@ function outline(d){
 //   { src: [p, c], edit: { Bereich: Änderung } }       vorhandene Seite mit geänderten Apps (bausteine.editPane)
 //   { make: { type, … } }                              neue Seite (bausteine.newPage)
 // Gibt die neue Datei zurück; prüft vor der Rückgabe, dass sie sich wieder genau so lesen lässt.
-function rearrange(buf, plan){
+// images: { Eintragsname: Buffer } ersetzt eingebettete Bilder (gleiches Format wie vorher: JPEG, PNG oder BMP)
+function rearrange(buf, plan, images = {}){
   const BAU = require('./bausteine');
   const d = readDocument(buf);
   if (!Array.isArray(plan) || !plan.length) throw new TnsError('Ein Dokument braucht mindestens ein Problem.');
+  const newImages = new Map();
+  for (const [name, data] of Object.entries(images || {})) {
+    const en = d.container.entries.find(e => e.name === name);
+    if (!en || !/\.(bmp|png|jpe?g)$/i.test(name) || ![0, 8].includes(en.method)) throw new TnsError(`Das Bild „${name}“ gibt es im Dokument nicht.`);
+    const raw = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    const old = en.method === 8 ? zlib.inflateRawSync(en.data) : en.data;
+    const kind = b => b[0] === 0x89 && b[1] === 0x50 ? 'png' : b[0] === 0xFF && b[1] === 0xD8 ? 'jpeg' : b[0] === 0x42 && b[1] === 0x4D ? 'bmp' : '';
+    if (!kind(raw) || kind(raw) !== kind(old)) throw new TnsError(`Das neue Bild für „${name}“ hat nicht dasselbe Format wie das alte.`);
+    if (raw.length > 3 * 1024 * 1024) throw new TnsError('Das Bild ist zu groß (höchstens 3 MB).');
+    newImages.set(name, raw);
+  }
   const used = new Set(), pyFiles = new Map();
   const addPy = py => {
     const k = py.name.toLowerCase();
@@ -471,20 +483,21 @@ function rearrange(buf, plan){
       if (item && item.make) {
         const r = BAU.newPage(item.make);
         if (r.python) addPy({ ...r.python, isNew: true });
-        return { pi: null, xml: r.card, programs: r.program ? [r.program] : [] };
+        return { pi: null, xml: r.card, programs: r.program ? [r.program] : [], lists: r.lists || [] };
       }
       const [pi, ci] = Array.isArray(item) ? item : (item && item.src) || [];
       const p = d.problems[pi]; if (!p || !p.cards[ci]) throw new TnsError('Ungültige Seite.');
       const k = pi + ':' + ci; if (used.has(k)) throw new TnsError('Eine Seite kommt doppelt vor.'); used.add(k);
       let xml = p.cards[ci];
-      const programs = [];
+      const programs = [], lists = [];
       if (!Array.isArray(item) && item.edit) for (const [pane, e] of Object.entries(item.edit)) {
         const r = BAU.editPane(xml, +pane, e);
         xml = r.card;
         if (r.python) addPy(r.python);
         if (r.program) programs.push(r.program);
+        if (r.lists) lists.push(...r.lists);
       }
-      return { pi, ci, xml, programs };
+      return { pi, ci, xml, programs, lists };
     });
   });
   if (plan.length > 50) throw new TnsError('Ein Dokument kann höchstens 50 Probleme haben.');
@@ -530,6 +543,15 @@ function rearrange(buf, plan){
         throw new TnsError(`In Problem ${i + 1} gibt es schon eine Variable „${pr.name}“.`);
       head = BAU.setProgram(head, pr.name, pr.params, pr.lines);
     }
+    // Benannte Spalten geänderter Tabellen: die Liste im Problem mitändern (sonst zeigt der Rechner die alten Werte)
+    const lists = new Map();
+    for (const p of pages) for (const l of p.lists) {
+      const k = l.name.toLowerCase();
+      if (lists.has(k) && lists.get(k).value !== l.value) throw new TnsError(`Die Liste „${l.name}“ kommt in Problem ${i + 1} in zwei Tabellen mit verschiedenen Werten vor.`);
+      if (progs.has(k)) throw new TnsError(`„${l.name}“ ist in Problem ${i + 1} schon ein Programm.`);
+      lists.set(k, l);
+    }
+    for (const l of lists.values()) head = BAU.setList(head, l.name, l.value);
     if (plan[i].name !== undefined) {
       const nm = String(plan[i].name).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       head = /\bpbname="[^"]*"/.test(head) ? head.replace(/\bpbname="[^"]*"/, `pbname="${nm}"`) : nm ? head.replace(/<prob\b/, `<prob pbname="${nm}"`) : head;
@@ -551,6 +573,7 @@ function rearrange(buf, plan){
     }
     const k = en.name.toLowerCase(), py = pyFiles.get(k) || pyFiles.get(k.replace(/\.pyt$/, '.py'));
     if (py && /\.pyt?$/.test(k)) { out.entries.push(withData(en, Buffer.from(py.code, 'utf8'))); if (k.endsWith('.py')) pyDone.add(k); }
+    else if (newImages.has(en.name)) out.entries.push(en.method === 0 ? storedData(en, newImages.get(en.name)) : withData(en, newImages.get(en.name)));
     else out.entries.push(en);
   }
   for (const [k, py] of pyFiles) if (!pyDone.has(k)) out.entries.push(newEntry(py.name, Buffer.from(py.code, 'utf8')));
@@ -565,6 +588,11 @@ function rearrange(buf, plan){
   for (const py of pyFiles.values()) {
     const en = check.container.entries.find(e => e.name === py.name) || check.container.entries.find(e => e.name.toLowerCase() === py.name.toLowerCase());
     if (!en || zlib.inflateRawSync(en.data).toString('utf8') !== py.code) throw new TnsError(`Prüfung fehlgeschlagen (Python-Datei „${py.name}“).`);
+  }
+  for (const [name, raw] of newImages) {
+    const en = check.container.entries.find(e => e.name === name);
+    const got = en && (en.method === 8 ? zlib.inflateRawSync(en.data) : en.data);
+    if (!got || !got.equals(raw)) throw new TnsError(`Prüfung fehlgeschlagen (Bild „${name}“).`);
   }
   return result;
 
@@ -586,6 +614,10 @@ function withData(en, raw){
   const local = Buffer.from(en.local), cd = Buffer.from(en.cd);
   local.writeUInt16LE(8, 8); cd.writeUInt16LE(8, 10);
   return { ...en, method: 8, local, cd, data, crc: crc32(raw), usize: raw.length };
+}
+// Eintrag mit neuem Inhalt, unkomprimiert (wie vorher)
+function storedData(en, raw){
+  return { ...en, method: 0, data: raw, crc: crc32(raw), usize: raw.length };
 }
 function dosTime(t = new Date()){
   return { time: (t.getHours() << 11) | (t.getMinutes() << 5) | (t.getSeconds() >> 1), date: ((t.getFullYear() - 1980) << 9) | ((t.getMonth() + 1) << 5) | t.getDate() };

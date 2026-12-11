@@ -188,16 +188,20 @@ function script(w){
   return { kind: 'code', lang: 'lua', name: title ? text(title) : 'Widget', code: sc ? cut(text(sc)) : '' };
 }
 function table(w){
-  const cols = [];
-  for (const c of findAll(w, 'column').slice(0, MAX_COLS)) {
-    const cells = [];
+  // Nur die Spalten der eigentlichen Tabelle (die Funktionstabelle hat eigene <column>)
+  const cols = [], t = find(w, 'table'), head = t && kids(t, 'columns')[0];
+  for (const c of (head ? kids(head, 'column') : []).slice(0, MAX_COLS)) {
+    const cells = [], locked = [];
     for (const cell of kids(find(c, 'cells') || { k: [] }, 'cell')) {
       const row = +child(cell, 'rowId'); if (!(row >= 1 && row <= MAX_ROWS)) continue;
-      cells[row - 1] = child(cell, 'data') || child(cell, 'formula').replace(/^=/, '');
+      const data = child(cell, 'data'), formula = child(cell, 'formula');
+      cells[row - 1] = data || formula.replace(/^=/, '');
+      if (formula && formula !== '=' + data) locked.push(row - 1);     // echte Formel: nur am Rechner änderbar
     }
-    cols.push({ name: child(c, 'globalName'), formula: child(c, 'columnFormula') || undefined, cells: Array.from(cells, x => x ?? '') });
+    cols.push({ name: child(c, 'globalName'), formula: child(c, 'columnFormula') || (c.a.type === 'formula-column' ? child(c, 'formula') : '') || undefined,
+      cells: Array.from(cells, x => x ?? ''), ...(locked.length ? { locked } : {}) });
   }
-  return { kind: 'table', cols, rows: Math.max(0, ...cols.map(c => c.cells.length)) };
+  return { kind: 'table', cols, rows: Math.max(0, ...cols.map(c => c.cells.length)), ...(w.a.type === 'tabulator' ? { ed: true } : {}) };
 }
 function graph(w, images){
   const num = s => { const v = parseFloat(String(s).replace(/−/g, '-')); return Number.isFinite(v) ? v : null; };

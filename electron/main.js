@@ -716,7 +716,9 @@ Object.assign(handlers, {
     const doc = docs.get(a.token);
     if (!doc) throw new UserError('Das Dokument ist nicht mehr geöffnet. Öffne es neu im Seitensortierer.');
     let out, saved;
-    try { saved = await tnsJob('save', { data: doc.data, plan: a.plan }); out = Buffer.from(saved.data.buffer, saved.data.byteOffset, saved.data.byteLength); }
+    const images = a.images && typeof a.images === 'object' ? a.images : {};
+    if (Object.keys(images).length > 50 || Object.values(images).some(v => typeof v !== 'string' || v.length > 4.5 * 1024 * 1024)) throw new UserError('Zu viele oder zu große Bilder.');
+    try { saved = await tnsJob('save', { data: doc.data, plan: a.plan, images }); out = Buffer.from(saved.data.buffer, saved.data.byteOffset, saved.data.byteLength); }
     catch (e) { throw new UserError('Speichern nicht möglich: ' + e.message); }
     const copy = !!a.asCopy, stem = docName(doc.path).replace(/\.tns$/i, '');
     // Geteilte Datei: nie überschreiben, sondern als neue Datei in denselben geteilten Ordner hochladen

@@ -16,6 +16,9 @@ const SORT = (() => {
   const appName = a => APP_NAME[a] || a;
   const pv = { stage: $('#pgstage'), dev: $('#pgdev'), scr: $('#pgscr'), tab: $('#pgtab'), doc: $('#pgdoc'), app: $('#pgapp'), pos: $('#pgpos'), zoom: $('#pgzoom') };
   let images = {}, cur = null, shown = null;
+  // Ersetzte Bilder: imgEdits = { Eintragsname: ID }, imgStore = ID → data-URL (im Verlauf stehen nur die IDs)
+  let origImages = {}, imgEdits = {};
+  const imgStore = new Map();
   const thumbs = new Map();                           // Seiten-ID → fertiges Vorschaubild
 
   let open = false, doc = null, probs = [], sel = new Set(), anchor = null, hist = [], pos = -1, saved = '', busy = false;
@@ -27,14 +30,19 @@ const SORT = (() => {
     doc = d;
     probs = d.problems.map((p, i) => ({ id: nextId++, name: /^Problem \d+$/.test(p.name) ? '' : p.name, orig: i,
       pages: p.pages.map((g, j) => ({ id: i + ':' + j, src: [i, j], apps: g.apps, text: g.text, content: g.content })) }));
-    images = d.images || {}; thumbs.clear(); shown = null;
+    origImages = d.images || {}; imgEdits = {}; imgStore.clear(); images = { ...origImages }; thumbs.clear(); shown = null;
     sel.clear(); anchor = null; cur = probs[0] && probs[0].pages[0] ? probs[0].pages[0].id : null;
     hist = []; pos = -1; snapshot(); saved = planKey();
   }
   // Seite im Plan: unverändert [p, c]; geändert { src, edit }; neu { make }
   const planPage = g => g.make ? { make: g.make } : g.edit ? { src: g.src, edit: g.edit } : g.src;
   const plan = () => probs.filter(p => p.pages.length).map(p => ({ name: p.name.trim(), pages: p.pages.map(planPage) }));
-  const planKey = () => JSON.stringify(plan());
+  const planKey = () => JSON.stringify([plan(), imgEdits]);
+  function applyImages(){
+    images = { ...origImages };
+    for (const [n, id] of Object.entries(imgEdits)) images[n] = imgStore.get(id);
+    thumbs.clear(); shown = null;
+  }
   const dirty = () => !!doc && planKey() !== saved;
   const allPages = () => probs.flatMap(p => p.pages);
   const pageById = id => { for (const p of probs) { const i = p.pages.findIndex(g => g.id === id); if (i >= 0) return { p, i, g: p.pages[i] }; } return null; };
@@ -48,13 +56,15 @@ const SORT = (() => {
   /* ---------- Rückgängig ---------- */
   function snapshot(){
     hist = hist.slice(0, pos + 1);
-    hist.push(JSON.stringify(probs.map(p => ({ ...p, pages: p.pages.map(g => g.id) }))));
+    hist.push(JSON.stringify({ p: probs.map(p => ({ ...p, pages: p.pages.map(g => g.id) })), i: imgEdits }));
     if (hist.length > 200) hist.shift();
     pos = hist.length - 1;
   }
   function restore(k){
     const map = new Map(allPagesEver.map(g => [g.id, g]));
-    probs = JSON.parse(hist[k]).map(p => ({ ...p, pages: p.pages.map(id => map.get(id)) }));
+    const h = JSON.parse(hist[k]);
+    probs = h.p.map(p => ({ ...p, pages: p.pages.map(id => map.get(id)) }));
+    if (JSON.stringify(h.i) !== JSON.stringify(imgEdits)) { imgEdits = h.i; applyImages(); }
     pos = k;
     for (const id of [...sel]) if (!pageById(id)) sel.delete(id);
     render();
@@ -108,7 +118,8 @@ const SORT = (() => {
     const empty = probs.filter(p => !p.pages.length).length;
     setBusy(asCopy ? 'Sichere eine Kopie …' : doc.onCalc ? 'Sichere auf dem Rechner …' : 'Sichere …');
     try {
-      const r = await api('docSave', { token: doc.token, path: doc.path, plan: pl, asCopy });
+      const imgs = Object.fromEntries(Object.entries(imgEdits).map(([n, id]) => [n, imgStore.get(id).split(',')[1]]));
+      const r = await api('docSave', { token: doc.token, path: doc.path, plan: pl, images: imgs, asCopy });
       const where = r.onCalc ? ' auf dem Rechner' : '';
       fromDoc(r); allPagesEver = allPages(); render();
       toast(asCopy ? `Kopie „${r.name}“${where} gesichert.` : `„${r.name}“${where} gesichert. Das Original liegt unter „Sicherungen“.`);
@@ -190,6 +201,7 @@ const SORT = (() => {
     if (shown !== at.g) {
       pv.scr.replaceChildren(PAGE.render(at.g.content, images, false)); shown = at.g;
       pv.scr.querySelectorAll('.pp').forEach((pp, i) => { if (editable(at.g.content.panes[i])) { pp.classList.add('ed'); pp.dataset.i = i; pp.title = 'Doppelklick zum Bearbeiten'; } });
+      pv.scr.querySelectorAll('img[data-img]').forEach(im => { im.title = 'Doppelklick: Bild ersetzen'; });
     }
   }
   function goPage(dir){
@@ -315,7 +327,7 @@ const SORT = (() => {
       calculator: { kind: 'calc', lines: [] },
       graphs: { kind: 'graph', win: { xmin: -10, xmax: 10, ymin: -6.67, ymax: 6.67 }, fns: [] },
       geometry: { kind: 'label', title: 'Geometry' },
-      lists: { kind: 'table', cols: [], rows: 0 },
+      lists: { kind: 'table', ed: true, cols: Array.from({ length: 26 }, (_, i) => (m.cols || [])[i] ? { name: m.cols[i].name, cells: m.cols[i].cells.map(shownCell) } : { name: '', cells: [] }), rows: 0 },
       data: { kind: 'label', title: 'Data & Statistics' },
       notes: { kind: 'notes', paras: m.paras || [] },
       python: { kind: 'code', lang: 'python', name: m.name, code: m.code || '' },
@@ -343,7 +355,7 @@ const SORT = (() => {
       else probs.push({ id: nextId++, name: '', orig: null, pages: [g] });
     });
     selectPage(g.id);
-    if (['notes', 'python', 'program'].includes(make.type)) startEdit(g, 0);
+    if (['notes', 'python', 'program', 'lists'].includes(make.type)) startEdit(g, 0);
   }
   function insertProblem(){
     if (busy || editing) return;
@@ -402,7 +414,8 @@ const SORT = (() => {
   /* ---------- Bearbeiten: Notes, Python, Programme ---------- */
   const ed = { view: $('#srtview'), box: $('#pgedit'), title: $('#edtitle'), tools: $('#edtools'), body: $('#edbody'), hint: $('#edhint') };
   let editing = null;                                // { g, i, kind, value(), start }
-  const editable = p => !!p && ((p.kind === 'notes' && p.app === 'Notes') || (p.kind === 'code' && p.app === 'Python') || (p.kind === 'code' && p.app === 'Program Editor' && !!p.prg));
+  const editable = p => !!p && ((p.kind === 'notes' && p.app === 'Notes') || (p.kind === 'code' && p.app === 'Python') || (p.kind === 'code' && p.app === 'Program Editor' && !!p.prg)
+    || (p.kind === 'table' && p.ed));
   const firstEditable = g => g ? g.content.panes.findIndex(editable) : -1;
   function startEdit(g, i){
     if (!g || busy || i < 0) return;
@@ -416,6 +429,10 @@ const SORT = (() => {
       ed.title.textContent = `Notes · Seite ${nr}`;
       value = notesEditor(pane);
       ed.hint.textContent = 'Mathe-Felder und Bilder (umrandet) bleiben erhalten; ändern lassen sie sich am Rechner.';
+    } else if (pane.kind === 'table') {
+      ed.title.textContent = `Lists & Spreadsheet · Seite ${nr}`;
+      value = tableEditor(pane);
+      ed.hint.textContent = 'Zahlen (z. B. 3,5 oder −2) oder Text. Eine Spalte mit Namen ist auf dem Rechner eine Liste und darf keine Lücken haben. Graue Zellen enthalten Formeln – die ändert man am Rechner. Einfügen aus Excel/Numbers geht mit ⌘V.';
     } else if (pane.prg) {
       ed.title.textContent = `Programm · Seite ${nr}`;
       value = programEditor(pane);
@@ -428,7 +445,7 @@ const SORT = (() => {
     editing = { g, i, pane, value, start: JSON.stringify(value()) };
     ed.view.classList.add('editing'); ed.box.hidden = false;
     buttons();
-    ed.body.querySelector('[contenteditable],textarea')?.focus();
+    ed.body.querySelector('[contenteditable],textarea,.edtab td:not(.lock) input')?.focus();
   }
   function closeEditor(){
     editing = null;
@@ -451,12 +468,22 @@ const SORT = (() => {
     const content = JSON.parse(JSON.stringify(g.content)), np = content.panes[i];
     let edit;
     if (pane.kind === 'notes') { np.paras = v.paras; edit = { kind: 'notes', paras: v.paras }; }
-    else if (pane.prg) {
+    else if (pane.kind === 'table') {
+      // Anzeige wie beim Lesen: Text in Anführungszeichen, Minus als „−“
+      np.cols = pane.cols.map((c, ci) => { const n = v.cols[ci]; return !n ? c : { ...c, name: n.name, cells: n.cells.map((x, r) => (c.locked || []).includes(r) || x === c.cells[r] ? c.cells[r] : shownCell(x)) }; });
+      np.rows = Math.max(0, ...np.cols.map(c => c.cells.length));
+      edit = { kind: 'table', cols: v.cols };
+    } else if (pane.prg) {
       np.prg = { ...pane.prg, params: v.params, body: v.code }; np.name = `${pane.prg.name}(${v.params})`; np.code = prgShow(pane.prg.name, v.params, v.code);
       edit = { kind: 'program', name: pane.prg.name, params: v.params, code: v.code };
     } else { np.code = v.code; edit = { kind: 'python', name: pane.name, code: v.code }; }
+    // Tabellen: nur geänderte Spalten werden geschickt – mit einer früheren Änderung derselben Seite zusammenführen
+    if (edit.kind === 'table') {
+      const prev = g.make ? g.make.cols : g.edit && g.edit[i] && g.edit[i].cols;
+      if (prev) edit.cols = Array.from({ length: Math.max(prev.length, edit.cols.length) }, (_, c) => edit.cols[c] ?? prev[c] ?? null);
+    }
     const ng = { ...g, id: 'e' + nextId++, content };
-    if (g.make) ng.make = { ...g.make, ...(edit.kind === 'notes' ? { paras: edit.paras } : { code: edit.code, params: edit.params }) };
+    if (g.make) ng.make = { ...g.make, ...(edit.kind === 'notes' ? { paras: edit.paras } : edit.kind === 'table' ? { cols: edit.cols } : { code: edit.code, params: edit.params }) };
     else ng.edit = { ...(g.edit || {}), [i]: edit };
     allPagesEver.push(ng);
     const at = pageById(g.id); if (!at) return;
@@ -496,6 +523,165 @@ const SORT = (() => {
     ed.body.appendChild(ta);
     return () => ({ code: ta.value.replace(/\r\n?/g, '\n') });
   }
+  // Zellwert, wie er nach dem Speichern angezeigt wird
+  function shownCell(v){
+    const t = String(v ?? '').trim(); if (!t) return '';
+    const n = t.replace(/[−–]/g, '-').replace(/,/g, '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(n) ? n.replace(/^\+/, '').replace(/^-/, '−') : `"${t.replace(/^"(.*)"$/s, '$1')}"`;
+  }
+  // Im Eingabefeld: Text ohne Anführungszeichen, außer er sähe sonst wie eine Zahl aus
+  function editCell(v){
+    const m = /^"(.*)"$/s.exec(v || '');
+    if (!m) return (v || '').replace(/−/g, '-');
+    return /^[+-−]?(\d+[.,]?\d*|[.,]\d+)$/.test(m[1]) ? v : m[1];
+  }
+  const trim = a => { const b = a.slice(); while (b.length && !b[b.length - 1]) b.pop(); return b; };
+  function tableEditor(pane){
+    const NAME = /^[A-Za-z][A-Za-z0-9_]{0,15}$/;
+    const cols = pane.cols.slice(0, 26), letter = i => String.fromCharCode(65 + i);
+    const used = Math.max(0, ...cols.map((c, i) => c.cells.some(Boolean) || c.name || c.formula ? i + 1 : 0));
+    const nCols = Math.min(cols.length, Math.max(used + 2, 5));
+    let nRows = Math.min(200, Math.max(pane.rows + 5, 15));
+    const wrap = el('div', 'edtab'), tbl = el('table');
+    wrap.appendChild(tbl); ed.body.appendChild(wrap);
+    const names = [], grid = [];                      // grid[c][r] = <input>
+    const head = el('thead'), hr = el('tr'), nr = el('tr', 'nm');
+    hr.appendChild(el('th')); nr.appendChild(el('th', '', 'Name'));
+    for (let c = 0; c < nCols; c++) {
+      const col = cols[c];
+      hr.appendChild(el('th', '', letter(c)));
+      const th = el('th'), inp = el('input');
+      inp.value = col.name || ''; inp.spellcheck = false; inp.placeholder = '–'; inp.dataset.c = c; inp.dataset.r = -1;
+      if (col.formula) { inp.readOnly = true; inp.title = 'Spaltenformel: ' + col.formula + ' – am Rechner änderbar'; th.classList.add('lock'); }
+      else inp.title = 'Name der Spalte = Name der Liste auf dem Rechner (leer lassen: keine Liste)';
+      th.appendChild(inp); nr.appendChild(th); names.push(inp);
+    }
+    head.append(hr, nr); tbl.appendChild(head);
+    const body = el('tbody'); tbl.appendChild(body);
+    for (let c = 0; c < nCols; c++) grid.push([]);
+    function addRows(to){
+      for (let r = body.children.length; r < to; r++) {
+        const tr = el('tr'); tr.appendChild(el('th', '', String(r + 1)));
+        for (let c = 0; c < nCols; c++) {
+          const col = cols[c], td = el('td'), inp = el('input');
+          inp.spellcheck = false; inp.dataset.c = c; inp.dataset.r = r;
+          inp.value = editCell(col.cells[r]);
+          if (col.formula || (col.locked || []).includes(r)) { inp.readOnly = true; td.classList.add('lock'); inp.title = 'Formel – am Rechner änderbar'; }
+          td.appendChild(inp); tr.appendChild(td); grid[c][r] = inp;
+        }
+        body.appendChild(tr);
+      }
+    }
+    addRows(nRows);
+    const more = el('button', 'edmore', '+ 10 Zeilen');
+    more.addEventListener('click', () => { nRows = Math.min(200, nRows + 10); addRows(nRows); more.hidden = nRows >= 200; });
+    ed.tools.appendChild(more);
+    const at = (c, r) => r < 0 ? names[c] : grid[c] && grid[c][r];
+    wrap.addEventListener('keydown', e => {
+      const t = e.target; if (t.tagName !== 'INPUT' || e.metaKey || e.ctrlKey) return;
+      const c = +t.dataset.c, r = +t.dataset.r;
+      const go = (dc, dr) => { const n = at(c + dc, r + dr); if (n) { e.preventDefault(); n.focus(); n.select(); } };
+      if (e.key === 'Enter') go(0, e.shiftKey ? -1 : 1);
+      else if (e.key === 'ArrowDown') { if (r + 1 >= nRows && nRows < 200) { nRows++; addRows(nRows); } go(0, 1); }
+      else if (e.key === 'ArrowUp') go(0, -1);
+      else if (e.key === 'ArrowLeft' && t.selectionStart === 0 && t.selectionEnd === 0) go(-1, 0);
+      else if (e.key === 'ArrowRight' && t.selectionStart === t.value.length) go(1, 0);
+    });
+    // Mehrere Zellen aus einer Tabellenkalkulation einfügen (Tab = nächste Spalte, Zeilenumbruch = nächste Zeile)
+    wrap.addEventListener('paste', e => {
+      const t = e.target; if (t.tagName !== 'INPUT') return;
+      const txt = e.clipboardData.getData('text'); if (!/[\t\n]/.test(txt.trim())) return;
+      e.preventDefault();
+      const c0 = +t.dataset.c, r0 = Math.max(0, +t.dataset.r);
+      const lines = txt.replace(/\r/g, '').replace(/\n$/, '').split('\n');
+      if (r0 + lines.length > nRows) { nRows = Math.min(200, r0 + lines.length); addRows(nRows); }
+      lines.forEach((line, dr) => line.split('\t').forEach((v, dc) => { const n = at(c0 + dc, r0 + dr); if (n && !n.readOnly) n.value = v.trim(); }));
+    });
+    return () => {
+      const out = [], seen = new Set();
+      for (let c = 0; c < nCols; c++) {
+        const col = cols[c];
+        const name = names[c].value.trim();
+        if (col.formula) { out.push(null); continue; }
+        // Unveränderte Zellen gehen genau so zurück, wie sie gelesen wurden (die App schreibt sie dann unverändert)
+        const cells = grid[c].map((i, r) => (col.locked || []).includes(r) || (col.cells[r] && i.value === editCell(col.cells[r])) ? col.cells[r] : i.value.trim());
+        while (cells.length && !cells[cells.length - 1]) cells.pop();
+        if (name) {
+          if (!NAME.test(name)) return { error: `„${name}“ geht nicht als Spaltenname: bis zu 16 Zeichen, Buchstaben, Ziffern und _, am Anfang ein Buchstabe.` };
+          if (seen.has(name.toLowerCase())) return { error: `Der Spaltenname „${name}“ kommt zweimal vor.` };
+          seen.add(name.toLowerCase());
+          if (cells.some(v => !v)) return { error: `Die Spalte „${name}“ hat leere Zellen zwischen den Werten. Eine benannte Spalte ist eine Liste und darf keine Lücken haben.` };
+        }
+        const bad = cells.find(v => /^=/.test(v));
+        if (bad) return { error: 'Formeln (mit „=“ am Anfang) bitte am Rechner eingeben – hier gehen nur Zahlen und Text.' };
+        out.push({ name, cells });
+      }
+      // Spalten ohne Änderung bleiben ganz unberührt (null)
+      cols.forEach((col, c) => { if (c >= nCols || col.formula || (out[c].name === (col.name || '') && JSON.stringify(out[c].cells) === JSON.stringify(trim(col.cells)))) out[c] = null; });
+      return { cols: out };
+    };
+  }
+  /* ---------- Reiter „Seiten | Hilfsmittel“ ---------- */
+  const hilfBox = $('#srthilf');
+  hilfBox.appendChild(HILF.palette({ target: HILF.lastIn($('#pgedit')),
+    empty: 'Erst eine Seite bearbeiten (Doppelklick auf Notes, Python, Programm oder Tabelle) – dann fügt ein Klick hier dort ein.' }));
+  function srtTab(t){
+    for (const b of $('#srttabs').children) b.classList.toggle('on', b.dataset.t === t);
+    body.hidden = t !== 'seiten'; hilfBox.hidden = t !== 'hilf';
+  }
+  $('#srttabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) srtTab(b.dataset.t); });
+  $('#srttabs').addEventListener('mousedown', e => e.preventDefault());
+
+  /* ---------- Bild ersetzen ---------- */
+  // Das neue Bild bekommt Größe und Format des alten (JPEG, PNG oder BMP); es wird eingepasst, der Rand bleibt weiß.
+  const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Das Bild lässt sich nicht lesen.')); i.src = src; });
+  function pickImage(){
+    return new Promise(ok => {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/bmp,image/gif,image/webp,image/heic';
+      inp.addEventListener('change', () => ok(inp.files[0] || null));
+      inp.addEventListener('cancel', () => ok(null));
+      inp.click();
+    });
+  }
+  function bmpUrl(ctx, w, h){
+    const px = ctx.getImageData(0, 0, w, h).data, row = (w * 3 + 3) & ~3, size = 54 + row * h;
+    const b = new Uint8Array(size), v = new DataView(b.buffer);
+    b[0] = 0x42; b[1] = 0x4D; v.setUint32(2, size, true); v.setUint32(10, 54, true); v.setUint32(14, 40, true);
+    v.setInt32(18, w, true); v.setInt32(22, h, true); v.setUint16(26, 1, true); v.setUint16(28, 24, true); v.setUint32(34, row * h, true);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const s = ((h - 1 - y) * w + x) * 4, d = 54 + y * row + x * 3;
+      b[d] = px[s + 2]; b[d + 1] = px[s + 1]; b[d + 2] = px[s];
+    }
+    let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return 'data:image/bmp;base64,' + btoa(bin);
+  }
+  async function replaceImage(name){
+    if (busy || editing || !images[name]) return;
+    const file = await pickImage(); if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const old = await loadImg(images[name]), neu = await loadImg(url);
+      const w = old.naturalWidth, h = old.naturalHeight, type = (/^data:image\/(\w+)/.exec(images[name]) || [])[1] || 'jpeg';
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      const k = Math.min(w / neu.naturalWidth, h / neu.naturalHeight), dw = Math.round(neu.naturalWidth * k), dh = Math.round(neu.naturalHeight * k);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(neu, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
+      const data = type === 'png' ? cv.toDataURL('image/png') : type === 'bmp' ? bmpUrl(ctx, w, h) : cv.toDataURL('image/jpeg', 0.9);
+      if (data.length > 4 * 1024 * 1024) throw new Error('Das Bild ist zu groß.');
+      const id = 'i' + nextId++; imgStore.set(id, data);
+      change(() => { imgEdits = { ...imgEdits, [name]: id }; applyImages(); });
+      toast(`Bild ersetzt (${w} × ${h} Punkte wie vorher). Mit „Sichern“ übernehmen.`);
+    } catch (e) { error(e); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  pv.scr.addEventListener('dblclick', e => {
+    const im = e.target.closest('[data-img]');
+    if (im) { e.stopPropagation(); e.preventDefault(); replaceImage(im.dataset.img || im.getAttribute('data-img')); }
+  }, true);
+
   function programEditor(pane){
     const { name, params } = pane.prg;
     const lab = el('label', '', 'Parameter'), inp = el('input'); inp.value = params; inp.spellcheck = false; inp.placeholder = 'keine';

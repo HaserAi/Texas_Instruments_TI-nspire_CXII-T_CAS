@@ -239,7 +239,8 @@ hochlädt, sehen alle, die denselben Code eingegeben haben, und können es auf i
 | **1.8** ✓ | Neuer Name „Cal-Nspire“ · App-Symbol · Einstellungsfenster |
 | **1.9** ✓ | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
 | **1.10** ✓ | KI-Leiste: Streaming · Ordner KI-Dateien und KI-Ergebnisse · sauberere Knöpfe |
-| **1.11** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
+| **1.11** ✓ | Tabellen bearbeiten · Bilder ersetzen · Hilfsmittel-Reiter (Vorlagen, Befehle, Symbole) |
+| **später** | „Sign in with ChatGPT“, sobald OpenAI die App freischaltet · neue Bilder einfügen |
 
 ## Offene Entscheidungen
 

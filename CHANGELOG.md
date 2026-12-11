@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.11.0 – 11. Dezember 2026
+
+### Tabellen bearbeiten
+- Lists & Spreadsheet lässt sich in der Dokumentansicht bearbeiten (Doppelklick): Zahlen, Text und Spaltennamen,
+  Einfügen aus Excel/Numbers, „+ 10 Zeilen“. Eine neue Lists-&-Spreadsheet-Seite öffnet sich gleich zum Ausfüllen.
+- Benannte Spalten sind auf dem Rechner Listen – die App ändert die Liste im Problem mit. Zellen mit Formeln,
+  Spaltenformeln und unveränderte Spalten bleiben Zeichen für Zeichen, wie sie waren.
+- Geprüft: Die TI-Nspire-Software öffnet so bearbeitete Dokumente und zeigt die neuen Werte.
+
+### Bilder ersetzen
+- Doppelklick auf ein Bild in einer Seite: Das neue Bild übernimmt Größe und Format (JPEG, PNG oder BMP) des alten.
+
+### Hilfsmittel
+- Neuer Reiter „Hilfsmittel“ neben „Seiten“ in der Dokumentansicht: Vorlagen, Befehle, Symbole und griechische
+  Buchstaben zum Einfügen in Notes, Python, Programme und Tabellen.
+- Dieselbe Auswahl gibt es unter „Vorlagen ▾“ im Feld „Formel schreiben“ – auch im schwebenden Rechner.
+
 ## 1.10.0 – 11. Dezember 2026
 
 ### Antworten erscheinen sofort (Streaming)

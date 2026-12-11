@@ -87,7 +87,7 @@ sich der Rechner an dieser Leiste.
   entsprechen den Tasten des Rechners; ⌘C/⌘X/⌘Z (Windows: Strg) wirken wie ctrl auf dem Rechner.
 - **Formel schreiben** (Knopf oben, öffnet eine Leiste neben dem Rechner): Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und
   Vorzeichen richtig gesetzt (z. B. `x=(-b+√(b^2-4ac))/(2a)`), im Modus *Text* wird genau so getippt (für Notes).
-  Häufige Formeln lassen sich mit „Merken“ speichern.
+  Häufige Formeln lassen sich mit „Merken“ speichern. **Vorlagen ▾** fügt Bruch, Wurzel, Integral, `solve` und Symbole ein.
 
 Gut zu wissen:
 
@@ -130,6 +130,17 @@ Ein `.tns`-Dokument auswählen und **Dokument ansehen** wählen (Knopf in der Le
   - **Python:** der Code mit Einrücken per Tab. Nach „:“ rückt ↩ automatisch ein.
   - **TI-Basic-Programme:** die Zeilen zwischen `Prgm` und `EndPrgm` und die Parameter.
     Ob alles stimmt, prüft der Rechner beim Ausführen.
+  - **Lists & Spreadsheet:** eine Tabelle zum Ausfüllen, mit Zahlen (3,5 oder −2) und Text. Eine Spalte mit Namen
+    ist auf dem Rechner eine Liste: Die App ändert die Liste im Problem gleich mit, darum darf eine benannte
+    Spalte keine Lücken haben. Zellen und Spalten mit Formeln sind grau und bleiben, wie sie sind. Mehrere Zellen
+    lassen sich aus Excel oder Numbers einfügen (⌘V).
+- **Bild ersetzen:** Doppelklick auf ein Bild in der Seite (in Notes oder als Hintergrund von Graphs) und eine
+  Bilddatei wählen. Das neue Bild bekommt Größe und Format des alten und wird eingepasst. Auch das lässt sich
+  bis zum Sichern widerrufen.
+- **Hilfsmittel** (Reiter über der Seitenliste, wie in der TI-Software): Vorlagen (Bruch, Wurzel, Ableitung,
+  Integral, Summe, Grenzwert, Matrix, stückweise Funktion …), Befehle wie `solve`, `zeros`, `factor` sowie
+  Symbole und griechische Buchstaben. Ein Klick fügt in das gerade bearbeitete Feld ein, die Einfügemarke
+  steht danach im ersten Platzhalter.
 - **Übernehmen** (⌘↩) setzt die Änderung in die Seite, **Abbrechen** (Esc) verwirft sie. Wie das Umordnen landet
   sie erst mit **Sichern** in der Datei und lässt sich bis dahin mit ⌘Z widerrufen.
 - Namen neuer Python-Dateien und Programme müssen im ganzen Dokument neu sein. Die TI-Software würde ein Programm
@@ -195,7 +206,7 @@ Nachrichten und Anhänge werden vom gewählten Anbieter verarbeitet.
 - Ausschneiden/Kopieren/Einfügen, Duplizieren, Neuer Ordner, Umbenennen (F2), Löschen
 - Importieren (auch Dateien und Ordner per Ziehen aus Finder/Explorer) und Exportieren
 - Doppelklick öffnet `.tns`-Dateien in der TI-Nspire-Software (vom Rechner als Kopie)
-- Dokumentansicht mit Vorschaubildern, Einfügen, Bearbeiten (Notes, Python, Programme) und Seitensortierer (siehe oben)
+- Dokumentansicht mit Vorschaubildern, Einfügen, Bearbeiten (Notes, Python, Programme, Tabellen, Bilder), Hilfsmittel und Seitensortierer (siehe oben)
 - Ansicht → *Durchsichtige Effekte* abschalten, falls die App auf schwacher Grafik ruckelt (Windows ohne
   Grafikbeschleunigung: automatisch aus)
 - Menü *Rechner → Rechner-Informationen*: OS-Version, Speicher, Boot-Versionen

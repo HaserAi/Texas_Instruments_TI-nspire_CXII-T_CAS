@@ -28,7 +28,7 @@ const PAGE = (() => {
   function notes(p, images){
     const out = (p.paras || []).map(para => {
       const html = para.runs.map(r => {
-        if (r.img) return images[r.img] ? `<img src="${images[r.img]}" alt="" style="width:${Math.min(r.w || W, W - 8)}px" draggable="false">` : '';
+        if (r.img) return images[r.img] ? `<img data-img="${esc(r.img)}" src="${images[r.img]}" alt="" style="width:${Math.min(r.w || W, W - 8)}px" draggable="false">` : '';
         if (r.m) return `<span class="mbox">${math(r.m)}</span>${r.out ? ` <span class="mout">→ ${esc(r.out)}</span>` : ''}`;
         let t = esc(r.t);
         if (r.b) t = `<b>${t}</b>`;
@@ -80,7 +80,7 @@ const PAGE = (() => {
     const { xmin, xmax, ymin, ymax } = p.win;
     const X = x => (x - xmin) / (xmax - xmin) * W, Y = y => H - (y - ymin) / (ymax - ymin) * H;
     let s = `<svg class="gr" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
-    if (p.img && images[p.img]) s += `<image href="${images[p.img]}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
+    if (p.img && images[p.img]) s += `<image data-img="${esc(p.img)}" href="${images[p.img]}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
     // Teilstriche: etwa 10 je Achse
     const step = span => { const r = span / 10, e = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(m => m * e).find(v => v >= r); };
     const sx = step(xmax - xmin), sy = step(ymax - ymin);

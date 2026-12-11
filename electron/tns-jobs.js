@@ -14,5 +14,5 @@ function view(data){
 }
 module.exports = {
   open({ data }){ return view(buf(data)); },
-  save({ data, plan }){ const out = TNS.rearrange(buf(data), plan); return { data: out, ...view(out) }; }
+  save({ data, plan, images }){ const out = TNS.rearrange(buf(data), plan, Object.fromEntries(Object.entries(images || {}).map(([k, v]) => [k, Buffer.from(String(v), 'base64')]))); return { data: out, ...view(out) }; }
 };

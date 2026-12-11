@@ -253,7 +253,7 @@ const CTL = (() => {
   $('#mathbox').addEventListener('click', () => { press(['CTRL_M']); focusKbd(); });
   // „Formel schreiben“ als Leiste neben dem Rechner; die Tasten bleiben immer am Gehäuse
   function showFormula(on){
-    closePick();
+    closePick(); if (typeof closeHilf === 'function') closeHilf();
     $('#tools').hidden = !on; $('#ftoggle').classList.toggle('on', on);
     if (FLOAT) { document.body.classList.toggle('fopen', on); $('#fformel').classList.toggle('on', on); placeTools(); }
     if (on) area.focus(); else focusKbd();
@@ -268,6 +268,23 @@ const CTL = (() => {
   if (FLOAT) addEventListener('resize', placeTools);
   $('#ftoggle').addEventListener('click', () => showFormula($('#tools').hidden));
   $('#fclose').addEventListener('click', () => showFormula(false));
+  // Vorlagen und Symbole fürs Formelfeld (gleiche Palette wie der Reiter „Hilfsmittel“ der Dokumentansicht)
+  let hpop = null;
+  function closeHilf(){ if (hpop) hpop.remove(); hpop = null; $('#fhilf').classList.remove('on'); }
+  $('#fhilf').addEventListener('mousedown', e => e.preventDefault());
+  $('#fhilf').addEventListener('click', () => {
+    if (hpop) return closeHilf();
+    hpop = el('div', 'hpop'); hpop.appendChild(HILF.palette({ target: () => area, empty: '', compact: !FLOAT }));
+    document.body.appendChild(hpop); $('#fhilf').classList.add('on');
+    const r = $('#fhilf').getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
+    hpop.style.width = w + 'px';
+    hpop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    if (below >= 260 || below >= above) { hpop.style.top = (r.bottom + 6) + 'px'; hpop.style.maxHeight = below + 'px'; }
+    else { hpop.style.bottom = (innerHeight - r.top + 6) + 'px'; hpop.style.maxHeight = above + 'px'; }
+    area.focus();
+  });
+  document.addEventListener('mousedown', e => { if (hpop && !hpop.contains(e.target) && e.target !== $('#fhilf')) closeHilf(); });
 
   /* ---------- Formel schreiben ---------- */
   const opts = () => ({ mode: $('#fmode').value, enterAtEnd: $('#fenter').checked });
