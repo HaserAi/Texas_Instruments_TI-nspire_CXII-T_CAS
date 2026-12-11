@@ -22,3 +22,11 @@ out.data = out.data.replace(/<dg:Caption>[^<]*<\/dg:Caption>/, '<dg:Caption></dg
 out.problem = { head: d.problems[1].head, tail: d.problems[1].tail };
 fs.writeFileSync(path.join(__dirname, '..', 'electron', 'vorlagen.json'), JSON.stringify(out, null, 1) + '\n');
 console.log('electron/vorlagen.json:', Object.keys(out).join(', '));
+
+// Leeres Grunddokument für neu erzeugte Dokumente (KI-Leiste): ein Problem mit einer leeren Seite,
+// ohne die Python-Datei des Referenzdokuments
+const leer = TNS.rearrange(fs.readFileSync(path.join(__dirname, 'referenz', 'Referenz-Seitentypen.tns')), [{ pages: [{ make: { type: 'leer' } }] }]);
+const box = TNS.readContainer(leer);
+box.entries = box.entries.filter(e => !/\.pyt?$/i.test(e.name));
+fs.writeFileSync(path.join(__dirname, '..', 'electron', 'leer.tns'), TNS.writeContainer(box));
+console.log('electron/leer.tns:', box.entries.map(e => e.name).join(', '));

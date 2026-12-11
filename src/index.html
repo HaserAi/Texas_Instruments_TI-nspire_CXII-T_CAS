@@ -49,8 +49,8 @@ svg.ic{width:17px;height:17px;flex:none}
 .glass{background:var(--glass)}
 
 /* ---------- Aufbau: schwebende Seitenleiste links, Inhalt rechts ---------- */
-body{display:grid;grid-template-columns:auto 8px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
-  grid-template-areas:"menu menu menu" "side split bar" "side split task" "side split list" "side split addr" "side split status"}
+body{display:grid;grid-template-columns:auto 8px minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
+  grid-template-areas:"menu menu menu menu" "side split bar ki" "side split task ki" "side split list ki" "side split addr ki" "side split status ki"}
 #menubar{grid-area:menu}
 #toolbar{grid-area:bar}
 #taskbar{grid-area:task}
@@ -275,6 +275,62 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
   padding:1.1em 1.9em 1.6em;border-radius:2.6em 2.6em 3.4em 3.4em;
   background:linear-gradient(90deg,#b3121d,#e0242f .55em,#9c0f18 1.15em,#141518 1.2em,#1b1c20 50%,#141518 calc(100% - 1.2em),#9c0f18 calc(100% - 1.15em),#e0242f calc(100% - .55em),#b3121d);
   box-shadow:0 0 0 .5px var(--rim),inset 0 1px 0 rgba(255,255,255,.12),var(--shadow2)}
+/* ---------- KI-Leiste ---------- */
+#ki{grid-area:ki;display:none;flex-direction:column;width:380px;min-height:0;background:var(--content);border-left:.5px solid var(--sep)}
+body.kiopen #ki{display:flex}
+body.ctl #ki,body.srt #ki,body.float #ki{display:none!important}
+#kibtn.on,body.kiopen #kibtn{background:var(--accent);color:var(--on-accent)}
+#kihdr{gap:6px;padding:0 8px 0 12px}
+#kihdr select{font:inherit;font-weight:600;border:0;background:var(--fill);border-radius:8px;padding:3px 6px;color:var(--text);-webkit-app-region:no-drag}
+.kib{-webkit-app-region:no-drag;display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;flex:none}
+.kib:hover{background:var(--fill);color:var(--text)}
+.kib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#kimsgs{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+#ki.kdrop #kimsgs{outline:2px dashed var(--accent);outline-offset:-6px;border-radius:12px}
+.kiwelcome{color:var(--muted);padding:14px 4px}
+.kiwelcome b{color:var(--text);font-size:15px}
+.kiwelcome .warn,#ki .warn,.kidlg .warn{color:#c4352f}
+.kiwelcome a,#kimsgs a,.kidlg a{color:var(--accent);cursor:pointer}
+.kmsg{max-width:92%;padding:8px 11px;border-radius:14px;line-height:1.45;word-wrap:break-word}
+.kmsg pre{white-space:pre-wrap;background:var(--fill);padding:6px 8px;border-radius:8px;font:11.5px/1.4 ui-monospace,Menlo,Consolas,monospace;margin:6px 0;max-height:220px;overflow:auto}
+.kmsg code{font:11.5px ui-monospace,Menlo,Consolas,monospace;background:var(--fill);padding:0 3px;border-radius:4px}
+.ku{align-self:flex-end;background:var(--accent);color:var(--on-accent)}
+.ku .kchip{background:rgba(255,255,255,.22);color:inherit;margin:0 4px 4px 0}
+.ka{align-self:flex-start;background:var(--fill)}
+.kvon{display:block;margin-top:6px;color:var(--faint);font-size:10.5px}
+.kbusy{color:var(--muted)}
+.kchip{display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:2px 8px;border-radius:999px;background:var(--fill);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kchip button{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 2px;font-size:13px;line-height:1}
+.kdoc{margin-top:8px;padding:9px 10px;border-radius:11px;background:var(--content);box-shadow:inset 0 0 0 .5px var(--sep)}
+.kdt{display:flex;align-items:center;gap:6px}.kdt small{margin-left:auto;color:var(--muted)}
+.kdoc ol{list-style:none;margin:6px 0;padding:0;font-size:12px}
+.kdoc li{display:flex;gap:6px;padding:1px 0}.kn{color:var(--faint);min-width:26px}
+.kdoc details{font-size:12px;margin:4px 0}.kdoc summary{cursor:pointer;color:var(--accent)}
+.kpg{margin-top:6px}
+.kda{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kda .btn{min-width:0;font-size:12px;padding:4px 11px}
+.kdone{font-size:12px;margin-top:6px;color:var(--muted)}.kdone:empty{display:none}
+#kiquick{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
+#kiquick[hidden]{display:none}
+.kq{border:0;border-radius:999px;padding:4px 10px;background:var(--fill);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.kq:hover{background:var(--fill2)}
+#kiinput{border-top:.5px solid var(--sep);padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px}
+#kianh{display:flex;flex-wrap:wrap;gap:5px}#kianh[hidden]{display:none}
+#kitext{resize:none;border:0;border-radius:10px;padding:8px 10px;background:var(--fill);color:var(--text);font:inherit;min-height:58px;max-height:180px;outline:none}
+#kitext:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+.kirow{display:flex;align-items:center;gap:6px}
+#kimodel{font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+#kisend{min-width:0;padding:5px 14px}
+.kidlg{width:min(560px,92vw)}
+.kset{padding:10px 0;border-bottom:.5px solid var(--sep)}
+.kshd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.kshd .ok{color:#2f8a4a;font-size:12px}.kshd .warn{font-size:12px}
+.kanl{margin:0 0 6px;font-size:12px;color:var(--muted);line-height:1.4}
+.kidlg .hint{text-align:left}
+.ksrow{display:flex;align-items:center;gap:8px;margin:5px 0}
+.ksrow input{flex:1;min-width:0;border:0;border-radius:8px;padding:6px 9px;background:var(--fill);color:var(--text);font:inherit}
+.ksrow select{max-width:240px;font:inherit;border-radius:7px;border:0;background:var(--fill);color:var(--text);padding:3px 6px}
+.ksrow .btn{min-width:0;font-size:12px;padding:4px 11px}
+@media (max-width:1100px){#ki{width:320px}}
 /* Geteilte Ordner: Code groß und gut lesbar */
 .sharecode{margin:12px 0 4px;padding:10px 14px;border-radius:10px;background:var(--hover,rgba(127,127,127,.12));text-align:center;
   font:600 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;user-select:all}
@@ -296,7 +352,10 @@ body.float #devbar{display:flex;align-items:center;gap:.35em;height:2.4em;margin
 #devbar button.on{background:var(--accent);color:var(--on-accent)}
 #devbar #frec.on{background:#e0383e;color:#fff}
 body.float #devname{-webkit-app-region:drag;height:2em}
-body.float #tools{position:fixed;z-index:20;left:7%;right:7%;top:40%;bottom:4%;width:auto;border-radius:16px;box-shadow:var(--shadow2)}
+/* Formel schreiben: deckt im schwebenden Rechner genau das Tastenfeld ab (Lage setzt steuern.js), nicht durchsichtig */
+body.float #tools{position:fixed;z-index:20;width:auto;border-radius:14px;background:var(--content);box-shadow:0 0 0 .5px var(--edge),var(--shadow2);overflow:hidden}
+body.float #tools>.phdr{height:40px}
+body.float.fopen #pad{visibility:hidden}
 #devname{display:flex;align-items:baseline;justify-content:space-between;height:2.3em;padding:0 .3em;color:#f1f1f3;font:500 1.15em/2 -apple-system,"Segoe UI",sans-serif;letter-spacing:.02em}
 #devname i{font-family:Georgia,'Times New Roman',serif;font-size:1.15em;letter-spacing:0}
 #devname b{font-weight:800;font-size:1.05em}
@@ -570,6 +629,7 @@ body.plain :is(#side,#tools){background:var(--win)}
   <div class="cap glass"><button class="tb" data-cmd="back" data-tip="Zum vorher geöffneten Ordner" data-key="⌘[" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="tb" data-cmd="up" data-tip="Zum übergeordneten Ordner" data-key="⌘↑" aria-label="Nach oben"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
   <div id="chdr">Inhalt</div>
   <input id="search" type="search" placeholder="Suchen" spellcheck="false">
+  <button class="tb prime" id="kibtn" data-cmd="ki" data-tip="KI-Leiste: aus PDFs, Fotos und Fragen Dokumente für den Rechner machen" data-key="⌘K" aria-label="KI-Leiste"><svg viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span>KI</span></button>
   <button class="tb prime" data-cmd="control" data-tip="Bildschirm sehen und den Rechner bedienen" data-key="⌘T" aria-label="Rechner steuern"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M10 7.8v5.4l4.6-2.7zM8 20.5h8"/></svg><span>Rechner steuern</span></button>
   <div class="cap glass"><button class="tb" id="gear" data-cmd="settings" data-tip="Einstellungen: Arbeitsordner, Darstellung, geteilte Ordner und Updates" data-key="⌘," aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M10.3 3.2h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L4.2 8.6l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="2.8"/></svg><span class="badge" hidden></span></button></div>
 </div>
@@ -601,15 +661,27 @@ body.plain :is(#side,#tools){background:var(--win)}
   </div>
 </div>
 
+<aside id="ki" aria-label="KI-Leiste">
+  <div class="phdr dragbar" id="kihdr"><span>KI</span><select id="kianb" title="Anbieter"></select><span class="grow"></span>
+    <button class="kib" id="kineu" title="Neues Gespräch" aria-label="Neues Gespräch"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="kib" id="kiverl" title="Frühere Gespräche" aria-label="Verlauf"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.3l3 1.8"/></svg></button><button class="kib" id="kiset" title="Schlüssel und Modelle" aria-label="KI-Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button><button class="kib" id="kizu" title="KI-Leiste schließen" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="kimsgs" aria-live="polite"></div>
+  <div id="kiquick"></div>
+  <div id="kiinput">
+    <div id="kianh" hidden></div>
+    <textarea id="kitext" rows="3" placeholder="Was soll entstehen? Dateien hierher ziehen …" spellcheck="true"></textarea>
+    <div class="kirow"><button class="kib" id="kiclip" title="Datei anhängen (PDF, Bild, Word, Text, .tns)" aria-label="Datei anhängen"><svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><span id="kimodel" title="Modell (in den KI-Einstellungen wählbar)"></span><span class="grow"></span><button class="btn pri" id="kisend">Senden</button></div>
+  </div>
+</aside>
+
 <div id="control" hidden>
   <div class="pane" id="screenpane">
     <div class="phdr dragbar">
       <button class="btn" id="ctlback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button> <span id="ctltitle">Rechner steuern</span> <span class="grow"></span>
-      <button class="btn" id="ftoggle" title="Text oder Rechnung am Computer schreiben und an den Rechner senden">Formel<span class="wide"> schreiben</span></button><button class="btn" id="rec">● Aufnehmen</button><button class="btn" id="shotcopy" title="Bild kopieren"><span class="wide">Bild </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bild speichern"><span class="wide">Bild </span><span class="verb">speichern …</span></button>
+      <button class="btn" id="ftoggle" title="Text oder Rechnung am Computer schreiben und an den Rechner senden">Formel<span class="wide"> schreiben</span></button><button class="btn" id="rec" title="Video vom Rechner-Bildschirm aufnehmen (wird als Datei gespeichert)">● Video aufnehmen</button><button class="btn" id="shotcopy" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren (zum Einfügen in Word, Chat …)"><span class="wide">Bildschirmfoto </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bildschirmfoto vom Rechner als PNG-Datei speichern"><span class="wide">Bildschirmfoto </span><span class="verb">speichern …</span></button>
     </div>
     <div id="screenarea">
       <div id="device">
-        <div id="devbar"><button id="fback" title="Zurück zur App">‹ Zurück</button><span class="grow"></span><button id="fformel" title="Formel schreiben">ƒ(x)</button><button id="frec" title="Bildschirm aufnehmen">●</button><button id="fshot" title="Bild des Bildschirms kopieren">Bild</button><button id="fsmall" title="Kleiner">−</button><button id="fbig" title="Größer">+</button></div>
+        <div id="devbar"><button id="fback" title="Zurück zur App">‹ Zurück</button><span class="grow"></span><button id="fformel" title="Formel am Computer schreiben und an den Rechner senden">ƒ(x)</button><button id="frec" title="Video vom Rechner-Bildschirm aufnehmen">● Video</button><button id="fshot" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren">Foto kopieren</button><button id="fsmall" title="Kleiner">−</button><button id="fbig" title="Größer">+</button></div>
         <div id="devname"><span>TI-<i>nspire</i> CX II-T</span><b>CAS</b></div>
         <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
         <div id="pad" role="group" aria-label="Tastenfeld des TI-Nspire CX II-T CAS"></div>
@@ -785,6 +857,7 @@ const C = {
   sortSize:  sortCmd('size', 'Nach Größe sortieren'),
   sortDate:  sortCmd('mtime', 'Nach Datum sortieren'),
   control:   {label:'Rechner steuern', key:'⌘T', run:openControl, on:calcReady},
+  ki:        {label:() => (KIUI.open ? '✓ ' : '') + 'KI-Leiste', key:'⌘K', run:() => KIUI.toggle(), on:() => ELECTRON},
   calcOpen:  {label:'Rechner öffnen', run:() => navigate(S.calc.root.path), on:calcReady},
   calcInfo:  {label:'Rechner-Informationen …', run:showCalcInfo, on:calcReady},
   calcReconnect: {label:'Erneut verbinden', run:() => api('calcReconnect'), on:() => ELECTRON},
@@ -804,7 +877,7 @@ const C = {
 const MENUS = {
   'Datei':      ['newFolder','import','export','-','open','sortPages','reveal','-','docSave','docSaveCopy','docBackups','-','chooseRoot','-','settings'],
   'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
-  'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','effects','-','back','up'],
+  'Ansicht':    ['refresh','ki','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','effects','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
   'Geteilt':    ['sharedNew','sharedJoin','-','sharedCode','sharedLeave'],
   'Hilfe':      ['shortcuts','checkUpdates','about']
@@ -1596,9 +1669,10 @@ document.addEventListener('drop', async e => {
 /* ---------- Tastatur ---------- */
 document.addEventListener('keydown', e => {
   if (CTL.open || SORT.open || document.querySelector('.modal') || S.renaming) return;
+  if (e.target.closest && e.target.closest('#ki') && !((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, m = e.metaKey || e.ctrlKey;
   if (k === 'Escape') { if (openMenu) closeMenu(); else { S.sel.clear(); updateSel(); } return; }
-  const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', t:'control', i:'import', e:'export', o:'chooseRoot', r:'refresh',
+  const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', t:'control', i:'import', e:'export', o:'chooseRoot', r:'refresh', k:'ki',
                    '[':'back', ',':'settings', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null, p:'sortPages'}
                 : {Enter:'open', F2:'rename', Delete:'trash'};
   if (e.altKey && !m && (k === 'ArrowLeft' || k === 'ArrowUp')) { e.preventDefault(); run(k === 'ArrowLeft' ? 'back' : 'up'); return; }
@@ -1720,6 +1794,7 @@ async function apiRaw(cmd, args){
 <script src="steuern.js"></script>
 <script src="seite.js"></script>
 <script src="sortierer.js"></script>
+<script src="ki.js"></script>
 <script>
 'use strict';
 init().catch(e => console.error("INIT-FEHLER", e && e.stack || e));

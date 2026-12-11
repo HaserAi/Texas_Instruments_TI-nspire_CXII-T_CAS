@@ -1,5 +1,30 @@
 # Änderungen
 
+## 1.9.0 – 11. Dezember 2026
+
+### Schwebender Rechner
+- ƒ(x) öffnet „Formel schreiben“ jetzt gut sichtbar an der Stelle des Tastenfelds. Vorher lag das Fenster fast
+  durchsichtig über den Tasten, und Klicks konnten bei der falschen Ebene landen.
+- Klarere Namen: „● Video“ / „Video aufnehmen“ statt „●“ / „Aufnehmen“, „Foto kopieren“ / „Bildschirmfoto
+  kopieren“ statt „Bild“ / „Bild kopieren“. Während der Aufnahme steht „■ Stopp“ mit der Laufzeit.
+
+### KI-Leiste
+- Neuer Knopf „KI“ (⌘K / Strg+K) öffnet rechts eine Leiste zum Chatten mit Claude, ChatGPT oder Gemini –
+  mit deinem eigenen API-Schlüssel. Anleitung zum Schlüssel steht in den KI-Einstellungen (Zahnrad).
+- Dateien hineinziehen (aus der Dateiliste oder dem Finder/Explorer) oder mit der Büroklammer anhängen:
+  PDF, Fotos (PNG, JPG), Word (.docx), Text und .tns. Bei Word und .tns liest die App den Text selbst aus.
+- Schnellaktionen: Zusammenfassung als Notes, Formelsammlung, Übungsaufgaben mit Lösungen,
+  Python-Programm, TI-Basic-Programm, Dokument erklären.
+- Antworten können ein fertiges Dokument enthalten (Notes-Seiten, Python, TI-Basic-Programm). Ein Klick
+  speichert es in den offenen Ordner oder direkt auf den Rechner; „Ansehen“ öffnet es in der Dokumentansicht.
+  Die KI hält sich an die Grenzen des Rechners (kurze Notes-Seiten, nur Python-Module des CX II).
+- Schlüssel werden verschlüsselt im Schlüsselbund (Mac) bzw. mit Windows-Datenschutz gespeichert und
+  verlassen den Computer nur zum jeweiligen Anbieter. Gespräche bleiben lokal und lassen sich löschen.
+- Beim ersten Senden erklärt ein Hinweis, dass Nachrichten und Anhänge an den gewählten Anbieter gehen.
+- Modelle von ChatGPT und Gemini liest die App direkt beim Anbieter aus, damit die Liste immer aktuell ist.
+  Bei Claude ist Opus 5.5 voreingestellt; lehnt es eine Anfrage aus Sicherheitsgründen ab, versucht die API
+  es automatisch mit einem passenden anderen Claude-Modell.
+
 ## 1.8.0 – Cal-Nspire
 
 ### Neuer Name und neues Symbol

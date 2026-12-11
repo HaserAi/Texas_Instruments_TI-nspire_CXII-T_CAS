@@ -255,8 +255,17 @@ const CTL = (() => {
   function showFormula(on){
     closePick();
     $('#tools').hidden = !on; $('#ftoggle').classList.toggle('on', on);
+    if (FLOAT) { document.body.classList.toggle('fopen', on); $('#fformel').classList.toggle('on', on); placeTools(); }
     if (on) area.focus(); else focusKbd();
   }
+  // Schwebender Rechner: das Fenster „Formel schreiben“ liegt genau dort, wo sonst das Tastenfeld ist
+  function placeTools(){
+    if (!FLOAT || $('#tools').hidden) return;
+    const s = $('#screenbox').getBoundingClientRect(), d = $('#device').getBoundingClientRect(), t = $('#tools').style;
+    t.left = s.left + 'px'; t.right = (innerWidth - s.right) + 'px';
+    t.top = (s.bottom + 10) + 'px'; t.bottom = (innerHeight - d.bottom + Math.max(8, s.left - d.left)) + 'px';
+  }
+  if (FLOAT) addEventListener('resize', placeTools);
   $('#ftoggle').addEventListener('click', () => showFormula($('#tools').hidden));
   $('#fclose').addEventListener('click', () => showFormula(false));
 
@@ -325,8 +334,7 @@ const CTL = (() => {
   $('#ctlback').addEventListener('click', hide);
   /* ---------- Leiste oben am schwebenden Rechner ---------- */
   $('#fback').addEventListener('click', hide);
-  $('#fformel').addEventListener('click', () => { $('#ftoggle').click(); $('#fformel').classList.toggle('on', !$('#tools').hidden); });
-  $('#fclose').addEventListener('click', () => $('#fformel').classList.remove('on'));
+  $('#fformel').addEventListener('click', () => $('#ftoggle').click());
   $('#frec').addEventListener('click', () => $('#rec').click());
   $('#fshot').addEventListener('click', () => $('#shotcopy').click());
   $('#fsmall').addEventListener('click', () => api('floatZoom', { dir: -1 }).catch(() => {}));
@@ -348,16 +356,17 @@ const CTL = (() => {
     renderBig(source);
     return big.toDataURL('image/png');
   };
-  $('#shotcopy').addEventListener('click', async () => { try { await api('screenshotCopy', { png: png() }); toast('Bildschirm in die Zwischenablage kopiert.'); } catch (e) { error(e); } focusKbd(); });
+  $('#shotcopy').addEventListener('click', async () => { try { await api('screenshotCopy', { png: png() }); toast('Bildschirmfoto in die Zwischenablage kopiert – mit ⌘V / Strg+V einfügen.'); } catch (e) { error(e); } focusKbd(); });
   $('#shotsave').addEventListener('click', async () => { try { const n = await api('screenshotSave', { png: png() }); if (n) toast(`Gespeichert: ${n}`); } catch (e) { error(e); } focusKbd(); });
 
   let recClock = null, recBusy = false;
   function recLabel(){
     const b = $('#rec'), t = recorder.seconds;
     b.classList.toggle('on', recorder.active);
-    b.textContent = recorder.active ? `■ Stoppen ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '● Aufnehmen';
+    b.textContent = recorder.active ? `■ Video stoppen ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '● Video aufnehmen';
     const f = $('#frec'); f.classList.toggle('on', recorder.active);
-    f.textContent = recorder.active ? `■ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '●';
+    f.textContent = recorder.active ? `■ Stopp ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '● Video';
+    f.title = recorder.active ? 'Aufnahme beenden und Video speichern' : 'Video vom Rechner-Bildschirm aufnehmen';
   }
   async function toggleRecording(){
     if (recBusy) return;

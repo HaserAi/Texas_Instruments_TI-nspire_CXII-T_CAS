@@ -1,7 +1,7 @@
 // Cal-Nspire (bis 1.7: „Nspire Datei-Manager“) – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net, screen, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -13,6 +13,7 @@ const { findUpdate, RELEASES } = require('./updates');
 const updater = require('./updater');
 const geteilt = require('./geteilt');
 const umzug = require('./umzug');
+const KI = require('./ki');
 
 const IS_MAC = process.platform === 'darwin';
 const APP_NAME = 'Cal-Nspire';
@@ -222,8 +223,137 @@ function rescueRecording(){
   recording = null;
 }
 
+/* ---------- KI-Leiste ----------
+   Schlüssel verschlüsselt in den Einstellungen (safeStorage), Gespräche in ki-verlauf.json, Anhänge nur im Speicher. */
+const KI_MOCK = !!process.env.NSPIRE_KI_MOCK;
+const kiSettings = () => ({ anbieter: 'claude', modelle: {}, schluessel: {}, hinweis: false, ...(loadSettings().ki || {}) });
+const kiSave = patch => saveSettings({ ki: { ...kiSettings(), ...patch } });
+async function kiKey(anbieter){
+  const enc = kiSettings().schluessel[anbieter];
+  if (!enc) return null;
+  try {
+    const r = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'));
+    if (r.shouldReEncrypt) kiSave({ schluessel: { ...kiSettings().schluessel, [anbieter]: (await safeStorage.encryptStringAsync(r.result)).toString('base64') } });
+    return r.result;
+  } catch { return null; }
+}
+const kiSicher = async () => { try { return await safeStorage.isAsyncEncryptionAvailable(); } catch { return false; } };
+const ki = KI.create({ fetch: (url, options) => net.fetch(url, options), Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: kiKey, mock: KI_MOCK });
+const kiAnh = new Map();          // Kennung → Anhang (mit Inhalt); nur solange die App läuft
+let kiLaeuft = null;              // AbortController der laufenden Anfrage
+const kiVerlaufFile = () => path.join(app.getPath('userData'), 'ki-verlauf.json');
+function kiVerlauf(){ try { const v = JSON.parse(fs.readFileSync(kiVerlaufFile(), 'utf8')); return Array.isArray(v) ? v : []; } catch { return []; } }
+function kiVerlaufSpeichern(v){
+  try { fs.mkdirSync(path.dirname(kiVerlaufFile()), { recursive: true }); fs.writeFileSync(kiVerlaufFile(), JSON.stringify(v.slice(0, 50))); } catch (e) { console.error('[ki]', e.message); }
+}
+async function kiStatus(){
+  const s = kiSettings();
+  return { anbieter: s.anbieter, hinweis: !!s.hinweis, test: KI_MOCK, verschluesselung: KI_MOCK || await kiSicher(),
+    liste: Object.entries(KI.ANBIETER).map(([id, a]) => ({ id, name: a.name, url: a.schluesselUrl, anleitung: a.anleitung, schluessel: KI_MOCK || !!s.schluessel[id], model: s.modelle[id] || a.standard || '' })) };
+}
+async function kiLesen(paths){
+  const out = [];
+  for (const p of paths) {
+    let f;
+    if (isShared(p) || isCalc(p) || inside(path.resolve(p), rootDir())) f = await bytesOf(p);
+    else {   // aus dem Finder/Explorer hineingezogen oder im Dialog gewählt
+      const abs = path.resolve(String(p));
+      if ((await fsp.stat(abs)).isDirectory()) throw new UserError(`„${path.basename(abs)}“ ist ein Ordner. Hänge einzelne Dateien an.`);
+      f = { name: path.basename(abs), data: await fsp.readFile(abs) };
+    }
+    const a = KI.anhang(f.name, f.data, data => require('./tns-jobs').open({ data }));
+    const id = crypto.randomUUID();
+    kiAnh.set(id, a);
+    out.push({ id, name: a.name, art: a.art, groesse: a.groesse });
+  }
+  return out;
+}
+const kiOhneInhalt = m => ({ ...m, anhaenge: (m.anhaenge || []).map(a => ({ id: a.id, name: a.name })) });
+
 /* ---------- Befehle ---------- */
 const handlers = {
+  async kiStatus(){ return kiStatus(); },
+  async kiEinstellen(a){
+    const s = kiSettings();
+    const patch = {};
+    if (a.anbieter && KI.ANBIETER[a.anbieter]) patch.anbieter = a.anbieter;
+    if (a.model && a.fuer && KI.ANBIETER[a.fuer]) patch.modelle = { ...s.modelle, [a.fuer]: String(a.model) };
+    if (typeof a.hinweis === 'boolean') patch.hinweis = a.hinweis;
+    kiSave(patch);
+    return kiStatus();
+  },
+  // Schlüssel prüfen (Modelle abrufen) und verschlüsselt ablegen; leer = entfernen
+  async kiSchluessel(a){
+    const id = a.anbieter;
+    if (!KI.ANBIETER[id]) throw new UserError('Unbekannter Anbieter.');
+    const s = kiSettings();
+    const key = String(a.key || '').trim();
+    if (!key) { const k = { ...s.schluessel }; delete k[id]; kiSave({ schluessel: k }); return kiStatus(); }
+    if (!await kiSicher()) throw new UserError('Auf diesem Computer kann die App keine Schlüssel sicher ablegen.');
+    let ids;
+    try { ids = await ki.modelle(id, key); } catch (e) { throw new UserError(e.message); }
+    if (!ids.length) throw new UserError('Mit diesem Schlüssel steht kein passendes Modell zur Verfügung.');
+    const model = s.modelle[id] && ids.includes(s.modelle[id]) ? s.modelle[id] : ki.vorschlag(id, ids);
+    kiSave({ schluessel: { ...s.schluessel, [id]: (await safeStorage.encryptStringAsync(key)).toString('base64') }, modelle: { ...s.modelle, [id]: model }, anbieter: id });
+    return kiStatus();
+  },
+  async kiModelle(a){
+    if (!KI_MOCK && !await kiKey(a.anbieter)) return [];
+    try { return await ki.modelle(a.anbieter); } catch (e) { throw new UserError(e.message); }
+  },
+  async kiAnhaengen(a){ return kiLesen(Array.isArray(a.paths) ? a.paths : []); },
+  async kiDateiWaehlen(){
+    const r = await dialog.showOpenDialog(front(), { title: 'Datei für die KI anhängen', buttonLabel: 'Anhängen', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'PDF, Bilder, Word, Text, TI-Nspire', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'docx', 'txt', 'md', 'py', 'csv', 'tns'] }] });
+    return r.canceled ? [] : kiLesen(r.filePaths);
+  },
+  async kiSenden(a){
+    if (kiLaeuft) throw new UserError('Es läuft schon eine Anfrage.');
+    const s = kiSettings(), anbieter = s.anbieter, model = s.modelle[anbieter] || KI.ANBIETER[anbieter].standard;
+    if (!model) throw new UserError(`Für ${KI.ANBIETER[anbieter].name} ist noch kein Modell gewählt. Öffne die KI-Einstellungen (Zahnrad).`);
+    const text = String(a.text || '').trim();
+    const ids = (Array.isArray(a.anhaenge) ? a.anhaenge : []).filter(id => kiAnh.has(id));
+    if (!text && !ids.length) throw new UserError('Schreib eine Nachricht oder hänge eine Datei an.');
+    const gesamt = ids.reduce((n, id) => n + (kiAnh.get(id).groesse || 0), 0);
+    if (gesamt > 30 * 1024 * 1024) throw new UserError('Die Anhänge sind zusammen größer als 30 MB.');
+    const v = kiVerlauf();
+    let g = a.gespraech && v.find(x => x.id === a.gespraech);
+    if (!g) g = { id: crypto.randomUUID(), titel: (text || kiAnh.get(ids[0]).name).slice(0, 60), nachrichten: [] };
+    const frage = { rolle: 'user', text, anhaenge: ids.map(id => ({ id, name: kiAnh.get(id).name })), zeit: Date.now() };
+    // Verlauf für das Modell: Anhänge aus dem Speicher; nach einem Neustart sind sie weg
+    const fuerModell = [...g.nachrichten, frage].map(m => {
+      if (m.rolle === 'assistant') return { rolle: 'assistant', text: m.text + (m.dokument ? `\n[Dokument „${m.dokument.name}“ erstellt]` : '') };
+      const da = (m.anhaenge || []).filter(x => kiAnh.has(x.id)), weg = (m.anhaenge || []).filter(x => !kiAnh.has(x.id));
+      return { rolle: 'user', text: m.text + (weg.length ? `\n(Anhang nicht mehr verfügbar: ${weg.map(x => x.name).join(', ')})` : ''), anhaenge: da.map(x => kiAnh.get(x.id)) };
+    });
+    kiLaeuft = new AbortController();
+    let r;
+    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal }); }
+    catch (e) { throw new UserError(e.message); }
+    finally { kiLaeuft = null; }
+    const antwort = { rolle: 'assistant', text: r.antwort, dokument: r.dokument, anbieter: KI.ANBIETER[anbieter].name, model, zeit: Date.now() };
+    g.nachrichten.push(frage, antwort);
+    g.zeit = Date.now();
+    kiVerlaufSpeichern([g, ...v.filter(x => x.id !== g.id)]);
+    return { gespraech: g.id, titel: g.titel, frage: kiOhneInhalt(frage), antwort };
+  },
+  async kiAbbrechen(){ if (kiLaeuft) kiLaeuft.abort(); return true; },
+  async kiVerlauf(){ return kiVerlauf().map(g => ({ id: g.id, titel: g.titel, zeit: g.zeit, anzahl: g.nachrichten.length })); },
+  async kiGespraech(a){ const g = kiVerlauf().find(x => x.id === a.id); if (!g) throw new UserError('Dieses Gespräch gibt es nicht mehr.'); return { ...g, nachrichten: g.nachrichten.map(kiOhneInhalt) }; },
+  async kiLoeschen(a){ kiVerlaufSpeichern(a.alle ? [] : kiVerlauf().filter(x => x.id !== a.id)); return true; },
+  // Dokument aus einer Antwort bauen und in einen Ordner (Computer, Rechner, geteilt) legen
+  async kiSpeichern(a){
+    let data;
+    try { data = KI.bauen(a.dokument, { TNS: require('./tns'), leer: fs.readFileSync(path.join(__dirname, 'leer.tns')) }); }
+    catch (e) { throw new UserError('Das Dokument konnte nicht gebaut werden: ' + e.message); }
+    return handlers.importData({ dest: a.dest, name: KI.dateiname(a.dokument.name), data: data.toString('base64') });
+  },
+  async openLink(a){
+    const ok = Object.values(KI.ANBIETER).some(x => x.schluesselUrl === a.url);
+    if (!ok) throw new UserError('Dieser Link ist nicht erlaubt.');
+    await shell.openExternal(a.url);
+    return true;
+  },
   async appearance(a){
     if (THEMES.includes(a.theme)) { nativeTheme.themeSource = a.theme; saveSettings({ theme: a.theme }); buildMenu(); }
     if (typeof a.effects === 'boolean') { saveSettings({ effects: a.effects }); applyEffects(); buildMenu(); }
@@ -756,7 +886,7 @@ function buildMenu(){
       { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' },
       cmd('selectAll', 'Alles auswählen', 'Cmd+A') ] },
     { label: 'Darstellung', submenu: [
-      cmd('refresh', 'Aktualisieren', 'Cmd+R'), sep,
+      cmd('refresh', 'Aktualisieren', 'Cmd+R'), cmd('ki', 'KI-Leiste', 'Cmd+K'), sep,
       radio('sortName', 'Nach Name sortieren', true), radio('sortType', 'Nach Typ sortieren', false),
       radio('sortSize', 'Nach Größe sortieren', false), radio('sortDate', 'Nach Datum sortieren', false), sep,
       { label: 'Erscheinungsbild', submenu: [
@@ -837,6 +967,7 @@ function createWindow(){
       catch (e) { console.log('SELFTEST FAIL', e.message); }
       if (process.env.NSPIRE_SELFTEST_SHOT) {
         try { fs.writeFileSync(process.env.NSPIRE_SELFTEST_SHOT, (await win.webContents.capturePage()).toPNG()); } catch (e) { console.log('SHOT FAIL', e.message); }
+        if (alive(floatWin) && process.env.NSPIRE_SELFTEST_FLOAT_JS) try { console.log('SELFTEST FLOAT', await floatWin.webContents.executeJavaScript(`(async () => { ${process.env.NSPIRE_SELFTEST_FLOAT_JS} })()`)); } catch (e) { console.log('SELFTEST FLOAT FAIL', e.message); }
         if (alive(floatWin)) try { fs.writeFileSync(process.env.NSPIRE_SELFTEST_SHOT.replace(/\.png$/, '-schwebend.png'), (await floatWin.webContents.capturePage()).toPNG()); } catch (e) { console.log('SHOT FAIL', e.message); }
       }
       await calc.stop();

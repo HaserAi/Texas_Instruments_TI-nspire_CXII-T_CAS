@@ -67,7 +67,7 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 
 Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T) öffnet den Rechner als eigenes,
 rahmenloses Fenster, das frei auf dem Bildschirm schwebt; die App ist so lange ausgeblendet. Die Leiste oben am
-Gehäuse: **‹ Zurück** zur App, Formel schreiben, Aufnehmen, Bild kopieren, − / + für die Größe. Verschieben lässt
+Gehäuse: **‹ Zurück** zur App, ƒ(x) (Formel schreiben – das Fenster liegt dann dort, wo sonst die Tasten sind), ● Video, Foto kopieren, − / + für die Größe. Verschieben lässt
 sich der Rechner an dieser Leiste.
 
 <img src="docs/bilder/rechner-steuern.png" alt="Rechner steuern: Bildschirm und Tasten im Gehäuse des CX II-T CAS" width="560">
@@ -75,8 +75,8 @@ sich der Rechner an dieser Leiste.
 
 - Bildschirm und Tasten sitzen in einem **Gehäuse wie beim CX II-T CAS**, das sich der Fenstergröße anpasst.
 - **Live-Bildschirm** des Rechners, in der Anzeige immer geglättet vergrößert.
-  „Bild kopieren“ und „Bild speichern“ liefern 1280 × 960 Pixel. Der Rechner selbst zeigt unverändert 320 × 240.
-- **Aufnehmen:** Video des Bildschirms (MP4, 1280 × 960, ohne Ton); beim Stoppen wählst du, wohin es gespeichert wird.
+  „Bildschirmfoto kopieren“ und „Bildschirmfoto speichern“ liefern 1280 × 960 Pixel. Der Rechner selbst zeigt unverändert 320 × 240.
+- **Video aufnehmen:** Video des Bildschirms (MP4, 1280 × 960, ohne Ton); beim Stoppen wählst du, wohin es gespeichert wird.
 - **Maus und Trackpad:** Klick auf einen Menüpunkt oder eine Listenzeile wählt ihn aus, Ziehen und Scrollen wirken
   wie die Pfeiltasten, Rechtsklick öffnet das Kontextmenü. Sonst ist ein Klick der Touchpad-Klick.
 - **Tastenfeld** nach der Anordnung des CX II-T CAS, mit den roten ctrl-Funktionen. trig, π, ?! und ∞β° öffnen
@@ -167,6 +167,21 @@ Code kennt, sieht alles im Ordner.
 Technik: Die Dateien liegen in einem privaten Speicher bei Supabase (Frankfurt). Die App spricht nur mit der
 Funktion `supabase/functions/ordner` und schickt statt des Codes dessen SHA-256. Ein GitHub-Ablauf
 (`.github/workflows/supabase-wach.yml`) pingt den Server alle 2 Tage an, damit das Gratis-Projekt nicht pausiert.
+
+## KI-Leiste
+
+Der Knopf **KI** (⌘K / Strg+K) öffnet rechts eine Leiste. Oben wählst du den Anbieter (Claude, ChatGPT oder
+Gemini), über das Zahnrad trägst du deinen eigenen API-Schlüssel ein – dort steht auch, wo du ihn bekommst.
+Gemini hat ein kostenloses Kontingent; Claude und ChatGPT rechnen pro Anfrage über dein Guthaben ab.
+
+- Dateien in die Leiste ziehen oder mit der Büroklammer anhängen: PDF, Fotos, Word, Text, .tns.
+- Schreib, was entstehen soll, oder nimm eine Schnellaktion (z. B. „Zusammenfassung als Notes“).
+- Enthält die Antwort ein Dokument, zeigt eine Karte die Seiten. **In „…“ speichern** legt die .tns-Datei in
+  den offenen Ordner, **Auf den Rechner** direkt auf den angeschlossenen Rechner.
+- Über die Uhr oben öffnest du frühere Gespräche; dort lässt sich der Verlauf auch löschen.
+
+Die Schlüssel liegen verschlüsselt auf deinem Computer und gehen nur an den jeweiligen Anbieter.
+Nachrichten und Anhänge werden vom gewählten Anbieter verarbeitet.
 
 ## Funktionen
 
