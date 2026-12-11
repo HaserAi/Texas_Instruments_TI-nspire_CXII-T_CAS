@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="plate"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".32"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#2d81ff" filter="url(#sh)"/>
+  
+  <g clip-path="url(#plate)"><g transform="translate(0 0) scale(1)">
+  <g transform="rotate(-10 512 512)" stroke="#141414" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="300" y="160" width="424" height="704" rx="80" fill="#efe7d6" stroke-width="56"/>
+    <rect x="362" y="232" width="300" height="250" rx="28" fill="#ffffff" stroke-width="40"/>
+    <path d="M400 440C450 440 470 290 520 310S600 420 625 285" fill="none" stroke-width="44"/>
+    <circle cx="512" cy="660" r="78" fill="#ff6a3d" stroke-width="44"/>
+  </g></g></g>
+</svg>

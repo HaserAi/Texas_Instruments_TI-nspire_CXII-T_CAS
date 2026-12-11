@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="plate"><rect x="40" y="40" width="944" height="944" rx="212"/></clipPath>
+    
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="212" fill="#2d81ff"/>
+  
+  <g clip-path="url(#plate)"><g transform="translate(-74.5631067961165 -74.5631067961165) scale(1.145631067961165)">
+  <g transform="rotate(-10 512 512)" stroke="#141414" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="300" y="160" width="424" height="704" rx="80" fill="#efe7d6" stroke-width="56"/>
+    <rect x="362" y="232" width="300" height="250" rx="28" fill="#ffffff" stroke-width="40"/>
+    <path d="M400 440C450 440 470 290 520 310S600 420 625 285" fill="none" stroke-width="44"/>
+    <circle cx="512" cy="660" r="78" fill="#ff6a3d" stroke-width="44"/>
+  </g></g></g>
+</svg>

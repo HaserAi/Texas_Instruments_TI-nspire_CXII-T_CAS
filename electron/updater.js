@@ -85,20 +85,23 @@ async function prepareMac(dmg, bundle, version){
 // Wartet im Hintergrund, bis die App beendet ist, tauscht die App aus und startet sie auf Wunsch neu.
 // Geht das Umbenennen schief, bleibt die alte App erhalten.
 const MAC_SWAP = `
-pid="$1"; bundle="$2"; staged="$3"; relaunch="$4"; cleanup="$5"
+pid="$1"; bundle="$2"; staged="$3"; relaunch="$4"; cleanup="$5"; target="\${6:-$2}"
+# Neuer Name nur, wenn dort noch nichts liegt; sonst bleibt die App, wo sie ist
+[ "$target" != "$bundle" ] && [ -e "$target" ] && target="$bundle"
 i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
 old="$bundle.alt-$$"
 if mv "$bundle" "$old"; then
-  if mv "$staged" "$bundle"; then rm -rf "$old"; else mv "$old" "$bundle"; fi
+  if mv "$staged" "$target"; then rm -rf "$old"; else mv "$old" "$bundle"; target="$bundle"; fi
+else target="$bundle"
 fi
 rm -rf "$staged" "$cleanup"
-[ "$relaunch" = 1 ] && open "$bundle"
+[ "$relaunch" = 1 ] && open "$target"
 exit 0`;
 
 // Startet die Installation; die App muss sich direkt danach beenden
 function install(pending, { relaunch, pid = process.pid }){
   if (pending.kind === 'mac') {
-    spawn('/bin/sh', ['-c', MAC_SWAP, 'nspire-update', String(pid), pending.bundle, pending.staged, relaunch ? '1' : '0', pending.dir],
+    spawn('/bin/sh', ['-c', MAC_SWAP, 'nspire-update', String(pid), pending.bundle, pending.staged, relaunch ? '1' : '0', pending.dir, pending.target || pending.bundle],
       { detached: true, stdio: 'ignore' }).unref();
   } else if (pending.kind === 'win') {
     // --updated: als Update über die vorhandene Installation · --force-run: danach die App starten

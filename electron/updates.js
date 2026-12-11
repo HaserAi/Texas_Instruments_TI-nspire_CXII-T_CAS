@@ -5,6 +5,7 @@
 const REPOSITORY = 'HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS';
 const RELEASES = `https://github.com/${REPOSITORY}/releases`;
 const LATEST = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+const STEMS = ['Cal-Nspire', 'Nspire-Datei-Manager'];
 
 function versionParts(version){
   const match = typeof version === 'string' && /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -41,8 +42,14 @@ async function findUpdate(installed, request, platform = process.platform, arch 
   let suffix;
   if (platform === 'win32' && arch === 'x64') suffix = 'win-x64.exe';
   if (platform === 'darwin' && ['arm64', 'x64'].includes(arch)) suffix = `mac-${arch}.dmg`;
-  const installer = suffix && `Nspire-Datei-Manager-${version}-${suffix}`;
-  const found = installer && Array.isArray(release.assets) && release.assets.find(asset => asset?.name === installer && asset.state === 'uploaded');
+  // Seit 1.8 heissen die Dateien „Cal-Nspire-…“; ältere Releases nur „Nspire-Datei-Manager-…“
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  let installer = null, found = null;
+  for (const stem of suffix ? STEMS : []) {
+    const name = `${stem}-${version}-${suffix}`;
+    found = assets.find(asset => asset?.name === name && asset.state === 'uploaded');
+    if (found) { installer = name; break; }
+  }
   const tag = release.tag_name;
   const url = found ? `${RELEASES}/download/${tag}/${installer}` : `${RELEASES}/tag/${tag}`;
   // Selbst installieren nur mit Prüfsumme von GitHub
@@ -58,4 +65,4 @@ async function findUpdate(installed, request, platform = process.platform, arch 
   };
 }
 
-module.exports = { findUpdate, releaseNotes, versionParts };
+module.exports = { findUpdate, releaseNotes, versionParts, RELEASES, STEMS };

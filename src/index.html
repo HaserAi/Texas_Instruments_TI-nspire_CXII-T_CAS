@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Nspire Datei-Manager</title>
+<title>Cal-Nspire</title>
 <style>
 /* ---------- Farben: Hell und Dunkel folgen dem System (oder der Wahl unter „Ansicht“) ---------- */
 :root{
@@ -208,6 +208,44 @@ body.busy,body.busy *{cursor:progress !important}
 #upd{position:fixed;right:16px;bottom:34px;z-index:85;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:12px;font-weight:500;
   background:var(--glass2);border:.5px solid var(--sep);box-shadow:0 4px 16px rgba(0,0,0,.12);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 #upd[hidden]{display:none}
+.tb{position:relative}
+.tb .badge{position:absolute;top:2px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 1.5px var(--content)}
+.tb .badge[hidden]{display:none}
+
+/* ---------- Einstellungen: Seitenleiste mit Bereichen, rechts der Inhalt ---------- */
+.dlg.prefs{display:grid;grid-template-columns:172px minmax(0,1fr);width:680px;max-width:calc(100vw - 40px);height:460px;max-height:calc(100vh - 40px);padding:0;overflow:hidden}
+.pside{padding:16px 10px;border-right:.5px solid var(--sep);background:var(--side);display:flex;flex-direction:column;gap:2px}
+.pside .dt{padding:0 8px 8px;margin:0}
+.ptab{display:flex;align-items:center;gap:9px;width:100%;padding:6px 9px;border:0;border-radius:8px;background:none;text-align:left;font-size:13px}
+.ptab:hover{background:var(--fill)}
+.ptab:focus{outline:none}
+.ptab:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.dlg.prefs:focus{outline:none}
+.ptab.on{background:var(--accent);color:var(--on-accent)}
+.ptab svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ptab .badge{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.ptab.on .badge{background:var(--on-accent)}
+.pmain{display:flex;flex-direction:column;min-width:0}
+.ppane{flex:1;overflow:auto;padding:20px 24px 8px}
+.ppane h3{margin:0 0 6px;font-size:15px}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:.5px solid var(--sep)}
+.prow:last-child{border-bottom:0}
+.prow>div:first-child{min-width:0}
+.prow small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;line-height:1.4}
+.prow code{font:11.5px ui-monospace,Menlo,Consolas,monospace;word-break:break-all;-webkit-user-select:text;user-select:text}
+.prow .btn{min-width:0;flex:none;white-space:nowrap}
+.prow progress{width:100%;height:6px;accent-color:var(--accent);margin-top:6px}
+.pfoot{display:flex;justify-content:flex-end;padding:10px 16px 14px}
+.seg{display:flex;padding:2px;border-radius:999px;background:var(--fill);flex:none}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:999px;font-size:12px}
+.seg button.on{background:var(--seg);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.sw{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:11px;background:var(--fill2);position:relative;flex:none;margin:0;transition:background .15s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.sw:checked{background:var(--accent)}
+.sw:checked::after{transform:translateX(16px)}
+.sw:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:1px}
+.pnote{color:var(--muted);font-size:11.5px;margin:12px 0 4px;line-height:1.45}
+.pshare{font:600 12px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
 #upd.ready{cursor:pointer}
 #upd progress{width:90px;height:5px;accent-color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:66px;z-index:90;max-width:460px;width:max-content;padding:9px 18px;border-radius:999px;font-weight:500;
@@ -533,6 +571,7 @@ body.plain :is(#side,#tools){background:var(--win)}
   <div id="chdr">Inhalt</div>
   <input id="search" type="search" placeholder="Suchen" spellcheck="false">
   <button class="tb prime" data-cmd="control" data-tip="Bildschirm sehen und den Rechner bedienen" data-key="⌘T" aria-label="Rechner steuern"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M10 7.8v5.4l4.6-2.7zM8 20.5h8"/></svg><span>Rechner steuern</span></button>
+  <div class="cap glass"><button class="tb" id="gear" data-cmd="settings" data-tip="Einstellungen: Arbeitsordner, Darstellung, geteilte Ordner und Updates" data-key="⌘," aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M10.3 3.2h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L4.2 8.6l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="2.8"/></svg><span class="badge" hidden></span></button></div>
 </div>
 
 <div id="taskbar">
@@ -759,10 +798,11 @@ const C = {
   sharedCode:{label:'Code anzeigen …', run:() => showSharedCode(sharedRootOf(S.cwd)), on:() => !!sharedRootOf(S.cwd)},
   sharedLeave:{label:'Geteilten Ordner verlassen …', run:sharedLeave, on:() => !!sharedRootOf(S.cwd)},
   checkUpdates: {label:'Nach Updates suchen …', run:() => { toast('Suche nach Updates …'); return api('checkUpdates'); }, on:() => ELECTRON},
-  about:     {label:'Über Nspire Datei-Manager', run:showAbout}
+  settings:  {label:'Einstellungen …', key:'⌘,', run:() => openSettings(S.update && S.update.state === 'ready' ? 'updates' : undefined)},
+  about:     {label:'Über Cal-Nspire', run:showAbout}
 };
 const MENUS = {
-  'Datei':      ['newFolder','import','export','-','open','sortPages','reveal','-','docSave','docSaveCopy','docBackups','-','chooseRoot'],
+  'Datei':      ['newFolder','import','export','-','open','sortPages','reveal','-','docSave','docSaveCopy','docBackups','-','chooseRoot','-','settings'],
   'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
   'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','effects','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
@@ -770,7 +810,7 @@ const MENUS = {
   'Hilfe':      ['shortcuts','checkUpdates','about']
 };
 // In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
-const ALWAYS = ['shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark','effects'];
+const ALWAYS = ['settings','shortcuts','checkUpdates','about','themeAuto','themeLight','themeDark','effects'];
 const CTL_IDS = ['control','calcInfo','calcReconnect', ...ALWAYS];
 const SORT_IDS = ['docSave','docSaveCopy','docBackups','undo','redo','selectAll','import', ...ALWAYS];
 const isTns = it => it && !it.dir && ext(it.name) === 'tns';
@@ -1137,6 +1177,9 @@ let toastT;
 // Software-Update: Fortschritt unten rechts, nachgefragt wird in den Dialogen des Hauptprozesses
 function showUpdate(u){
   if (u && u.state === 'note') return toast(u.text);
+  S.update = u || null;
+  const badge = $('#gear .badge'); if (badge) badge.hidden = !(u && u.state === 'ready');
+  if (PREFS) PREFS.refresh('updates');
   const box = $('#upd'), bar = $('#updbar');
   box.hidden = !u;
   if (!u) return;
@@ -1194,16 +1237,17 @@ async function showSharedCode(r, fresh){
     buttons:[{label:'Code kopieren', value:'copy'}, {label:'OK', value:true, primary:true}]});
   if (await pr === 'copy') { await navigator.clipboard.writeText(r.code).catch(() => {}); toast('Code kopiert.'); }
 }
-async function sharedLeave(){
-  const r = sharedRootOf(S.cwd); if (!r) return;
+async function sharedLeave(r = sharedRootOf(S.cwd)){
+  if (!r) return false;
   const ok = await dialog({title:'Geteilten Ordner verlassen', html:`„${esc(r.name)}“ aus deiner Liste entfernen?<br><small>Die Dateien bleiben für alle anderen erhalten. Mit dem Code <b>${esc(r.code)}</b> kannst du später wieder beitreten.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'Verlassen', value:true, primary:true}]});
-  if (!ok) return;
+  if (!ok) return false;
   await api('sharedLeave', {path:r.path});
   S.hist = S.hist.filter(p => !p.startsWith(r.path));
   if (S.clip) { S.clip.paths = S.clip.paths.filter(p => !p.startsWith(r.path)); if (!S.clip.paths.length) S.clip = null; }
-  S.cwd = S.root.path;
+  if (S.cwd === r.path || S.cwd.startsWith(r.path + '/')) S.cwd = S.root.path;
   await sharedReload();
+  return true;
 }
 // Offener geteilter Ordner: alle 30 Sekunden nach neuen Dateien schauen
 setInterval(() => {
@@ -1221,8 +1265,144 @@ async function showCalcInfo(){
 }
 async function showAbout(){
   const v = ELECTRON ? await api('appVersion').catch(() => '') : '';
-  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager' + (v ? ' ' + esc(v) : '') + '</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+  return dialog({title:'Über Cal-Nspire', html:'<b>Cal-Nspire' + (v ? ' ' + esc(v) : '') + '</b><br>Dateien und Bildschirm des TI-Nspire CX II am Computer. Kostenlos und Open Source.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code><p class="hint">TI-Nspire ist eine Marke von Texas Instruments. Cal-Nspire ist unabhängig und nicht mit Texas Instruments verbunden. Bis Version 1.7 hiess die App „Nspire Datei-Manager“.</p>',
     buttons:[{label:'OK', value:true, primary:true}]});
+}
+
+/* ---------- Einstellungen ----------
+   Ein Fenster für alles, was man an der App einstellen kann. Die Werte selbst bleiben, wo sie schon waren:
+   Erscheinungsbild und Arbeitsordner über ihre Befehle, automatische Updates in einstellungen.json. */
+const PREF_TABS = [
+  ['allgemein', 'Allgemein', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'],
+  ['darstellung', 'Darstellung', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>'],
+  ['rechner', 'Rechner', '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="8.5" y="5" width="7" height="5" rx="1"/><circle cx="12" cy="14.2" r="1.7"/>'],
+  ['geteilt', 'Geteilt', '<path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2"/>'],
+  ['updates', 'Updates', '<path d="M19 12a7 7 0 1 1-2.2-5.1M18.5 3.8v4h-4M12 8.5v4l2.5 1.5"/>']
+];
+let PREFS = null;
+const fmtWhen = t => t ? new Date(t).toLocaleString('de-CH', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}) : 'noch nie';
+const row = (label, hint, control) => `<div class="prow"><div>${label}${hint ? `<small>${hint}</small>` : ''}</div>${control || ''}</div>`;
+
+const PANES = {
+  async allgemein(){
+    return '<h3>Allgemein</h3>'
+      + row('Arbeitsordner', `Erscheint links unter „Computer“.<br><code>${esc(S.root ? S.root.path : '')}</code>`, '<button class="btn" data-pa="root">Ändern …</button>')
+      + row('Tastenkürzel', 'Alle Kürzel der App auf einen Blick.', '<button class="btn" data-pa="keys">Anzeigen</button>')
+      + row('Über Cal-Nspire', 'Version, Lizenz und Hinweis zur Marke.', '<button class="btn" data-pa="about">Anzeigen</button>');
+  },
+  async darstellung(){
+    const t = S.theme || 'system';
+    const seg = [['system', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]
+      .map(([v, l]) => `<button data-pa="theme" data-v="${v}" class="${t === v ? 'on' : ''}">${l}</button>`).join('');
+    return '<h3>Darstellung</h3>'
+      + row('Erscheinungsbild', 'Automatisch folgt der Einstellung des Systems.', `<div class="seg">${seg}</div>`)
+      + row('Durchsichtige Effekte', 'Glas und Unschärfe. Ausschalten, wenn die App ruckelt.', `<input type="checkbox" class="sw" data-pa="effects"${S.effects !== false ? ' checked' : ''}${ELECTRON ? '' : ' disabled'}>`);
+  },
+  async rechner(){
+    const ok = calcReady(), i = S.calc.info || {};
+    const state = ok ? `<b>${esc(S.calc.root.name)}</b> ist verbunden${i.os ? ` · OS ${esc(i.os)}` : ''}`
+      : esc(S.calc.message || 'Kein Rechner verbunden. TI-Nspire CX II per USB anschliessen und einschalten.');
+    return '<h3>Rechner</h3>'
+      + row('Verbindung', state, `<button class="btn" data-pa="reconnect"${ELECTRON ? '' : ' disabled'}>Erneut verbinden</button>`)
+      + row('Rechner-Informationen', 'Speicher, Betriebssystem, Boot-Versionen.', `<button class="btn" data-pa="calcinfo"${ok ? '' : ' disabled'}>Anzeigen</button>`)
+      + row('Rechner steuern', 'Bildschirm sehen und den Rechner mit Maus und Tastatur bedienen.', `<button class="btn" data-pa="control"${ok ? '' : ' disabled'}>Öffnen</button>`);
+  },
+  async geteilt(){
+    const list = S.shared.map((r, n) => row(esc(r.name), `Code <span class="pshare">${esc(r.code)}</span>`,
+      `<span><button class="btn" data-pa="copycode" data-n="${n}">Code kopieren</button> <button class="btn" data-pa="leave" data-n="${n}">Verlassen</button></span>`)).join('');
+    return '<h3>Geteilte Ordner</h3>'
+      + (list || row('Noch keine geteilten Ordner', 'Lege einen an oder tritt mit einem Code bei.'))
+      + row('', '', `<span><button class="btn" data-pa="sharedNew"${ELECTRON ? '' : ' disabled'}>Neuer geteilter Ordner …</button> <button class="btn" data-pa="sharedJoin"${ELECTRON ? '' : ' disabled'}>Mit Code beitreten …</button></span>`)
+      + '<p class="pnote">Geteilte Ordner liegen auf einem Server. Alle mit dem Code sehen die Dateien und können eigene hochladen. Dateien werden nach 30 Tagen gelöscht. Lege nichts Privates hinein.</p>';
+  },
+  async updates(){
+    const st = ELECTRON ? await api('settings').catch(() => null) : null;
+    const s = st || {version: 'Vorschau', autoUpdate: true, lastUpdateCheck: null, update: null, selfUpdate: false, packaged: false};
+    const u = S.update || s.update;
+    let progress = '';
+    if (u && u.state === 'download') {
+      const pct = u.total ? Math.floor(u.done * 100 / u.total) : 0;
+      progress = `<div class="prow" style="display:block"><div>Version ${esc(u.version)} wird geladen … ${pct} %</div><progress max="${u.total || 1}" value="${u.done || 0}"></progress><small>Nach dem Laden wird die Datei mit der SHA-256-Prüfsumme von GitHub verglichen.</small></div>`;
+    } else if (u && u.state === 'ready') {
+      progress = row(`Version ${esc(u.version)} ist bereit`, 'Wird beim Beenden der App installiert.', '<button class="btn pri" data-pa="restart">Jetzt neu starten</button>');
+    }
+    const how = s.selfUpdate ? 'Wird geladen, geprüft und beim Beenden der App installiert.'
+      : s.packaged ? 'Diese Installation kann sich nicht selbst ersetzen (z. B. nicht im Ordner „Programme“). Neue Versionen werden angeboten und im Browser geladen.'
+      : 'In der Entwicklungsversion werden Updates nur angezeigt.';
+    return '<h3>Updates</h3>'
+      + row(`Installiert: Cal-Nspire ${esc(s.version)}`, `Zuletzt gesucht: ${esc(fmtWhen(s.lastUpdateCheck))}`, `<button class="btn pri" data-pa="check"${ELECTRON && !s.busy ? '' : ' disabled'}>Jetzt nach Updates suchen</button>`)
+      + progress
+      + row('Updates automatisch laden und installieren', `Sucht beim Start und alle 4 Stunden. ${how}`, `<input type="checkbox" class="sw" data-pa="auto"${s.autoUpdate ? ' checked' : ''}${ELECTRON ? '' : ' disabled'}>`)
+      + row('Was ist neu?', 'Änderungen aller Versionen auf GitHub.', `<button class="btn" data-pa="releases"${ELECTRON ? '' : ' disabled'}>Öffnen</button>`)
+      + '<p class="pnote">Updates kommen nur aus den offiziellen Releases auf GitHub und werden nie ohne Prüfsumme installiert.</p>';
+  }
+};
+
+async function openSettings(tab){
+  if (PREFS) { PREFS.show(tab || PREFS.tab); return; }
+  const m = el('div', 'modal'), d = el('div', 'dlg prefs');
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Einstellungen');
+  d.innerHTML = '<div class="pside"><div class="dt">Einstellungen</div>'
+    + PREF_TABS.map(([id, label, icon]) => `<button class="ptab" data-tab="${id}"><svg viewBox="0 0 24 24">${icon}</svg>${label}${id === 'updates' ? '<span class="badge" hidden></span>' : ''}</button>`).join('')
+    + '</div><div class="pmain"><div class="ppane"></div><div class="pfoot"><button class="btn pri" data-pa="close">Fertig</button></div></div>';
+  m.appendChild(d); document.body.appendChild(m);
+  const pane = d.querySelector('.ppane');
+  const close = () => { m.remove(); PREFS = null; updateToolbar(); };
+  let seq = 0;
+  PREFS = {
+    tab: tab || 'allgemein',
+    async show(t){
+      this.tab = PANES[t] ? t : 'allgemein';
+      d.querySelectorAll('.ptab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
+      d.querySelector('.ptab .badge').hidden = !(S.update && S.update.state === 'ready');
+      const n = ++seq, html = await PANES[this.tab]();
+      if (n === seq && PREFS) pane.innerHTML = html;
+    },
+    refresh(t){ if (!t || t === this.tab) this.show(this.tab); }
+  };
+  // Aktionen; Dialoge darüber öffnen sich als eigenes Fenster über den Einstellungen
+  d.addEventListener('click', async e => {
+    const tb = e.target.closest('.ptab'); if (tb) return PREFS.show(tb.dataset.tab);
+    const b = e.target.closest('[data-pa]'); if (!b || b.disabled || b.type === 'checkbox') return;
+    const r = S.shared[+b.dataset.n];
+    try {
+      switch (b.dataset.pa) {
+        case 'close': return close();
+        case 'root': await chooseRoot(); break;
+        case 'keys': await showShortcuts(); break;
+        case 'about': await showAbout(); break;
+        case 'theme': await appearance(b.dataset.v); break;
+        case 'reconnect': await api('calcReconnect'); toast('Verbindung wird neu aufgebaut …'); break;
+        case 'calcinfo': await showCalcInfo(); break;
+        case 'control': close(); return run('control');
+        case 'copycode': await navigator.clipboard.writeText(r.code).catch(() => {}); toast('Code kopiert.'); return;
+        case 'leave': await sharedLeave(r); break;
+        case 'sharedNew': await sharedNew(); break;
+        case 'sharedJoin': await sharedJoin(); break;
+        case 'check': b.disabled = true; toast('Suche nach Updates …'); await api('checkUpdates'); break;
+        case 'restart': await api('checkUpdates'); break;
+        case 'releases': await api('openReleases'); return;
+        default: return;
+      }
+    } catch (err) { await error(err); }
+    if (PREFS) PREFS.refresh();
+  });
+  d.addEventListener('change', async e => {
+    const b = e.target.closest('[data-pa]'); if (!b) return;
+    try {
+      if (b.dataset.pa === 'effects') await appearance(undefined, b.checked);
+      if (b.dataset.pa === 'auto') { await api('setSettings', {autoUpdate: b.checked}); toast(b.checked ? 'Updates werden automatisch geladen.' : 'Updates werden nur noch angeboten.'); }
+    } catch (err) { await error(err); }
+    if (PREFS) PREFS.refresh();
+  });
+  m.addEventListener('mousedown', e => { if (e.target === m) close(); });
+  m.addEventListener('keydown', e => {
+    if (e.target.closest('.modal') !== m) return;   // Tasten in einem Dialog darüber gehören diesem
+    e.stopPropagation();
+    if (e.key === 'Escape') close();
+  });
+  await PREFS.show(PREFS.tab);
+  d.tabIndex = -1; d.focus();
 }
 
 /* ---------- Menüs ---------- */
@@ -1419,7 +1599,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, m = e.metaKey || e.ctrlKey;
   if (k === 'Escape') { if (openMenu) closeMenu(); else { S.sel.clear(); updateSel(); } return; }
   const map = m ? {c:'copy', x:'cut', v:'paste', a:'selectAll', d:'duplicate', t:'control', i:'import', e:'export', o:'chooseRoot', r:'refresh',
-                   '[':'back', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null, p:'sortPages'}
+                   '[':'back', ',':'settings', ArrowUp:'up', ArrowDown:'open', Backspace:'trash', n:e.shiftKey ? 'newFolder' : null, p:'sortPages'}
                 : {Enter:'open', F2:'rename', Delete:'trash'};
   if (e.altKey && !m && (k === 'ArrowLeft' || k === 'ArrowUp')) { e.preventDefault(); run(k === 'ArrowLeft' ? 'back' : 'up'); return; }
   if (m && k === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); return; }

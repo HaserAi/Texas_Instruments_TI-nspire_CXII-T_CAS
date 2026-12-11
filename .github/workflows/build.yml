@@ -42,6 +42,28 @@ jobs:
       - name: USB-Bibliothek in der fertigen App prüfen
         shell: bash
         run: node tools/usbsmoke.js dist/${{ matrix.target == 'win' && 'win-unpacked' || 'mac-arm64' }}
+      # Seit 1.8 heisst die App „Cal-Nspire“: Update über eine installierte 1.7.0 mit altem Namen.
+      # Erwartet: neue App da, alte .exe weg, genau ein Eintrag unter „Apps“ (gleiche appId).
+      - name: Update von 1.7.0 (alter Name) auf Cal-Nspire
+        if: matrix.target == 'win'
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $alt = "$env:RUNNER_TEMP\alt-1.7.0.exe"
+          Invoke-WebRequest 'https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases/download/v1.7.0/Nspire-Datei-Manager-1.7.0-win-x64.exe' -OutFile $alt
+          Start-Process $alt -ArgumentList '/S' -Wait
+          function Find($name) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter $name -ErrorAction SilentlyContinue }
+          if (-not (Find 'Nspire Datei-Manager.exe')) { throw '1.7.0 wurde nicht installiert' }
+          $setup = (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
+          Start-Process $setup -ArgumentList '--updated','/S' -Wait
+          $neu = Find 'Cal-Nspire.exe' | Select-Object -First 1
+          if (-not $neu) { throw 'Update auf Cal-Nspire fehlgeschlagen' }
+          Write-Host "Aktualisiert: $($neu.FullName)"
+          $rest = Find 'Nspire Datei-Manager.exe'
+          if ($rest) { throw "Die alte App liegt noch da: $($rest.FullName -join ', ')" }
+          $apps = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.DisplayName -like '*Nspire*' })
+          $apps | Select-Object DisplayName, DisplayVersion | Format-Table | Out-String | Write-Host
+          if ($apps.Count -ne 1) { throw "Erwartet genau einen Eintrag unter Apps, gefunden: $($apps.Count)" }
       # So installiert die App ein Update unter Windows: Installer still (/S) als Update über die vorhandene Installation
       - name: Windows-Installer still installieren und aktualisieren
         if: matrix.target == 'win'
@@ -49,7 +71,7 @@ jobs:
         timeout-minutes: 8
         run: |
           $setup = (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
-          function Installed { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Nspire Datei-Manager.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          function Installed { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Cal-Nspire.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
           Start-Process $setup -ArgumentList '/S' -Wait
           $exe = Installed
           if (-not $exe) { throw 'Erstinstallation fehlgeschlagen' }
@@ -75,29 +97,37 @@ jobs:
         with:
           path: installer
           merge-multiple: true
+      # Bis 1.7 suchte die App nach „Nspire-Datei-Manager-…“: dieselben Installer auch unter dem alten Namen
+      - name: Installer zusätzlich unter dem alten Namen
+        run: |
+          cd installer
+          for f in Cal-Nspire-*; do [ -e "$f" ] && cp "$f" "Nspire-Datei-Manager-${f#Cal-Nspire-}"; done
+          ls -l
       - uses: softprops/action-gh-release@v2
         with:
-          name: Nspire Datei-Manager ${{ github.ref_name }}
+          name: Cal-Nspire ${{ github.ref_name }}
           files: installer/*
           fail_on_unmatched_files: false
           body: |
             ## Installieren
 
-            **Mac (Apple-Chip M1/M2/M3/M4):** `Nspire-Datei-Manager-…-mac-arm64.dmg`
-            **Mac (Intel):** `Nspire-Datei-Manager-…-mac-x64.dmg`
+            **Mac (Apple-Chip M1/M2/M3/M4):** `Cal-Nspire-…-mac-arm64.dmg`
+            **Mac (Intel):** `Cal-Nspire-…-mac-x64.dmg`
             DMG öffnen und die App in den Ordner „Programme“ ziehen.
             Beim ersten Start blockiert macOS die App, weil sie nicht bei Apple registriert ist:
             Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
 
-            **Windows:** `Nspire-Datei-Manager-…-win-x64.exe`
+            **Windows:** `Cal-Nspire-…-win-x64.exe`
             Installer starten. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
             auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
             Für die Verbindung zum Rechner ist unter Windows 10/11 kein zusätzlicher Treiber nötig.
 
-            ## Neu in 1.4.0
-            - Updates direkt in der App: Sie fragt nach, lädt und prüft das Update und installiert es auf Wunsch beim Neustart oder beim Beenden.
-            - Tastenfeld wie am CX II-T CAS: ctrl zeigt die Zweitfunktionen auf den Tasten.
-            - Zuverlässigere USB-Verbindung, auch wenn die TI-Nspire-Software geöffnet wird.
+            Die Dateien `Nspire-Datei-Manager-…` sind dieselben Installer, damit Version 1.7 und älter das Update finden.
+
+            ## Neu in 1.8.0
+            - Neuer Name: Cal-Nspire (bisher Nspire Datei-Manager) und ein neues App-Symbol.
+            - Einstellungen (Zahnrad oben rechts, ⌘, bzw. Strg+,): Arbeitsordner, Darstellung, Rechner, geteilte Ordner und Updates an einem Ort.
+            - Deine Einstellungen, geteilten Ordner und gemerkten Formeln werden übernommen.
             Alle Änderungen: CHANGELOG.md
 
             ## Rechner verbinden

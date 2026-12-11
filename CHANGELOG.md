@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.8.0 – Cal-Nspire
+
+### Neuer Name und neues Symbol
+- Die App heisst jetzt **Cal-Nspire** (bisher „Nspire Datei-Manager“). Website: https://cal-nspire.swiss-ki.com
+- Neues App-Symbol: der Rechner auf blauem Raster, mit vereinfachter Fassung für kleine Grössen (Finder-Liste,
+  Taskleiste). Eigene Dateien für macOS (`.icns`) und Windows (`.ico`), erzeugt mit `npx electron tools/make_icon.js`.
+- Einstellungen, geteilte Ordner mit ihren Codes und gemerkte Formeln werden beim ersten Start übernommen.
+- Updates von 1.7 funktionieren weiter: Das Release enthält die Dateien unter dem neuen und dem alten Namen.
+  Auf dem Mac wird die App beim nächsten Update in „Cal-Nspire.app“ umbenannt.
+
+### Einstellungen
+- Neues Fenster **Einstellungen** (Zahnrad oben rechts, ⌘, bzw. Strg+,; macOS: Cal-Nspire → Einstellungen …,
+  Windows: Datei → Einstellungen …) mit den Bereichen Allgemein, Darstellung, Rechner, Geteilt und Updates.
+- Bereich **Updates**: installierte Version, wann zuletzt gesucht wurde, „Jetzt nach Updates suchen“, Schalter für
+  automatische Updates, Fortschritt beim Laden und „Jetzt neu starten“, sobald ein Update bereitliegt.
+- Liegt ein Update bereit, zeigt das Zahnrad einen blauen Punkt.
+
 ## 1.7.0 – 11. Dezember 2026
 
 ### Schwebender Rechner

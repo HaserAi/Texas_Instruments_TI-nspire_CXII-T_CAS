@@ -117,6 +117,22 @@ damit ein versehentliches Return nichts neu startet.
 - Ausprobiert am Mac: gebaute App mit Version 1.2.9 → Update auf das echte Release 1.3.0, beide Wege
   (sofort neu starten / beim Beenden).
 
+## Name, Symbol, Einstellungen (ab 1.8)
+
+- **Name:** „Cal-Nspire“ (`productName`), bis 1.7 „Nspire Datei-Manager“. Die `appId` bleibt gleich, damit Windows das
+  Update über die vorhandene Installation legt und keine zweite App installiert.
+- **Einstellungsordner:** Electron leitet `userData` vom Namen ab. `electron/umzug.js` kopiert beim ersten Start den
+  alten Ordner (ohne Zwischenspeicher und Update-Reste), getestet in `tools/umzug-test.js`.
+- **Updates über den Namenswechsel:** 1.7 sucht `Nspire-Datei-Manager-<version>-…`. Der Release-Ablauf lädt jeden
+  Installer zusätzlich unter diesem Namen hoch; `updates.js` sucht zuerst `Cal-Nspire-…`, dann den alten Namen.
+  Auf dem Mac legt der Austausch die App als `Cal-Nspire.app` ab, wenn dort noch nichts liegt. Der Build prüft unter
+  Windows das Update von der echten 1.7.0 auf die neue Version.
+- **Symbol:** gezeichnet in `tools/icon-svg.js`, gerendert mit `npx electron tools/make_icon.js` (mit `--preview`
+  zusätzlich alle Grössen in `build/icon-preview`). Bis 32 px eine vereinfachte Zeichnung ohne Raster und Tasten.
+  macOS: Fläche 824 px mit Rand und Schatten; Windows: fast randlos.
+- **Einstellungen:** Fenster in der Oberfläche (`openSettings` in `index.html`), Befehle `settings`, `setSettings`,
+  `openReleases`. Neu gespeichert wird nur `lastUpdateCheck`.
+
 ## Oberfläche
 
 - Aufnahme: Chromium gibt MP4-Daten nur an Schlüsselbildern heraus, daher `videoKeyFrameIntervalDuration: 2000`.

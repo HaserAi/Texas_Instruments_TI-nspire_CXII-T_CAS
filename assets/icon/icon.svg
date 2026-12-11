@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="plate"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".32"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#2d81ff" filter="url(#sh)"/>
+  <path d="M164 100V924M100 164H924M228 100V924M100 228H924M292 100V924M100 292H924M356 100V924M100 356H924M420 100V924M100 420H924M484 100V924M100 484H924M548 100V924M100 548H924M612 100V924M100 612H924M676 100V924M100 676H924M740 100V924M100 740H924M804 100V924M100 804H924M868 100V924M100 868H924" stroke="#ffffff" stroke-opacity=".26" stroke-width="4" fill="none" clip-path="url(#plate)"/>
+  <g clip-path="url(#plate)"><g transform="translate(0 0) scale(1)">
+  <g transform="rotate(-10 512 525)">
+    <rect x="346" y="195" width="364" height="700" rx="64" fill="#1c62d6"/>
+    <g stroke="#141414" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="330" y="175" width="364" height="700" rx="64" fill="#efe7d6" stroke-width="26"/>
+      <rect x="372" y="225" width="280" height="210" rx="20" fill="#ffffff" stroke-width="20"/>
+      <path d="M388 355H636M418 245V415" stroke-width="7" stroke-opacity=".35" fill="none"/>
+      <path d="M392 405C440 405 460 270 512 290S585 400 632 255" fill="none" stroke-width="16"/>
+      <circle cx="512" cy="290" r="22" fill="#ff6a3d" stroke-width="9"/>
+      <circle cx="512" cy="532" r="60" fill="#efe7d6" stroke-width="20"/>
+      <circle cx="512" cy="532" r="17" fill="#141414" stroke="none"/>
+      <g stroke-width="16"><rect x="384" y="628" width="66" height="42" rx="12" fill="none"/><rect x="479" y="628" width="66" height="42" rx="12" fill="none"/><rect x="574" y="628" width="66" height="42" rx="12" fill="none"/><rect x="384" y="703" width="66" height="42" rx="12" fill="none"/><rect x="479" y="703" width="66" height="42" rx="12" fill="none"/><rect x="574" y="703" width="66" height="42" rx="12" fill="none"/><rect x="384" y="778" width="66" height="42" rx="12" fill="none"/><rect x="479" y="778" width="66" height="42" rx="12" fill="none"/><rect x="574" y="778" width="66" height="42" rx="12" fill="#ff6a3d"/></g>
+    </g>
+  </g></g></g>
+</svg>

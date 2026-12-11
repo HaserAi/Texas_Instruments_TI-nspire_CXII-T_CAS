@@ -1,4 +1,8 @@
-# Nspire Datei-Manager
+# Cal-Nspire
+
+<img src="assets/icon/icon-1024.png" width="128" alt="App-Symbol von Cal-Nspire">
+
+*Bis Version 1.7 hiess die App „Nspire Datei-Manager“.* Website: **[cal-nspire.swiss-ki.com](https://cal-nspire.swiss-ki.com)**
 
 Eigene App für **macOS und Windows**, mit der du TI-Nspire-Dateien (`.tns` usw.) verwaltest:
 auf dem Computer **und direkt auf dem Rechner** über USB.
@@ -13,9 +17,9 @@ Die Installer findest du unter **[Releases](../../releases)**:
 
 | System | Datei |
 |---|---|
-| Mac mit Apple-Chip (M1–M4) | `Nspire-Datei-Manager-<version>-mac-arm64.dmg` |
-| Mac mit Intel-Chip | `Nspire-Datei-Manager-<version>-mac-x64.dmg` |
-| Windows 10/11 | `Nspire-Datei-Manager-<version>-win-x64.exe` |
+| Mac mit Apple-Chip (M1–M4) | `Cal-Nspire-<version>-mac-arm64.dmg` |
+| Mac mit Intel-Chip | `Cal-Nspire-<version>-mac-x64.dmg` |
+| Windows 10/11 | `Cal-Nspire-<version>-win-x64.exe` |
 
 **Mac:** DMG öffnen und die App in den Ordner „Programme“ ziehen. Die App ist nicht bei Apple registriert,
 deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
@@ -26,7 +30,7 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 **Updates** laufen automatisch: Beim Start und danach alle 4 Stunden schaut die App auf GitHub
 nach einer neuen Version. Gibt es eine, lädt sie sie ohne Rückfrage, prüft sie mit der SHA-256-Prüfsumme und
 installiert sie beim nächsten Beenden. Unten rechts steht so lange „Update … wird beim Beenden installiert“; ein Klick
-darauf startet sofort neu. Von Hand: **Hilfe → Nach Updates suchen**; dort lässt sich das Automatische auch abschalten. Auf dem Mac muss die App dafür in einem beschreibbaren Ordner
+darauf startet sofort neu. Von Hand und zum Abschalten: **Einstellungen → Updates** (Zahnrad oben rechts, ⌘, bzw. Strg+,) oder **Hilfe → Nach Updates suchen**. Auf dem Mac muss die App dafür in einem beschreibbaren Ordner
 liegen (z. B. „Programme“), sonst öffnet sich der Installer aus den
 [GitHub-Releases](https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases) im Browser.
 

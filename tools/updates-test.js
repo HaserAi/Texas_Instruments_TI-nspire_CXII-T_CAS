@@ -10,7 +10,8 @@ const { findUpdate, releaseNotes } = require('../electron/updates');
 const updater = require('../electron/updater');
 
 const releasePage = 'https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases';
-const installerStem = 'Nspire-Datei-Manager-1.10.0-';
+const installerStem = 'Cal-Nspire-1.10.0-';
+const oldStem = 'Nspire-Datei-Manager-1.10.0-';
 const digest = 'sha256:' + 'ab'.repeat(32);
 const assets = ['win-x64.exe', 'mac-arm64.dmg', 'mac-x64.dmg'].map(suffix => ({
   name: installerStem + suffix,
@@ -35,6 +36,15 @@ test('selects an official installer with checksum for each supported platform', 
       asset: { name: installerStem + suffix, size: 1234, sha256: 'ab'.repeat(32), url }
     });
   }
+});
+
+test('finds installers under the old name (releases before 1.8) and prefers the new name', async () => {
+  const old = assets.map(a => ({ ...a, name: a.name.replace(installerStem, oldStem) }));
+  const fromOld = await findUpdate('1.9.0', request({ assets: old }), 'darwin', 'arm64');
+  assert.equal(fromOld.asset.name, oldStem + 'mac-arm64.dmg');
+  assert.equal(fromOld.url, `${releasePage}/download/v1.10.0/${oldStem}mac-arm64.dmg`);
+  const both = await findUpdate('1.9.0', request({ assets: [...old, ...assets] }), 'win32', 'x64');
+  assert.equal(both.asset.name, installerStem + 'win-x64.exe');
 });
 
 test('offers the release page when a matching installer is unavailable', async () => {
@@ -106,7 +116,7 @@ test('only an installed app may replace itself', () => {
 
 test('macOS swap replaces the app after it quit and keeps the old one on failure', { skip: process.platform === 'win32' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nspire-swap-'));
-  const sh = (...args) => spawnSync('/bin/sh', ['-c', updater.MAC_SWAP.replace('open "$bundle"', 'touch "$bundle.opened"'), 'x', ...args]);
+  const sh = (...args) => spawnSync('/bin/sh', ['-c', updater.MAC_SWAP.replace('open "$target"', 'touch "$target.opened"'), 'x', ...args]);
   try {
     const bundle = path.join(dir, 'A.app'), staged = path.join(dir, '.A Update.app'), cleanup = path.join(dir, 'Update');
     for (const [d, v] of [[bundle, 'alt'], [staged, 'neu']]) { fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'v'), v); }
@@ -121,5 +131,21 @@ test('macOS swap replaces the app after it quit and keeps the old one on failure
     sh(String(gone), bundle, path.join(dir, 'fehlt.app'), '0', cleanup);
     assert.equal(fs.readFileSync(path.join(bundle, 'v'), 'utf8'), 'neu');
     assert.deepEqual(fs.readdirSync(dir).sort(), ['A.app', 'A.app.opened']);
+
+    // Seit 1.8: die alt benannte App wird beim Austausch zu „Cal-Nspire.app“
+    fs.rmSync(bundle + '.opened');
+    fs.mkdirSync(staged); fs.writeFileSync(path.join(staged, 'v'), 'cal'); fs.mkdirSync(cleanup);
+    const target = path.join(dir, 'Cal-Nspire.app');
+    sh(String(gone), bundle, staged, '1', cleanup, target);
+    assert.equal(fs.readFileSync(path.join(target, 'v'), 'utf8'), 'cal');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['Cal-Nspire.app', 'Cal-Nspire.app.opened']);
+
+    // Liegt am neuen Ort schon etwas, wird am alten Ort ausgetauscht
+    fs.rmSync(target + '.opened');
+    fs.mkdirSync(bundle); fs.writeFileSync(path.join(bundle, 'v'), 'alt');
+    fs.mkdirSync(staged); fs.writeFileSync(path.join(staged, 'v'), 'neu2'); fs.mkdirSync(cleanup);
+    sh(String(gone), bundle, staged, '0', cleanup, target);
+    assert.equal(fs.readFileSync(path.join(bundle, 'v'), 'utf8'), 'neu2');
+    assert.equal(fs.readFileSync(path.join(target, 'v'), 'utf8'), 'cal');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
