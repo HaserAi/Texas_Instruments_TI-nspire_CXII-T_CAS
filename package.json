@@ -1,7 +1,7 @@
 {
   "name": "nspire-datei-manager",
   "productName": "Nspire Datei-Manager",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Datei-Manager für den TI-Nspire CX II: Dateien auf dem Computer und direkt auf dem Rechner verwalten",
   "main": "electron/main.js",
   "author": "HaserAi",
@@ -9,6 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test:geteilt": "node tools/geteilt-server-test.js",
     "test": "node --test tools/usbstatus-test.js tools/updates-test.js tools/seiten-test.js tools/bausteine-test.js && node tools/selftest.js",
     "perf": "node tools/perf.js",
     "test:calc": "node tools/calctest.js",

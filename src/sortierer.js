@@ -602,7 +602,7 @@ const SORT = (() => {
     const name = base(where).replace(/\.tns$/i, '');
     open = false; doc && api('docClose', { token: doc.token }).catch(() => {});
     doc = null; probs = []; images = {}; thumbs.clear(); pv.scr.replaceChildren(); shown = null; hideView();
-    CTL.show();
+    openControl();
     toast(`„${name}“ liegt auf dem Rechner. Dort öffnen: Home → Meine Dateien.`);
   }
 

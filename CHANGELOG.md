@@ -1,5 +1,24 @@
 # Änderungen
 
+## 1.7.0 – 11. Dezember 2026
+
+### Schwebender Rechner
+- „Rechner steuern“ öffnet den Rechner als eigenes Fenster ohne Rahmen, das frei auf dem Bildschirm schwebt.
+  Der Bildschirm ist deutlich größer; die App ist so lange ausgeblendet.
+- Leiste oben am Gehäuse: ‹ Zurück, Formel schreiben, Aufnehmen, Bild kopieren, − / + für die Größe.
+  Größe und Lage merkt sich die App.
+
+### Geteilte Ordner mit Code
+- Neuer Bereich „Geteilt“ im Ordnerbaum und Menü „Geteilt“: Ordner anlegen (die App erzeugt einen Code) oder mit
+  einem Code beitreten. Hineingezogene Dateien sehen alle mit demselben Code; von dort lassen sie sich auf den
+  Rechner oder den Computer ziehen. Neue Dateien erscheinen nach spätestens 30 Sekunden.
+- Löschen nur durch die Person, die hochgeladen hat; Dateien verschwinden nach 30 Tagen automatisch.
+- Server bei Supabase (Gratis-Plan) mit Wachhalter über GitHub Actions.
+
+### Automatische Updates
+- Neue Versionen auf GitHub werden beim Start und alle 4 Stunden gesucht, ohne Rückfrage geladen, geprüft und beim
+  Beenden installiert. Ein Klick auf den Hinweis unten rechts startet sofort neu.
+
 ## 1.6.1 – 11. Dezember 2026
 
 ### Rechner steuern

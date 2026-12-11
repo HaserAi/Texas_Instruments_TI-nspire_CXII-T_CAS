@@ -23,10 +23,10 @@ deshalb blockiert macOS sie beim ersten Start: *Systemeinstellungen → Datensch
 **Windows:** Installer starten. Erscheint „Der Computer wurde durch Windows geschützt“, auf
 *„Weitere Informationen“ → „Trotzdem ausführen“* klicken. Danach gibt es eine Verknüpfung im Startmenü und auf dem Desktop.
 
-**Updates** (ab Version 1.4.0): Beim Start schaut die App, ob es eine neue Version gibt, und fragt nach.
-Sagst du ja, lädt sie das Update, prüft es und fragt dann, ob sie gleich neu starten oder das Update beim Beenden
-installieren soll. Ohne Zustimmung wird nichts geladen oder installiert. Von Hand: **Hilfe → Nach Updates suchen**;
-dort lässt sich die automatische Suche auch abschalten. Auf dem Mac muss die App dafür in einem beschreibbaren Ordner
+**Updates** laufen automatisch: Beim Start und danach alle 4 Stunden schaut die App auf GitHub
+nach einer neuen Version. Gibt es eine, lädt sie sie ohne Rückfrage, prüft sie mit der SHA-256-Prüfsumme und
+installiert sie beim nächsten Beenden. Unten rechts steht so lange „Update … wird beim Beenden installiert“; ein Klick
+darauf startet sofort neu. Von Hand: **Hilfe → Nach Updates suchen**; dort lässt sich das Automatische auch abschalten. Auf dem Mac muss die App dafür in einem beschreibbaren Ordner
 liegen (z. B. „Programme“), sonst öffnet sich der Installer aus den
 [GitHub-Releases](https://github.com/HaserAi/Texas_Instruments_TI-nspire_CXII-T_CAS/releases) im Browser.
 
@@ -61,7 +61,10 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 
 ## Rechner steuern
 
-Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T):
+Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T) öffnet den Rechner als eigenes,
+rahmenloses Fenster, das frei auf dem Bildschirm schwebt; die App ist so lange ausgeblendet. Die Leiste oben am
+Gehäuse: **‹ Zurück** zur App, Formel schreiben, Aufnehmen, Bild kopieren, − / + für die Größe. Verschieben lässt
+sich der Rechner an dieser Leiste.
 
 <img src="docs/bilder/rechner-steuern.png" alt="Rechner steuern: Bildschirm und Tasten im Gehäuse des CX II-T CAS" width="560">
 
@@ -140,6 +143,26 @@ Gut zu wissen:
   nächsten Speichern seine alte Fassung zurück. Nach dem Sichern zeigt der Rechner „Document Received“ an.
 - Wurde die Datei inzwischen anderswo geändert, sichert die App nicht, sondern bittet, sie neu zu öffnen.
 - Ein Problem hat höchstens 50 Seiten, ein Dokument höchstens 50 Probleme (wie auf dem Rechner).
+
+## Geteilte Ordner mit Code
+
+Im Ordnerbaum gibt es unter **Geteilt** Ordner, die du mit anderen teilst (z. B. mit der Klasse):
+
+- **Neuer Ordner** (Menü *Geteilt → Neuer geteilter Ordner …*): Name eingeben, die App zeigt einen Code wie
+  `K7QM-2XRP-H4TD`. Den gibst du den anderen.
+- **Mit Code beitreten**: Code eingeben (Groß-/Kleinschreibung und Striche egal), der Ordner erscheint im Baum.
+- **Teilen**: Dateien aus dem Computer, vom Rechner oder aus dem Finder/Explorer in den geteilten Ordner ziehen.
+  Alle mit demselben Code sehen sie nach spätestens 30 Sekunden.
+- **Holen**: Datei aus dem geteilten Ordner auf **Rechner** oder einen Ordner am Computer ziehen.
+- Löschen kann nur, wer die Datei hochgeladen hat (*Für alle löschen*). Andere Dateien lassen sich nur kopieren.
+
+Grenzen: 10 MB pro Datei, 200 MB pro Ordner; erlaubt sind `.tns`, `.py`, `.lua`, `.txt`, `.csv`, `.pdf`, `.png`,
+`.jpg` und ähnliche. Dateien werden nach **30 Tagen** automatisch gelöscht. Lege nichts Privates hinein: Wer den
+Code kennt, sieht alles im Ordner.
+
+Technik: Die Dateien liegen in einem privaten Speicher bei Supabase (Frankfurt). Die App spricht nur mit der
+Funktion `supabase/functions/ordner` und schickt statt des Codes dessen SHA-256. Ein GitHub-Ablauf
+(`.github/workflows/supabase-wach.yml`) pingt den Server alle 2 Tage an, damit das Gratis-Projekt nicht pausiert.
 
 ## Funktionen
 

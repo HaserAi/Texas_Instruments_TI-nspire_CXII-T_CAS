@@ -1,0 +1,5 @@
+project_id = "nspire-geteilt"
+
+[functions.ordner]
+# Die App meldet sich nicht an; der Ordner-Code (als SHA-256) ist der Zugang
+verify_jwt = false

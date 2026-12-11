@@ -237,6 +237,28 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
   padding:1.1em 1.9em 1.6em;border-radius:2.6em 2.6em 3.4em 3.4em;
   background:linear-gradient(90deg,#b3121d,#e0242f .55em,#9c0f18 1.15em,#141518 1.2em,#1b1c20 50%,#141518 calc(100% - 1.2em),#9c0f18 calc(100% - 1.15em),#e0242f calc(100% - .55em),#b3121d);
   box-shadow:0 0 0 .5px var(--rim),inset 0 1px 0 rgba(255,255,255,.12),var(--shadow2)}
+/* Geteilte Ordner: Code groß und gut lesbar */
+.sharecode{margin:12px 0 4px;padding:10px 14px;border-radius:10px;background:var(--hover,rgba(127,127,127,.12));text-align:center;
+  font:600 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;user-select:all}
+/* Schwebender Rechner: eigenes Fenster ohne Rahmen, nur das Gehäuse ist zu sehen */
+html.float,html.float body{background:transparent!important}
+body.float #menubar,body.float #upd{display:none!important}
+body.float #control{padding:0;gap:0}
+body.float #screenpane{border:0;background:none;box-shadow:none;border-radius:0}
+body.float #screenpane>.phdr,body.float .hint{display:none}
+body.float #screenarea{padding:9px;gap:0;background:none}
+body.float #device{font-size:max(5px,min((100cqw - 2px) / 34,(100cqh - 2px) / var(--devh,72)));padding:.35em 1.35em 1.3em;
+  box-shadow:0 0 0 .5px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.12),0 .3em 1.2em rgba(0,0,0,.55)}
+body.float #pad{font-size:.8em;margin-top:.9em}
+#devbar{display:none}
+body.float #devbar{display:flex;align-items:center;gap:.35em;height:2.4em;margin:0 -.2em;-webkit-app-region:drag;cursor:grab}
+#devbar button{-webkit-app-region:no-drag;height:1.85em;min-width:2.1em;padding:0 .7em;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#e9e9ec;
+  font:600 1em/1 -apple-system,"Segoe UI",sans-serif;cursor:pointer}
+#devbar button:hover{background:rgba(255,255,255,.22)}
+#devbar button.on{background:var(--accent);color:var(--on-accent)}
+#devbar #frec.on{background:#e0383e;color:#fff}
+body.float #devname{-webkit-app-region:drag;height:2em}
+body.float #tools{position:fixed;z-index:20;left:7%;right:7%;top:40%;bottom:4%;width:auto;border-radius:16px;box-shadow:var(--shadow2)}
 #devname{display:flex;align-items:baseline;justify-content:space-between;height:2.3em;padding:0 .3em;color:#f1f1f3;font:500 1.15em/2 -apple-system,"Segoe UI",sans-serif;letter-spacing:.02em}
 #devname i{font-family:Georgia,'Times New Roman',serif;font-size:1.15em;letter-spacing:0}
 #devname b{font-weight:800;font-size:1.05em}
@@ -548,6 +570,7 @@ body.plain :is(#side,#tools){background:var(--win)}
     </div>
     <div id="screenarea">
       <div id="device">
+        <div id="devbar"><button id="fback" title="Zurück zur App">‹ Zurück</button><span class="grow"></span><button id="fformel" title="Formel schreiben">ƒ(x)</button><button id="frec" title="Bildschirm aufnehmen">●</button><button id="fshot" title="Bild des Bildschirms kopieren">Bild</button><button id="fsmall" title="Kleiner">−</button><button id="fbig" title="Größer">+</button></div>
         <div id="devname"><span>TI-<i>nspire</i> CX II-T</span><b>CAS</b></div>
         <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
         <div id="pad" role="group" aria-label="Tastenfeld des TI-Nspire CX II-T CAS"></div>
@@ -618,6 +641,11 @@ body.plain :is(#side,#tools){background:var(--win)}
 /* ---------- Brücke zur App (Electron, macOS-Hülle) oder Demo-Modus im Browser ---------- */
 const WEBKIT = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
 const ELECTRON = !!(window.nspire && window.nspire.call);
+// Fenster „schwebender Rechner“ (electron/main.js: openFloat) – zeigt nur „Rechner steuern“
+const FLOAT = ELECTRON && new URLSearchParams(location.search).has('float');
+if (FLOAT) { document.documentElement.classList.add('float'); document.body.classList.add('float'); }
+// Rechner steuern: in der App als schwebendes Fenster, im Browser-Vorschaumodus in derselben Seite
+function openControl(){ if (ELECTRON && !FLOAT) return api('calcFloat').catch(error); CTL.show(); }
 const NATIVE = WEBKIT || ELECTRON;
 const IS_MAC = ELECTRON ? window.nspire.platform === 'darwin' : /Mac/i.test(navigator.platform);
 const FILEMGR = IS_MAC ? 'Finder' : 'Explorer';
@@ -649,6 +677,7 @@ const ICON = {
   img:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><circle cx="6.2" cy="7.8" r="1" fill="#ff9f0a"/><path d="M4.4 12.6l2.5-2.7 1.7 1.7 1.3-1.3 1.8 2.3z" fill="#34a853"/></svg>`,
   file:`<svg class="ic" viewBox="0 0 16 16"><path d="M3 2.6C3 2 3.5 1.5 4.1 1.5h5.4L13 5v8.4c0 .6-.5 1.1-1.1 1.1H4.1c-.6 0-1.1-.5-1.1-1.1z" fill="#fff" stroke="#9a9aa2" stroke-width=".7"/><path d="M9.5 1.5V4c0 .6.4 1 1 1H13z" fill="#e4e4e9" stroke="#9a9aa2" stroke-width=".7"/><path d="M5 7.5h6M5 9.5h6M5 11.5h4" stroke="#b4b4bb" stroke-width=".8" stroke-linecap="round"/></svg>`,
   pc:`<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="3" width="10.4" height="7.4" rx="1.4"/><path d="M1.4 12.8h13.2"/></svg>`,
+  share:`<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.6c0-.8.6-1.4 1.4-1.4h2.6l1.4 1.5h5.6c.8 0 1.4.6 1.4 1.4v5.8c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z"/><circle cx="6.4" cy="8.6" r="1.1"/><circle cx="10.2" cy="7.4" r="1.1"/><circle cx="10.2" cy="10.4" r="1.1"/><path d="M7.4 8.2l1.8-.5M7.4 9l1.8.9"/></svg>`,
   calc:`<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="1.4" width="8.8" height="13.2" rx="2"/><path d="M5.8 4h4.4v3H5.8zM6 9.6h.01M8 9.6h.01M10 9.6h.01M6 11.9h.01M8 11.9h.01M10 11.9h.01"/></svg>`,
   folderOpen:`<svg class="ic" viewBox="0 0 16 16"><path d="M1 4c0-.8.6-1.4 1.4-1.4h3.3c.4 0 .8.2 1.1.5l.9.9h5.9c.8 0 1.4.6 1.4 1.4v6.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#3a9fe8"/><path d="M1 6.4c0-.6.5-1.1 1.1-1.1h11.8c.6 0 1.1.5 1.1 1.1v5.2c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#6cc4f8"/></svg>`,
 };
@@ -663,14 +692,20 @@ function typeOf(it){ if (it.dir) return ['Dateiordner','folder']; const e = ext(
 /* ---------- Zustand ---------- */
 const CALC = 'nspire:';
 const isCalcPath = p => typeof p === 'string' && p.startsWith(CALC);
-const S = { calc:{state:'none'}, busy:0, root:null, cwd:null, items:[], vis:[], sel:new Set(), anchor:null, sort:{key:'name', dir:1}, filter:'',
+// Geteilte Ordner mit Code (electron/geteilt.js): „geteilt:<ID>“ und „geteilt:<ID>/<Datei>“
+const SHARED = 'geteilt:';
+const isSharedPath = p => typeof p === 'string' && p.startsWith(SHARED);
+const sharedRootOf = p => S.shared.find(r => p === r.path || p.startsWith(r.path + '/'));
+const locOf = p => isCalcPath(p) ? 'calc' : isSharedPath(p) ? 'shared' : 'pc';
+const S = { calc:{state:'none'}, shared:[], busy:0, root:null, cwd:null, items:[], vis:[], sel:new Set(), anchor:null, sort:{key:'name', dir:1}, filter:'',
   clip:null, hist:[], expanded:new Set(), tree:new Map(), drag:null, renaming:false };
 const itemByPath = p => S.items.find(i => i.path === p);
 const selItems = () => S.items.filter(i => S.sel.has(i.path));
 const hasSel = () => S.sel.size > 0;
-const rootOf = p => isCalcPath(p) && S.calc.root ? S.calc.root : S.root;
-const rootIcon = p => isCalcPath(p) ? ICON.calc : ICON.pc;
-const crossLoc = (paths, dest) => paths.some(x => isCalcPath(x) !== isCalcPath(dest));
+const rootOf = p => isCalcPath(p) && S.calc.root ? S.calc.root : isSharedPath(p) && sharedRootOf(p) || S.root;
+const rootIcon = p => isCalcPath(p) ? ICON.calc : isSharedPath(p) ? ICON.share : ICON.pc;
+// Zwischen Computer, Rechner und geteilten Ordnern wird kopiert, nicht verschoben
+const crossLoc = (paths, dest) => paths.some(x => locOf(x) !== locOf(dest) || (isSharedPath(x) && sharedRootOf(x) !== sharedRootOf(dest)));
 const calcReady = () => S.calc.state === 'ready' && !!S.calc.root;
 
 /* ---------- Befehle ---------- */
@@ -693,9 +728,9 @@ const C = {
   docBackups:{label:'Sicherungen zeigen', run:() => api('docBackups'), on:() => ELECTRON},
   undo:      {label:'Widerrufen', key:'⌘Z', run:() => SORT.undo(), on:() => SORT.canUndo()},
   redo:      {label:'Wiederholen', key:'⇧⌘Z', run:() => SORT.redo(), on:() => SORT.canRedo()},
-  reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE && !isCalcPath(S.cwd)},
-  newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder},
-  rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1},
+  reveal:    {label:'Im ' + FILEMGR + ' zeigen', run:revealSel, on:() => NATIVE && !isCalcPath(S.cwd) && !isSharedPath(S.cwd)},
+  newFolder: {label:'Neuer Ordner', key:'⇧⌘N', run:newFolder, on:() => !isSharedPath(S.cwd)},
+  rename:    {label:'Umbenennen', key:'F2', run:() => startRename([...S.sel][0]), on:() => S.sel.size === 1 && !isSharedPath(S.cwd)},
   duplicate: {label:'Duplizieren', key:'⌘D', run:duplicateSel, on:hasSel},
   cut:       {label:'Ausschneiden', key:'⌘X', run:() => setClip('cut'), on:hasSel},
   copy:      {label:'Kopieren', key:'⌘C', run:() => setClip('copy'), on:hasSel},
@@ -710,7 +745,7 @@ const C = {
   sortType:  sortCmd('type', 'Nach Typ sortieren'),
   sortSize:  sortCmd('size', 'Nach Größe sortieren'),
   sortDate:  sortCmd('mtime', 'Nach Datum sortieren'),
-  control:   {label:'Rechner steuern', key:'⌘T', run:() => CTL.show(), on:calcReady},
+  control:   {label:'Rechner steuern', key:'⌘T', run:openControl, on:calcReady},
   calcOpen:  {label:'Rechner öffnen', run:() => navigate(S.calc.root.path), on:calcReady},
   calcInfo:  {label:'Rechner-Informationen …', run:showCalcInfo, on:calcReady},
   calcReconnect: {label:'Erneut verbinden', run:() => api('calcReconnect'), on:() => ELECTRON},
@@ -719,6 +754,10 @@ const C = {
   themeDark: themeCmd('dark', 'Erscheinungsbild: Dunkel'),
   effects:   {label:() => (S.effects !== false ? '✓ ' : '') + 'Durchsichtige Effekte', run:() => appearance(undefined, S.effects === false), on:() => ELECTRON},
   shortcuts: {label:'Tastenkürzel', run:showShortcuts},
+  sharedNew: {label:'Neuer geteilter Ordner …', run:sharedNew, on:() => ELECTRON},
+  sharedJoin:{label:'Mit Code beitreten …', run:sharedJoin, on:() => ELECTRON},
+  sharedCode:{label:'Code anzeigen …', run:() => showSharedCode(sharedRootOf(S.cwd)), on:() => !!sharedRootOf(S.cwd)},
+  sharedLeave:{label:'Geteilten Ordner verlassen …', run:sharedLeave, on:() => !!sharedRootOf(S.cwd)},
   checkUpdates: {label:'Nach Updates suchen …', run:() => { toast('Suche nach Updates …'); return api('checkUpdates'); }, on:() => ELECTRON},
   about:     {label:'Über Nspire Datei-Manager', run:showAbout}
 };
@@ -727,6 +766,7 @@ const MENUS = {
   'Bearbeiten': ['undo','redo','-','cut','copy','paste','duplicate','-','rename','trash','-','selectAll'],
   'Ansicht':    ['refresh','-','sortName','sortType','sortSize','sortDate','-','themeAuto','themeLight','themeDark','effects','-','back','up'],
   'Rechner':    ['control','calcOpen','calcInfo','-','calcReconnect'],
+  'Geteilt':    ['sharedNew','sharedJoin','-','sharedCode','sharedLeave'],
   'Hilfe':      ['shortcuts','checkUpdates','about']
 };
 // In der Steuern-Ansicht gelten nur die Befehle rund um den Rechner, im Seitensortierer nur seine eigenen
@@ -748,8 +788,10 @@ async function init(){
   S.cwd = S.root.path; S.expanded.add(S.root.path);
   try { S.calc = await api('calcStatus'); } catch (e) {}
   if (S.calc.root) S.expanded.add(S.calc.root.path);
+  if (ELECTRON && !FLOAT) try { S.shared = await api('sharedFolders'); } catch (e) {}
   if (ELECTRON && window.nspire.onCalc) window.nspire.onCalc(onCalcStatus);
   if (ELECTRON && window.nspire.onUpdate) window.nspire.onUpdate(showUpdate);
+  if (FLOAT) { CTL.show(); return; }
   $('#upd').addEventListener('click', () => { if ($('#upd').classList.contains('ready')) api('checkUpdates').catch(error); });
   buildMenubar();
   await load();
@@ -762,9 +804,12 @@ const listSig = l => l.map(i => i.path + '|' + i.size + '|' + i.mtime + '|' + i.
 const treeSort = l => l.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'}));
 async function load(keepSel, mode){
   if (isCalcPath(S.cwd) && !calcReady()) S.cwd = S.root.path;
+  if (isSharedPath(S.cwd) && !sharedRootOf(S.cwd)) S.cwd = S.root.path;
   const before = mode === 'soft' ? listSig(S.items) : null;
   try { S.items = await api('list', {path:S.cwd}); }
   catch (e) {
+    // Geteilter Ordner nicht erreichbar: Meldung zeigen (beim stillen Nachladen alte Liste behalten)
+    if (isSharedPath(S.cwd)) { if (mode === 'soft') return; error(e); }
     if (S.cwd !== S.root.path) { S.cwd = S.root.path; return load(); }
     S.items = []; error(e);
   }
@@ -832,12 +877,14 @@ function renderList(){
   $('#rows').replaceChildren(frag);
   const empty = $('#empty');
   empty.hidden = S.vis.length > 0;
-  empty.textContent = S.filter ? `Keine Treffer für „${S.filter}“.` : 'Dieser Ordner ist leer. Ziehe Dateien hierher oder verwende „Importieren“.';
+  empty.textContent = S.filter ? `Keine Treffer für „${S.filter}“.` : isSharedPath(S.cwd)
+    ? 'Noch keine Dateien. Ziehe Dateien hierher: Alle mit demselben Code sehen sie dann und können sie auf ihren Rechner ziehen.'
+    : 'Dieser Ordner ist leer. Ziehe Dateien hierher oder verwende „Importieren“.';
   document.querySelectorAll('#lhdr div').forEach(h => {
     const k = h.dataset.sort; h.querySelector('.arrow')?.remove();
     if (k === S.sort.key) h.appendChild(el('span', 'arrow', S.sort.dir > 0 ? '▲' : '▼'));
   });
-  $('#chdr').innerHTML = esc(S.cwd === rootOf(S.cwd).path ? rootOf(S.cwd).name : base(S.cwd)) + (isCalcPath(S.cwd) ? '<small>auf dem Rechner</small>' : '');
+  $('#chdr').innerHTML = esc(S.cwd === rootOf(S.cwd).path ? rootOf(S.cwd).name : base(S.cwd)) + (isCalcPath(S.cwd) ? '<small>auf dem Rechner</small>' : isSharedPath(S.cwd) && sharedRootOf(S.cwd) ? `<small>geteilt · Code ${esc(sharedRootOf(S.cwd).code)}</small>` : '');
 }
 
 function updateSel(){
@@ -856,6 +903,8 @@ function renderStatus(){
   if (isCalcPath(S.cwd) && S.calc.info) {
     const i = S.calc.info;
     $('#st3').innerHTML = demo + esc(`Rechner: ${S.calc.root.name} · OS ${i.os} · ${fmtSize(i.storageFree)} von ${fmtSize(i.storageTotal)} frei`);
+  } else if (isSharedPath(S.cwd) && sharedRootOf(S.cwd)) {
+    $('#st3').innerHTML = demo + esc(`Geteilt mit allen, die den Code ${sharedRootOf(S.cwd).code} haben · Dateien werden nach 30 Tagen gelöscht`);
   } else $('#st3').innerHTML = demo + esc(S.root.path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)/i, '~'));
 }
 
@@ -921,6 +970,11 @@ async function renderTree(){
     else if (st === 'connecting') out.push('<div class="tinfo"><span class="spin"></span>Verbinde mit dem Rechner …</div>');
     else if (st === 'error') out.push('<div class="tinfo err">' + esc(S.calc.message || 'Verbindung fehlgeschlagen.') + '<br><a data-act="reconnect">Erneut versuchen</a></div>');
     else out.push('<div class="tinfo">Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II per USB an und schalte ihn ein.</div>');
+  }
+  if (ELECTRON) {
+    out.push('<div class="tsec">Geteilt</div>');
+    for (const r of S.shared) await add(r.path, r.name, 0, true, true);
+    out.push(`<div class="tinfo">${S.shared.length ? '' : 'Ordner, die du mit einem Code teilst.<br>'}<a data-act="sharedNew">Neuer Ordner</a> · <a data-act="sharedJoin">Mit Code beitreten</a></div>`);
   }
   if (gen === treeGen) $('#tree').innerHTML = out.join('');
 }
@@ -1001,22 +1055,24 @@ async function transfer(paths, dest, copy, quiet){
   if (!copy) for (let i = 0; i < paths.length; i++) fixClip(paths[i], out[i]);
   await load(true);
   const where = dest === rootOf(dest).path ? rootOf(dest).name : base(dest);
-  toast(`${plural(out.length, 'Objekt', 'Objekte')} nach „${where}“ ${copy ? 'kopiert' : 'verschoben'}.`);
+  toast(isSharedPath(dest) ? `${plural(out.length, 'Datei', 'Dateien')} in „${where}“ geteilt.` : `${plural(out.length, 'Objekt', 'Objekte')} nach „${where}“ ${copy ? 'kopiert' : 'verschoben'}.`);
   return dest === S.cwd ? out : null;
 }
 
 async function trashSel(){
   const sel = selItems(); if (!sel.length) return;
   const what = sel.length === 1 ? `„${sel[0].name}“` : `diese ${sel.length} Objekte`;
-  const onCalc = sel.some(i => isCalcPath(i.path));
-  const ok = onCalc ? await dialog({title:'Endgültig löschen', html:`Möchtest du ${esc(what)} <b>auf dem Rechner endgültig löschen</b>?<br><small>Der Rechner hat keinen Papierkorb, das lässt sich nicht rückgängig machen.</small>`,
+  const onCalc = sel.some(i => isCalcPath(i.path)), inShared = sel.some(i => isSharedPath(i.path));
+  if (inShared && sel.some(i => !i.mine)) return error(new Error(sel.length === 1 ? `„${sel[0].name}“ hat jemand anderes geteilt. Löschen kann nur, wer die Datei hochgeladen hat.` : 'Darunter sind Dateien, die jemand anderes geteilt hat. Löschen kann nur, wer eine Datei hochgeladen hat.'));
+  const ok = inShared ? await dialog({title:'Für alle löschen', html:`Möchtest du ${esc(what)} aus dem geteilten Ordner löschen?<br><small>Die Datei verschwindet bei allen, die den Code haben.</small>`,
+    buttons:[{label:'Abbrechen', value:false}, {label:'Für alle löschen', value:true, primary:true}]}) : onCalc ? await dialog({title:'Endgültig löschen', html:`Möchtest du ${esc(what)} <b>auf dem Rechner endgültig löschen</b>?<br><small>Der Rechner hat keinen Papierkorb, das lässt sich nicht rückgängig machen.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'Endgültig löschen', value:true, primary:true}]}) : await dialog({title:'Löschen bestätigen', html:`Möchtest du ${esc(what)} in den Papierkorb legen?<br><small>Du kannst ${sel.length === 1 ? 'es' : 'sie'} aus dem Papierkorb wiederherstellen.</small>`,
     buttons:[{label:'Abbrechen', value:false}, {label:'In den Papierkorb', value:true, primary:true}]});
   if (!ok) return;
   await api('trash', {paths:sel.map(i => i.path)});
   if (S.clip) S.clip.paths = S.clip.paths.filter(p => !sel.some(i => p === i.path || p.startsWith(i.path + '/')));
   await load();
-  toast(plural(sel.length, 'Objekt', 'Objekte') + (onCalc ? ' auf dem Rechner gelöscht.' : ' in den Papierkorb gelegt.'));
+  toast(plural(sel.length, 'Objekt', 'Objekte') + (inShared ? ' aus dem geteilten Ordner gelöscht.' : onCalc ? ' auf dem Rechner gelöscht.' : ' in den Papierkorb gelegt.'));
 }
 
 async function importFiles(){
@@ -1100,6 +1156,61 @@ function showShortcuts(){
   for (const r of rows) r[1] = r[1].split(' / ').map(x => x.split(' oder ').map(kl).join(' oder ')).join(' / ');
   return dialog({title:'Tastenkürzel', html:'<table>' + rows.map(r => `<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join('') + '</table>', buttons:[{label:'OK', value:true, primary:true}]});
 }
+/* ---------- Geteilte Ordner ---------- */
+function askText({title, label, value = '', hint = '', ok, max = 60, upper = false}){
+  const pr = dialog({title, html:`<label class="fld">${esc(label)}<input id="askt" value="${esc(value)}" maxlength="${max}" spellcheck="false" autocomplete="off"${upper ? ' style="text-transform:uppercase;letter-spacing:.08em;font-family:ui-monospace,Menlo,Consolas,monospace"' : ''}></label>` + (hint ? `<p class="hint">${hint}</p>` : ''),
+    buttons:[{label:'Abbrechen', value:false}, {label:ok, value:true, primary:true}]});
+  const i = document.querySelector('.modal #askt');
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('.modal .pri').click(); } });
+  i.focus(); i.select();
+  return pr.then(v => v ? i.value.trim() : null);
+}
+async function sharedReload(go){
+  S.shared = await api('sharedFolders');
+  if (go) { S.expanded.add(go); await navigate(go); }
+  else await load(true);
+}
+async function sharedNew(){
+  const name = await askText({title:'Neuer geteilter Ordner', label:'Name', value:'Klasse', ok:'Anlegen',
+    hint:'Die App erzeugt einen Code. Wer ihn eingibt, sieht alle Dateien in diesem Ordner und kann eigene hineinlegen.'});
+  if (name == null) return;
+  const r = await api('sharedCreate', {name});
+  await sharedReload(r.path);
+  await showSharedCode(r, true);
+}
+async function sharedJoin(){
+  const code = await askText({title:'Geteilten Ordner öffnen', label:'Code', ok:'Beitreten', max:16, upper:true,
+    hint:'12 Zeichen, z. B. K7QM-2XRP-H4TD. Groß- und Kleinschreibung und Striche sind egal.'});
+  if (!code) return;
+  const r = await api('sharedJoin', {code});
+  await sharedReload(r.path);
+  toast(r.schon ? `„${r.name}“ ist schon in deiner Liste.` : `Geteilter Ordner „${r.name}“ hinzugefügt.`);
+}
+async function showSharedCode(r, fresh){
+  if (!r) return;
+  const pr = dialog({title: fresh ? 'Geteilter Ordner angelegt' : `Code für „${r.name}“`,
+    html:`${fresh ? `„${esc(r.name)}“ ist bereit. ` : ''}Gib diesen Code allen, die den Ordner sehen sollen:<div class="sharecode">${esc(r.code)}</div>`
+      + '<p class="hint">Alle mit dem Code sehen die Dateien und können eigene hochladen. Lege nichts Privates hinein. Dateien werden nach 30 Tagen gelöscht.</p>',
+    buttons:[{label:'Code kopieren', value:'copy'}, {label:'OK', value:true, primary:true}]});
+  if (await pr === 'copy') { await navigator.clipboard.writeText(r.code).catch(() => {}); toast('Code kopiert.'); }
+}
+async function sharedLeave(){
+  const r = sharedRootOf(S.cwd); if (!r) return;
+  const ok = await dialog({title:'Geteilten Ordner verlassen', html:`„${esc(r.name)}“ aus deiner Liste entfernen?<br><small>Die Dateien bleiben für alle anderen erhalten. Mit dem Code <b>${esc(r.code)}</b> kannst du später wieder beitreten.</small>`,
+    buttons:[{label:'Abbrechen', value:false}, {label:'Verlassen', value:true, primary:true}]});
+  if (!ok) return;
+  await api('sharedLeave', {path:r.path});
+  S.hist = S.hist.filter(p => !p.startsWith(r.path));
+  if (S.clip) { S.clip.paths = S.clip.paths.filter(p => !p.startsWith(r.path)); if (!S.clip.paths.length) S.clip = null; }
+  S.cwd = S.root.path;
+  await sharedReload();
+}
+// Offener geteilter Ordner: alle 30 Sekunden nach neuen Dateien schauen
+setInterval(() => {
+  if (!ELECTRON || FLOAT || document.hidden || !isSharedPath(S.cwd) || SORT.open || CTL.open || S.renaming || S.busy || S.drag || document.querySelector('.modal')) return;
+  load(true, 'soft').catch(() => {});
+}, 30000);
+
 async function showCalcInfo(){
   let i = S.calc.info;
   try { i = await api('calcInfo'); } catch (e) {}
@@ -1108,8 +1219,9 @@ async function showCalcInfo(){
   return dialog({title:'Rechner-Informationen', html:'<table>' + rows.map(r => `<tr><td>${esc(r[0])}</td><td><b>${esc(r[1] ?? '')}</b></td></tr>`).join('') + '</table>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
-function showAbout(){
-  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager 1.3</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
+async function showAbout(){
+  const v = ELECTRON ? await api('appVersion').catch(() => '') : '';
+  return dialog({title:'Über Nspire Datei-Manager', html:'<b>Nspire Datei-Manager' + (v ? ' ' + esc(v) : '') + '</b><br>Dateiverwaltung für TI-Nspire-Dokumente auf dem Computer und dem Rechner.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 
@@ -1210,6 +1322,8 @@ document.addEventListener('contextmenu', e => {
 /* ---------- Ereignisse: Baum, Adresse, Werkzeugleiste ---------- */
 $('#tree').addEventListener('mousedown', e => {
   if (e.target.closest('[data-act="reconnect"]')) { run('calcReconnect'); return; }
+  if (e.target.closest('[data-act="sharedNew"]')) { run('sharedNew'); return; }
+  if (e.target.closest('[data-act="sharedJoin"]')) { run('sharedJoin'); return; }
   const n = e.target.closest('.node'); if (!n || e.button !== 0) return;
   const p = n.dataset.path;
   if (n.classList.contains('file')) return void pickInTree(p);

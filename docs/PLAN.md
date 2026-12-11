@@ -165,14 +165,79 @@ Die KI-Leiste braucht die Seiten-Bausteine aus Teil 1 (mindestens Notes und Pyth
 
 ---
 
+## 4. Geteilte Ordner mit Code ✓ (umgesetzt, Supabase-Projekt „Nspire Shared School Folders“, Frankfurt)
+
+### Ziel
+Menü **Geteilt**: Einen geteilten Ordner anlegen oder mit einem **Code** beitreten. Was jemand in diesen Ordner
+hochlädt, sehen alle, die denselben Code eingegeben haben, und können es auf ihren Rechner oder Computer ziehen.
+
+### Warum Supabase und nicht Neon
+- **Supabase** (gratis: 1 GB Dateien, 500 MB Datenbank, Server-Funktionen) hat Dateispeicher, Datenbank und kleine
+  Server-Funktionen in einem. Die App spricht nur mit einer Funktion; der geheime Schlüssel bleibt bei Supabase.
+- **Neon** ist nur eine Datenbank, ohne Dateispeicher und ohne Funktionen. Die App bräuchte das Datenbank-Passwort,
+  und das ließe sich aus jeder App auslesen: jeder könnte alles löschen. Dafür bräuchte es noch einen eigenen Server.
+- Nachteil von Supabase: Ein Gratis-Projekt **pausiert nach 7 Tagen ohne Nutzung**. Dagegen hilft der Wachhalter unten.
+
+### Aufbau
+| Teil | Inhalt |
+|---|---|
+| Speicher `geteilt` (privat) | Dateien unter `<Ordner-ID>/<Name>`; nur die Funktion darf lesen und schreiben |
+| Tabelle `dateien` | Ordner-ID, Name, Größe, SHA-256, hochgeladen am, Lösch-Schlüssel (gehasht) |
+| Tabelle `wach` | eine Zeile mit dem Zeitpunkt des letzten Wachhaltens |
+| Funktion `ordner` | `liste`, `hochladen` (gibt eine kurzzeitige Upload-Adresse), `laden` (kurzzeitige Download-Adresse), `loeschen`, `ping` |
+
+- **Code:** Die App erzeugt ihn beim Anlegen, z. B. `K7QM-2XRP-H4TD` (12 Zeichen, ohne verwechselbare wie 0/O, 1/I).
+  Kurze Codes wie `1234` wären schnell erraten. Gespeichert wird nur `SHA-256(Code)` als Ordner-ID, nie der Code selbst.
+- **Grenzen:** 10 MB pro Datei, 200 MB und 300 Dateien pro Ordner, 60 Uploads pro Stunde und Ordner, 900 MB insgesamt. Dateien werden nach
+  **30 Tagen** automatisch gelöscht (täglicher Auftrag in der Datenbank), damit der Gratis-Speicher reicht.
+- **Löschen:** Wer hochlädt, bekommt einen Lösch-Schlüssel, den nur seine App kennt. Andere können die Datei sehen
+  und laden, aber nicht löschen.
+
+### Wachhalter gegen das Pausieren (deine Idee)
+1. **GitHub Actions** (gratis): alle 2 Tage ruft `.github/workflows/supabase-wach.yml` die Funktion `ping` auf.
+   Die legt eine kleine Datei `wach.txt` an, schreibt die Zeile in `wach` und **löscht die Datei wieder**: echte Arbeit
+   in Speicher und Datenbank, also kein „Leerlauf“.
+2. GitHub stoppt geplante Abläufe in Projekten, in denen 60 Tage nichts passiert. Darum schreibt derselbe Ablauf
+   einmal im Monat das Datum in `docs/wach.txt` und checkt es ein.
+3. Zusätzlich zählt jede geöffnete App: Sie fragt beim Start und alle 30 Sekunden in einem offenen geteilten Ordner
+   die Liste ab.
+4. Falls Supabase trotzdem pausiert: Die App zeigt „Server schläft“ statt eines Fehlers. Aufwecken geht dann nur im
+   Supabase-Dashboard mit einem Klick (Daten bleiben 90 Tage erhalten).
+
+### In der App
+- Ordnerbaum: dritte Wurzel **Geteilt** neben „Computer“ und „Rechner“, darunter die beigetretenen Ordner.
+- Menü **Geteilt**: *Neuer geteilter Ordner …* (Name wählen, Code wird angezeigt und kopiert), *Mit Code beitreten …*,
+  *Code anzeigen*, *Ordner verlassen*.
+- **Hochladen:** Dateien in den geteilten Ordner ziehen oder *Importieren*. **Holen:** aus dem geteilten Ordner auf
+  „Rechner“ oder einen Ordner am Computer ziehen; die App lädt die Datei und überträgt sie wie gewohnt.
+- Neue Dateien erscheinen bei allen nach spätestens 30 Sekunden.
+- Hinweis beim Beitreten: Alle mit dem Code sehen die Dateien; nichts Privates hochladen.
+
+### Einrichtung (erledigt)
+- Projekt `mfxcklmgpgdgohzmgjsb` (eu-central-1), Schema aus `supabase/schema.sql`, Funktion `ordner` ohne JWT-Prüfung.
+- Geheimnis `PING_KEY` bei Supabase, dasselbe als `SUPABASE_PING_KEY` im GitHub-Projekt.
+- Lokal (nicht in Git): `supabase/.geheim/db-passwort` und `supabase/.geheim/ping-key`.
+- Funktion neu hochladen: `npx supabase functions deploy ordner --remote=mfxcklmgpgdgohzmgjsb --no-verify-jwt --use-api`
+- Server prüfen: `npm run test:geteilt -- "$(cat supabase/.geheim/ping-key)"`
+- Abweichung vom Plan: aufgeräumt wird nicht per Datenbank-Auftrag, sondern beim Wachhalter-Ping und beim Öffnen
+  eines Ordners (Supabase erlaubt das Löschen aus dem Speicher nur über die Speicher-Schnittstelle).
+
+### Schritte
+1. Supabase einrichten: Tabellen, Speicher, Regeln, täglicher Löschauftrag (als SQL-Datei im Projekt).
+2. Funktion `ordner` schreiben und testen (Grenzen, falscher Code, zu große Datei, Löschen nur mit Schlüssel).
+3. Wachhalter-Ablauf in GitHub Actions, einmal von Hand auslösen und prüfen.
+4. App: Wurzel „Geteilt“, Menü, Hochladen, Ziehen auf den Rechner, Aktualisieren alle 30 Sekunden.
+5. Tests mit einem Testordner, dann mit zwei Apps gleichzeitig (Mac und Windows).
+
 ## Reihenfolge und Versionen
 
 | Version | Inhalt |
 |---|---|
 | **1.5** ✓ | Performance-Messung + Maßnahmen 2, 3, 6 · Dokumentansicht (nur lesen) mit Vorschaubildern |
 | **1.6** ✓ | „Einfügen“-Menü · Notes, Python, Programm bearbeiten · „Am Rechner öffnen“ |
-| **1.7** | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
-| **1.8** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
+| **1.7** | Schwebender Rechner · automatische Updates · geteilte Ordner mit Code (Supabase) |
+| **1.8** | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
+| **1.9** | Tabellen und Bilder bearbeiten · Hilfsmittel-Reiter · „Sign in with ChatGPT“, falls freigeschaltet |
 
 ## Offene Entscheidungen
 

@@ -2,3 +2,7 @@ build/
 dist/
 node_modules/
 .DS_Store
+
+# Supabase: lokale Geheimnisse
+supabase/.geheim/
+supabase/.temp/

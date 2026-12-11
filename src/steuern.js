@@ -24,13 +24,15 @@ const CTL = (() => {
     setMsg('Verbinde …'); renderSaved(); check(); status(); focusKbd();
     live(++gen);
   }
-  function hide(){
+  async function hide(){
     if (!open) return;
-    if (recorder.active) toggleRecording();
+    // Im schwebenden Fenster erst die Aufnahme sichern, dann das Fenster schließen
+    if (recorder.active) { if (FLOAT) await toggleRecording(); else toggleRecording(); }
     open = false; gen++; queue = []; setMod(null); closePick();
     if (typing) api('calcStopTyping').catch(() => {});
-    document.body.classList.remove('ctl'); view.hidden = true;
     api('calcRelease').catch(() => {});
+    if (FLOAT) return api('floatClose').catch(() => window.close());
+    document.body.classList.remove('ctl'); view.hidden = true;
     load(true);
   }
   const focusKbd = () => { if (open && !document.querySelector('.modal')) kbd.focus({ preventScroll: true }); };
@@ -321,6 +323,26 @@ const CTL = (() => {
 
   /* ---------- Kopfzeile ---------- */
   $('#ctlback').addEventListener('click', hide);
+  /* ---------- Leiste oben am schwebenden Rechner ---------- */
+  $('#fback').addEventListener('click', hide);
+  $('#fformel').addEventListener('click', () => { $('#ftoggle').click(); $('#fformel').classList.toggle('on', !$('#tools').hidden); });
+  $('#fclose').addEventListener('click', () => $('#fformel').classList.remove('on'));
+  $('#frec').addEventListener('click', () => $('#rec').click());
+  $('#fshot').addEventListener('click', () => $('#shotcopy').click());
+  $('#fsmall').addEventListener('click', () => api('floatZoom', { dir: -1 }).catch(() => {}));
+  $('#fbig').addEventListener('click', () => api('floatZoom', { dir: 1 }).catch(() => {}));
+  // Fenster an die Form des Gehäuses anpassen: Höhe in em messen, Seitenverhältnis an electron/main.js geben
+  function fitFloat(){
+    const d = $('#device'), f = parseFloat(getComputedStyle(d).fontSize);
+    if (!f || !d.offsetHeight) return;
+    const em = d.offsetHeight / f;
+    document.documentElement.style.setProperty('--devh', em.toFixed(2));
+    requestAnimationFrame(() => {
+      const r = d.getBoundingClientRect();
+      api('floatFit', { ratio: (r.width + 18) / (r.height + 18) }).catch(() => {});
+    });
+  }
+  if (FLOAT) { if (document.fonts) document.fonts.ready.then(() => setTimeout(fitFloat, 50)); else setTimeout(fitFloat, 100); }
   const png = () => {
     if (!hasFrame) throw new Error('Es ist noch kein Bild vom Rechner da.');
     renderBig(source);
@@ -334,6 +356,8 @@ const CTL = (() => {
     const b = $('#rec'), t = recorder.seconds;
     b.classList.toggle('on', recorder.active);
     b.textContent = recorder.active ? `■ Stoppen ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '● Aufnehmen';
+    const f = $('#frec'); f.classList.toggle('on', recorder.active);
+    f.textContent = recorder.active ? `■ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '●';
   }
   async function toggleRecording(){
     if (recBusy) return;

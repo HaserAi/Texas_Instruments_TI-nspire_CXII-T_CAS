@@ -1,7 +1,7 @@
 // Nspire Datei-Manager – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -11,12 +11,17 @@ const { textToStrokes } = require('./keys');
 const crypto = require('crypto');
 const { findUpdate } = require('./updates');
 const updater = require('./updater');
+const geteilt = require('./geteilt');
 
 const IS_MAC = process.platform === 'darwin';
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
-const calc = new CalcHost((event, data) => { if (win && !win.isDestroyed()) win.webContents.send(event === 'status' ? 'calc' : event, data); });
+let floatWin = null;                                   // „Rechner steuern“: eigenes, rahmenloses Fenster in Rechnerform
+const alive = w => !!w && !w.isDestroyed();
+const front = () => alive(floatWin) ? floatWin : win;  // Fenster für Dialoge und Menübefehle
+const calc = new CalcHost((event, data) => { for (const w of [win, floatWin]) if (alive(w)) w.webContents.send(event === 'status' ? 'calc' : event, data); });
 const isCalc = p => typeof p === 'string' && p.startsWith('nspire:');
+const isShared = p => typeof p === 'string' && p.startsWith(geteilt.PREFIX);
 
 /* ---------- Einstellungen (Arbeitsordner, Fenstergröße) ---------- */
 const settingsFile = () => path.join(app.getPath('userData'), 'einstellungen.json');
@@ -88,7 +93,66 @@ async function moveAny(src, dst){
   catch (e) { if (e.code !== 'EXDEV') throw e; await copyAny(src, dst); await fsp.rm(src, { recursive: true, force: true }); }
 }
 
+/* ---------- Geteilte Ordner ----------
+   Pfade: „geteilt:<ID>“ ist ein Ordner, „geteilt:<ID>/<Name>“ eine Datei darin (keine Unterordner).
+   Die beigetretenen Ordner (mit Code) und die Lösch-Schlüssel eigener Uploads stehen in den Einstellungen. */
+const shared = geteilt.create((url, options) => net.fetch(url, options));
+const sharedFolders = () => Array.isArray(loadSettings().geteilt) ? loadSettings().geteilt : [];
+const sharedId = p => p.slice(geteilt.PREFIX.length).split('/')[0];
+const sharedName = p => { const i = p.indexOf('/'); return i < 0 ? '' : p.slice(i + 1); };
+function sharedRoot(p){
+  const id = sharedId(p), f = sharedFolders().find(x => geteilt.idOf(x.code) === id);
+  if (!f) throw new UserError('Diesen geteilten Ordner hast du verlassen.');
+  return { id, ...f };
+}
+const sharedKeys = () => loadSettings().geteiltLoeschen || {};
+function rememberKey(id, name, key){ saveSettings({ geteiltLoeschen: { ...sharedKeys(), [`${id}/${name}`]: key } }); }
+
+// Bytes einer Datei, egal wo sie liegt
+async function bytesOf(p){
+  if (isShared(p)) { sharedRoot(p); return { name: sharedName(p), data: await shared.laden(sharedId(p), sharedName(p)) }; }
+  if (isCalc(p)) { const f = await calc.call('read', { path: p }); return { name: f.name, data: Buffer.from(f.data) }; }
+  const src = checked(p);
+  if ((await fsp.stat(src)).isDirectory()) throw new UserError(`„${path.basename(src)}“ ist ein Ordner. Geteilt werden können nur einzelne Dateien.`);
+  return { name: path.basename(src), data: await fsp.readFile(src) };
+}
+async function shareUpload(id, name, data){
+  const r = await shared.hochladen(id, name, data);
+  rememberKey(id, r.name, r.loesch);
+  return geteilt.PREFIX + id + '/' + r.name;
+}
+// Kopieren, wenn ein geteilter Ordner beteiligt ist. Aus geteilten Ordnern wird immer nur kopiert.
+async function transferShared(paths, destP){
+  const out = [];
+  if (isShared(destP)) {
+    const { id } = sharedRoot(destP);
+    for (const p of paths) { const f = await bytesOf(p); out.push(await shareUpload(id, f.name, f.data)); }
+    return out;
+  }
+  const tmp = isCalc(destP) ? await fsp.mkdtemp(path.join(os.tmpdir(), 'nspire-geteilt-')) : null;
+  try {
+    const files = [];
+    for (const p of paths) {
+      const f = await bytesOf(p);
+      const t = unique(tmp || checked(destP), validName(f.name));
+      await fsp.writeFile(t, f.data);
+      files.push(t); out.push(ui(t));
+    }
+    return tmp ? await uploadPaths(files, destP) : out;
+  } finally { if (tmp) await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+}
+async function importShared(list, dest){
+  const { id } = sharedRoot(dest), out = [];
+  for (const p of list) {
+    const abs = path.resolve(String(p));
+    if ((await fsp.stat(abs)).isDirectory()) throw new UserError(`„${path.basename(abs)}“ ist ein Ordner. Geteilt werden können nur einzelne Dateien.`);
+    out.push(await shareUpload(id, path.basename(abs), await fsp.readFile(abs)));
+  }
+  return out;
+}
+
 async function transfer(paths, destP, copy){
+  if (isShared(destP) || paths.some(isShared)) return transferShared(paths, destP);
   if (isCalc(destP) || paths.some(isCalc)) return transferCalc(paths, destP, copy);
   const dest = checked(destP), out = [];
   for (const p of paths) {
@@ -155,6 +219,7 @@ const handlers = {
   },
   async menuState(a){ return menuState(a); },
   async checkUpdates(){ return lookForUpdate(true); },
+  async appVersion(){ return app.getVersion(); },
   // Nur im Selbsttest: USB-Hintergrundprozess abschießen, um den Neustart zu prüfen
   ...(SELFTEST_ROOT ? {
     async debugKillHost(){ calc.kill(); return true; },
@@ -184,6 +249,27 @@ const handlers = {
   async calcType(a){ return calc.call('type', { text: String(a.text || ''), mode: a.mode, enterAtEnd: !!a.enterAtEnd }); },
   async calcStopTyping(){ return calc.call('stopTyping'); },
   async calcRelease(){ return calc.call('release'); },
+  // Rechner als eigenes Fenster: schwebt rahmenlos auf dem Schreibtisch, die App ist so lange ausgeblendet
+  async calcFloat(){ openFloat(); return true; },
+  async floatClose(){ if (alive(floatWin)) floatWin.close(); return true; },
+  // Seitenverhältnis des Gehäuses (aus der Oberfläche gemessen): Fenster passend machen und beim Ziehen festhalten
+  async floatFit(a){
+    if (!alive(floatWin) || !(a.ratio > 0.2 && a.ratio < 2)) return false;
+    const b = floatWin.getBounds(), w = Math.round(b.height * a.ratio);
+    floatWin.setAspectRatio(a.ratio);
+    floatWin.setBounds({ x: b.x + Math.round((b.width - w) / 2), y: b.y, width: w, height: b.height });
+    return true;
+  },
+  // Größer/kleiner um die Mitte, innerhalb des Bildschirms
+  async floatZoom(a){
+    if (!alive(floatWin)) return false;
+    const b = floatWin.getBounds(), wa = screen.getDisplayMatching(b).workArea, ratio = b.width / b.height;
+    const h = Math.max(480, Math.min(wa.height, Math.round(b.height * (a.dir > 0 ? 1.12 : 1 / 1.12)))), w = Math.round(h * ratio);
+    const x = Math.max(wa.x, Math.min(wa.x + wa.width - w, Math.round(b.x + (b.width - w) / 2)));
+    const y = Math.max(wa.y, Math.min(wa.y + wa.height - h, Math.round(b.y + (b.height - h) / 2)));
+    floatWin.setBounds({ x, y, width: w, height: h });
+    return true;
+  },
 
   async screenshotCopy(a){
     const png = nativeImage.createFromDataURL(String(a.png)).toPNG();
@@ -193,7 +279,7 @@ const handlers = {
   },
   async screenshotSave(a){
     const stamp = new Date().toLocaleString('sv-SE').replace(/:/g, '.');
-    const r = await dialog.showSaveDialog(win, { title: 'Bildschirm speichern', defaultPath: path.join(rootDir(), `Rechner ${stamp}.png`),
+    const r = await dialog.showSaveDialog(front(), { title: 'Bildschirm speichern', defaultPath: path.join(rootDir(), `Rechner ${stamp}.png`),
       filters: [{ name: 'PNG-Bild', extensions: ['png'] }] });
     if (r.canceled || !r.filePath) return null;
     await fsp.writeFile(r.filePath, nativeImage.createFromDataURL(String(a.png)).toPNG());
@@ -206,7 +292,7 @@ const handlers = {
     const file = path.join(app.getPath('temp'), `nspire-aufnahme-${Date.now()}.${ext}`);
     await fsp.writeFile(file, Buffer.alloc(0));
     recording = { file, ext };
-    win.webContents.setBackgroundThrottling(false);   // auch verdeckt oder minimiert weiter aufnehmen
+    front().webContents.setBackgroundThrottling(false);   // auch verdeckt oder minimiert weiter aufnehmen
     return true;
   },
   async recChunk(a){
@@ -216,14 +302,14 @@ const handlers = {
   },
   async recStop(){
     const r = recording; if (!r) return null;
-    if (!SELFTEST_ROOT) win.webContents.setBackgroundThrottling(true);
+    if (!SELFTEST_ROOT) front().webContents.setBackgroundThrottling(true);
     if (!(await fsp.stat(r.file)).size) { recording = null; await fsp.unlink(r.file); throw new UserError('Die Aufnahme ist leer.'); }
     let target = SELFTEST_ROOT ? path.join(videoDir(), `${stampName()}.${r.ext}`) : null;
     while (!target) {
-      const s = await dialog.showSaveDialog(win, { title: 'Aufnahme speichern', defaultPath: path.join(videoDir(), `${stampName()}.${r.ext}`),
+      const s = await dialog.showSaveDialog(front(), { title: 'Aufnahme speichern', defaultPath: path.join(videoDir(), `${stampName()}.${r.ext}`),
         filters: [{ name: 'Video', extensions: [r.ext] }] });
       if (!s.canceled && s.filePath) { target = s.filePath; break; }
-      const q = await dialog.showMessageBox(win, { type: 'question', message: 'Aufnahme verwerfen?', buttons: ['Speichern …', 'Verwerfen'], defaultId: 0, cancelId: 0 });
+      const q = await dialog.showMessageBox(front(), { type: 'question', message: 'Aufnahme verwerfen?', buttons: ['Speichern …', 'Verwerfen'], defaultId: 0, cancelId: 0 });
       if (q.response === 1) { await fsp.unlink(r.file); recording = null; return null; }
     }
     await moveAny(r.file, target);
@@ -231,7 +317,42 @@ const handlers = {
     return path.basename(target);
   },
 
+  // Geteilte Ordner: anlegen, beitreten, verlassen
+  async sharedFolders(){ return sharedFolders().map(f => ({ path: geteilt.PREFIX + geteilt.idOf(f.code), name: f.name, code: f.code })); },
+  async sharedCreate(a){
+    const name = String(a.name || '').trim().slice(0, 60) || 'Geteilter Ordner';
+    const code = geteilt.neuerCode();
+    await shared.anlegen(geteilt.idOf(code), name);
+    saveSettings({ geteilt: [...sharedFolders(), { code, name }] });
+    return { path: geteilt.PREFIX + geteilt.idOf(code), name, code };
+  },
+  async sharedJoin(a){
+    const code = geteilt.normCode(a.code);
+    if (!code) throw new UserError('Der Code hat 12 Zeichen, z. B. K7QM-2XRP-H4TD.');
+    const id = geteilt.idOf(code);
+    const p = geteilt.PREFIX + id;
+    const had = sharedFolders().find(f => f.code === code);
+    if (had) return { path: p, name: had.name, code, schon: true };
+    const { name } = await shared.info(id);
+    saveSettings({ geteilt: [...sharedFolders(), { code, name }] });
+    return { path: p, name, code };
+  },
+  async sharedLeave(a){
+    const id = sharedId(String(a.path || ''));
+    saveSettings({ geteilt: sharedFolders().filter(f => geteilt.idOf(f.code) !== id) });
+    return true;
+  },
+
   async list(a){
+    if (isShared(a.path)) {
+      const { id } = sharedRoot(a.path), keys = sharedKeys();
+      const r = await shared.liste(id);
+      // Name im Server geändert? Dann lokal übernehmen
+      if (r.name && sharedFolders().some(f => geteilt.idOf(f.code) === id && f.name !== r.name))
+        saveSettings({ geteilt: sharedFolders().map(f => geteilt.idOf(f.code) === id ? { ...f, name: r.name } : f) });
+      return r.dateien.map(d => ({ name: d.name, path: geteilt.PREFIX + id + '/' + d.name, dir: false, size: d.groesse, mtime: d.zeit,
+        count: 0, hasSub: false, mine: !!keys[`${id}/${d.name}`] }));
+    }
     if (isCalc(a.path)) return calc.call('list', { path: a.path });
     const dir = checked(a.path);
     const names = (await fsp.readdir(dir)).filter(visible);
@@ -239,6 +360,7 @@ const handlers = {
   },
 
   async mkdir(a){
+    if (isShared(a.parent)) throw new UserError('In geteilten Ordnern gibt es keine Unterordner.');
     if (isCalc(a.parent)) return calc.call('mkdir', { parent: a.parent, name: validName(a.name) });
     const t = unique(checked(a.parent), validName(a.name));
     await fsp.mkdir(t);
@@ -246,6 +368,7 @@ const handlers = {
   },
 
   async rename(a){
+    if (isShared(a.path)) throw new UserError('Dateien in geteilten Ordnern lassen sich nicht umbenennen. Lade sie unter neuem Namen hoch.');
     if (isCalc(a.path)) return calc.call('rename', { path: a.path, name: validName(a.name) });
     const src = checked(a.path);
     if (isRoot(src)) throw new UserError('Den Arbeitsordner kannst du hier nicht umbenennen.');
@@ -260,6 +383,18 @@ const handlers = {
   async copy(a){ return transfer(a.paths, a.dest, true); },
 
   async trash(a){
+    const inShared = (a.paths || []).filter(isShared);
+    if (inShared.length) {
+      const keys = sharedKeys();
+      for (const p of inShared) {
+        const { id } = sharedRoot(p), name = sharedName(p), key = keys[`${id}/${name}`];
+        if (!key) throw new UserError(`„${name}“ hat jemand anderes geteilt. Löschen kann nur, wer die Datei hochgeladen hat.`);
+        await shared.loeschen(id, name, key);
+        const k = { ...sharedKeys() }; delete k[`${id}/${name}`]; saveSettings({ geteiltLoeschen: k });
+      }
+      a = { ...a, paths: a.paths.filter(p => !isShared(p)) };
+      if (!a.paths.length) return true;
+    }
     const onCalc = (a.paths || []).filter(isCalc);
     if (onCalc.length) {
       await calc.call('remove', { paths: onCalc });
@@ -274,9 +409,9 @@ const handlers = {
   },
 
   async open(a){
-    if (isCalc(a.path)) {
+    if (isCalc(a.path) || isShared(a.path)) {
       // Kopie in einen temporären Ordner laden und dort öffnen
-      const file = await calc.call('read', { path: a.path });
+      const file = await bytesOf(a.path);
       const dir = path.join(os.tmpdir(), 'Nspire-Datei-Manager', String(Date.now()));
       await fsp.mkdir(dir, { recursive: true });
       const t = path.join(dir, file.name);
@@ -285,20 +420,22 @@ const handlers = {
       return true;
     }
     const err = await shell.openPath(checked(a.path)); if (err) throw new UserError(err); return true; },
-  async reveal(a){ if (isCalc(a.path)) throw new UserError(`Das geht nur für Dateien auf dem Computer.`); shell.showItemInFolder(checked(a.path)); return true; },
+  async reveal(a){ if (isCalc(a.path) || isShared(a.path)) throw new UserError(`Das geht nur für Dateien auf dem Computer.`); shell.showItemInFolder(checked(a.path)); return true; },
 
   async importPanel(a){
-    const dest = isCalc(a.dest) ? a.dest : checked(a.dest);
+    const dest = isCalc(a.dest) || isShared(a.dest) ? a.dest : checked(a.dest);
     const r = await dialog.showOpenDialog(win, { title: 'Importieren', buttonLabel: 'Importieren',
       properties: IS_MAC ? ['openFile', 'openDirectory', 'multiSelections'] : ['openFile', 'multiSelections'] });
     if (r.canceled) return [];
+    if (isShared(dest)) return importShared(r.filePaths, dest);
     return isCalc(dest) ? uploadPaths(r.filePaths, dest) : importPaths(r.filePaths, dest);
   },
 
   // Aus dem Finder/Explorer hineingezogene Dateien und Ordner
-  async importPaths(a){ return isCalc(a.dest) ? uploadPaths(a.paths || [], a.dest) : importPaths(a.paths || [], checked(a.dest)); },
+  async importPaths(a){ if (isShared(a.dest)) return importShared(a.paths || [], a.dest); return isCalc(a.dest) ? uploadPaths(a.paths || [], a.dest) : importPaths(a.paths || [], checked(a.dest)); },
 
   async importData(a){
+    if (isShared(a.dest)) return shareUpload(sharedRoot(a.dest).id, validName(a.name), Buffer.from(String(a.data || ''), 'base64'));
     if (isCalc(a.dest)) return calc.call('write', { dest: a.dest, name: validName(a.name), data: String(a.data || '') });
     const t = unique(checked(a.dest), validName(a.name));
     await fsp.writeFile(t, Buffer.from(String(a.data || ''), 'base64'));
@@ -307,14 +444,15 @@ const handlers = {
 
   async exportPanel(a){
     if (!Array.isArray(a.paths) || !a.paths.length) throw new UserError('Keine Objekte ausgewählt.');
-    const calcSrcs = a.paths.filter(isCalc);
-    const srcs = a.paths.filter(p => !isCalc(p)).map(checked);
-    const total = srcs.length + calcSrcs.length;
+    const calcSrcs = a.paths.filter(isCalc), sharedSrcs = a.paths.filter(isShared);
+    const srcs = a.paths.filter(p => !isCalc(p) && !isShared(p)).map(checked);
+    const total = srcs.length + calcSrcs.length + sharedSrcs.length;
     const r = await dialog.showOpenDialog(win, { title: `Zielordner für ${total} Objekt(e) wählen`, buttonLabel: 'Exportieren',
       properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
     for (const s of srcs) await copyAny(s, unique(r.filePaths[0], path.basename(s)));
     if (calcSrcs.length) await calc.call('download', { paths: calcSrcs, dir: r.filePaths[0] });
+    for (const p of sharedSrcs) { const f = await bytesOf(p); await fsp.writeFile(unique(r.filePaths[0], validName(f.name)), f.data); }
     return ui(r.filePaths[0]);
   }
 };
@@ -328,6 +466,7 @@ const docName = p => p.slice(p.lastIndexOf('/') + 1);
 const BACKUPS_KEEP = 40;
 
 async function readDoc(p){
+  if (isShared(p)) return (await bytesOf(p)).data;
   if (isCalc(p)) return Buffer.from((await calc.call('read', { path: p })).data);
   return fsp.readFile(checked(p));
 }
@@ -395,6 +534,14 @@ Object.assign(handlers, {
     try { saved = await tnsJob('save', { data: doc.data, plan: a.plan }); out = Buffer.from(saved.data.buffer, saved.data.byteOffset, saved.data.byteLength); }
     catch (e) { throw new UserError('Speichern nicht möglich: ' + e.message); }
     const copy = !!a.asCopy, stem = docName(doc.path).replace(/\.tns$/i, '');
+    // Geteilte Datei: nie überschreiben, sondern als neue Datei in denselben geteilten Ordner hochladen
+    if (isShared(doc.path)) {
+      const target = await shareUpload(sharedRoot(doc.path).id, `${stem} (bearbeitet).tns`, out);
+      docs.delete(a.token);
+      const token = crypto.randomUUID();
+      docs.set(token, { path: target, data: out });
+      return { ...await docView(token, target, out, saved), backup: null };
+    }
     if (!copy && !isCalc(doc.path) && !(await fsp.readFile(checked(doc.path))).equals(doc.data))
       throw new UserError(`„${docName(doc.path)}“ wurde inzwischen geändert. Öffne die Datei neu im Seitensortierer.`);
     const backupName = copy ? null : await backup(doc.path, doc.data);
@@ -443,8 +590,10 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
 });
 
 /* ---------- Updates ----------
-   Gesucht wird beim Start (abschaltbar) und über „Hilfe → Nach Updates suchen“. Geladen und installiert wird nur,
-   wenn der Benutzer zustimmt; vor dem Neustart fragt die App noch einmal. */
+   Automatisch (Standard): beim Start und danach alle 4 Stunden nach einer neuen Version auf GitHub suchen, sie ohne
+   Rückfrage laden, mit der SHA-256-Prüfsumme prüfen und beim nächsten Beenden installieren. Unten rechts steht
+   dann „Update … wird beim Beenden installiert“; ein Klick darauf startet sofort neu.
+   „Hilfe → Nach Updates suchen“ fragt wie bisher nach. Abschalten lässt sich das im Dialog dort. */
 const UPD = { busy: false, pending: null, relaunch: false };
 const updateDir = () => path.join(app.getPath('userData'), 'Update');
 const mb = n => Math.round(n / 1048576) + ' MB';
@@ -456,12 +605,13 @@ function updateStatus(s){
 }
 async function ask(opts){
   if (!win || win.isDestroyed()) return { response: opts.cancelId ?? 0, checkboxChecked: false };
-  return dialog.showMessageBox(win, { type: 'info', title: 'Software-Update', noLink: true, ...opts });
+  return dialog.showMessageBox(front(), { type: 'info', title: 'Software-Update', noLink: true, ...opts });
 }
-const autoCheck = () => loadSettings().updateCheck !== false;
+const autoUpdate = () => loadSettings().autoUpdate !== false;
+const UPDATE_EVERY = 4 * 3600000;
 
 async function lookForUpdate(manual){
-  if (UPD.pending) return askRestart();
+  if (UPD.pending) return manual ? askRestart() : undefined;
   if (UPD.busy) { if (manual) updateStatus({ state: 'note', text: 'Das Update wird bereits geladen …' }); return; }
   UPD.busy = true;
   try {
@@ -472,32 +622,35 @@ async function lookForUpdate(manual){
       if (manual) throw new UserError('Die Suche nach Updates ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.');
       return;
     }
-    const checkbox = { checkboxLabel: 'Beim Start automatisch nach Updates suchen', checkboxChecked: autoCheck() };
+    const checkbox = { checkboxLabel: 'Updates automatisch laden und installieren', checkboxChecked: autoUpdate() };
     if (!update) {
       if (!manual) return;
       const r = await ask({ message: 'Die App ist auf dem neuesten Stand.', detail: `Installierte Version ${installed}`, buttons: ['OK'], ...checkbox });
-      saveSettings({ updateCheck: r.checkboxChecked });
+      saveSettings({ autoUpdate: r.checkboxChecked });
       return;
     }
-    // Beim automatischen Suchen dieselbe Version höchstens alle drei Tage anbieten
-    const later = loadSettings().updateLater;
-    if (!manual && later && later.version === update.version && Date.now() - later.at < 3 * 86400000) return;
-
     const target = update.asset && updater.installTarget({ exePath: app.getPath('exe'), isPackaged: app.isPackaged });
-    const notes = update.notes ? `\n\n${update.notes}` : '';
-    const how = target
-      ? `\n\nDas Update (${mb(update.asset.size)}) wird geladen und geprüft. Danach kannst du wählen, ob die App gleich neu startet.`
-      : `\n\n${app.isPackaged ? 'Die App kann sich hier nicht selbst aktualisieren (z. B. weil sie nicht im Ordner „Programme“ liegt).' : 'Diese Version kann sich nicht selbst aktualisieren.'} Der Installer öffnet sich im Browser.`;
-    const r = await ask({
-      message: `Version ${update.version} ist verfügbar.`,
-      detail: `Installiert ist Version ${installed}.${notes}${how}`,
-      buttons: ['Später', target ? 'Jetzt aktualisieren' : (update.download ? 'Installer herunterladen' : 'Release öffnen')],
-      // Beim automatischen Suchen ist „Später“ vorgewählt: ein versehentliches Return lädt nichts
-      defaultId: manual ? 1 : 0, cancelId: 0, ...checkbox
-    });
-    saveSettings({ updateCheck: r.checkboxChecked, updateLater: r.response === 0 ? { version: update.version, at: Date.now() } : null });
-    if (r.response !== 1) return;
-    if (!target) return shell.openExternal(update.url);
+    // Automatisch und die App kann sich selbst ersetzen: ohne Rückfrage laden, beim Beenden installieren
+    const silent = !manual && !!target;
+    // Kann sie das nicht (z. B. nicht im Ordner „Programme“), dieselbe Version höchstens alle drei Tage anbieten
+    const later = loadSettings().updateLater;
+    if (!manual && !target && later && later.version === update.version && Date.now() - later.at < 3 * 86400000) return;
+    if (!silent) {
+      const notes = update.notes ? `\n\n${update.notes}` : '';
+      const how = target
+        ? `\n\nDas Update (${mb(update.asset.size)}) wird geladen und geprüft. Danach kannst du wählen, ob die App gleich neu startet.`
+        : `\n\n${app.isPackaged ? 'Die App kann sich hier nicht selbst aktualisieren (z. B. weil sie nicht im Ordner „Programme“ liegt).' : 'Diese Version kann sich nicht selbst aktualisieren.'} Der Installer öffnet sich im Browser.`;
+      const r = await ask({
+        message: `Version ${update.version} ist verfügbar.`,
+        detail: `Installiert ist Version ${installed}.${notes}${how}`,
+        buttons: ['Später', target ? 'Jetzt aktualisieren' : (update.download ? 'Installer herunterladen' : 'Release öffnen')],
+        // Beim automatischen Suchen ist „Später“ vorgewählt: ein versehentliches Return lädt nichts
+        defaultId: manual ? 1 : 0, cancelId: 0, ...checkbox
+      });
+      saveSettings({ autoUpdate: r.checkboxChecked, updateLater: r.response === 0 ? { version: update.version, at: Date.now() } : null });
+      if (r.response !== 1) return;
+      if (!target) return shell.openExternal(update.url);
+    }
 
     const total = update.asset.size;
     updateStatus({ state: 'download', version: update.version, done: 0, total });
@@ -511,12 +664,13 @@ async function lookForUpdate(manual){
     } catch (e) {
       updateStatus(null);
       await fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
+      if (silent) { console.error('[update]', e.message); return; }   // beim nächsten Suchen wieder versuchen
       const r2 = await ask({ type: 'error', message: 'Das Update konnte nicht installiert werden.', detail: e.message, buttons: ['OK', 'Installer im Browser öffnen'], cancelId: 0 });
       if (r2.response === 1) await shell.openExternal(update.url);
       return;
     }
     updateStatus({ state: 'ready', version: update.version });
-    await askRestart();
+    if (!silent) await askRestart();
   } finally { UPD.busy = false; }
 }
 
@@ -553,7 +707,7 @@ const savedTheme = () => { const t = process.env.NSPIRE_SELFTEST_THEME || loadSe
 function buildMenu(){
   if (!IS_MAC) { Menu.setApplicationMenu(null); return; }   // Windows: Menüleiste ist Teil der Oberfläche
   // Befehle führt die Oberfläche aus; hier stehen nur Name und Kürzel
-  const send = (id, e) => { if (win && !win.isDestroyed()) win.webContents.send('menu', { id, key: !!(e && e.triggeredByAccelerator) }); };
+  const send = (id, e) => { const w = front(); if (alive(w)) w.webContents.send('menu', { id, key: !!(e && e.triggeredByAccelerator) }); };
   const cmd = (id, label, accelerator, extra) => ({ id, label, accelerator, click: (_i, _w, e) => send(id, e), ...extra });
   const radio = (id, label, checked) => cmd(id, label, undefined, { type: 'radio', checked });
   const sep = { type: 'separator' };
@@ -584,6 +738,8 @@ function buildMenu(){
     { label: 'Rechner', submenu: [
       cmd('control', 'Rechner steuern', 'Cmd+T'), cmd('calcOpen', 'Rechner öffnen'), cmd('calcInfo', 'Rechner-Informationen …'), sep,
       cmd('calcReconnect', 'Erneut verbinden') ] },
+    { label: 'Geteilt', submenu: [ cmd('sharedNew', 'Neuer geteilter Ordner …'), cmd('sharedJoin', 'Mit Code beitreten …'), { type: 'separator' },
+      cmd('sharedCode', 'Code anzeigen …'), cmd('sharedLeave', 'Geteilten Ordner verlassen …') ] },
     { label: 'Fenster', role: 'window', submenu: [
       { role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { role: 'togglefullscreen', label: 'Vollbild' }, sep,
       { role: 'close', label: 'Schließen' } ] },
@@ -599,6 +755,33 @@ function menuState({ off, sort }){
   const s = typeof sort === 'string' && menu.getMenuItemById(sort);
   if (s) s.checked = true;
   return true;
+}
+
+function openFloat(){
+  if (alive(floatWin)) { floatWin.show(); floatWin.focus(); return; }
+  const saved = loadSettings().floatBounds;
+  const wa = screen.getDisplayMatching(saved || win.getBounds()).workArea;
+  // Standard: fast so hoch wie der Bildschirm, mittig; sonst die letzte Größe und Lage
+  const h = saved ? saved.height : Math.round(wa.height * 0.96), w = saved ? saved.width : Math.round(h * 0.47);
+  const fits = saved && screen.getAllDisplays().some(d => { const r = d.workArea; return saved.x >= r.x - 40 && saved.y >= r.y - 40 && saved.x + 80 <= r.x + r.width && saved.y + 80 <= r.y + r.height; });
+  floatWin = new BrowserWindow({
+    width: w, height: h, x: fits ? saved.x : Math.round(wa.x + (wa.width - w) / 2), y: fits ? saved.y : Math.round(wa.y + (wa.height - h) / 2),
+    minWidth: 220, minHeight: 480, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: true,
+    fullscreenable: false, maximizable: false, title: 'Rechner – Nspire Datei-Manager', show: false,
+    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false }
+  });
+  const fw = floatWin;
+  fw.webContents.on('will-navigate', e => e.preventDefault());
+  fw.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  fw.once('ready-to-show', () => { fw.show(); fw.focus(); if (alive(win)) win.hide(); });
+  fw.on('close', () => { if (!SELFTEST_ROOT) saveSettings({ floatBounds: fw.getBounds() }); });
+  fw.on('closed', () => {
+    if (floatWin === fw) floatWin = null;
+    calc.call('release').catch(() => {});
+    if (alive(win)) { win.show(); win.focus(); win.webContents.send('menu', { id: 'refresh', key: false }); }
+  });
+  fw.loadFile(path.join(__dirname, '..', 'src', 'index.html'), { query: { float: '1' } });
 }
 
 function createWindow(){
@@ -626,6 +809,7 @@ function createWindow(){
       catch (e) { console.log('SELFTEST FAIL', e.message); }
       if (process.env.NSPIRE_SELFTEST_SHOT) {
         try { fs.writeFileSync(process.env.NSPIRE_SELFTEST_SHOT, (await win.webContents.capturePage()).toPNG()); } catch (e) { console.log('SHOT FAIL', e.message); }
+        if (alive(floatWin)) try { fs.writeFileSync(process.env.NSPIRE_SELFTEST_SHOT.replace(/\.png$/, '-schwebend.png'), (await floatWin.webContents.capturePage()).toPNG()); } catch (e) { console.log('SHOT FAIL', e.message); }
       }
       await calc.stop();
       app.exit(0);
@@ -635,7 +819,7 @@ function createWindow(){
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => { const w = front(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.setAboutPanelOptions({ applicationName: 'Nspire Datei-Manager', copyright: 'Dateiverwaltung für TI-Nspire-Dokumente' });
   app.whenReady().then(() => {
     nativeTheme.themeSource = savedTheme();
@@ -644,7 +828,9 @@ else {
     // Reste eines installierten Updates entfernen, dann (falls gewünscht) nach einer neuen Version suchen
     if (!SELFTEST_ROOT && app.isPackaged) {
       fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
-      if (autoCheck()) setTimeout(() => lookForUpdate(false).catch(() => {}), 6000);
+      const auto = () => { if (autoUpdate()) lookForUpdate(false).catch(() => {}); };
+      setTimeout(auto, 6000);
+      setInterval(auto, UPDATE_EVERY);
     }
   });
   // Ein bereitliegendes Update wird erst installiert, wenn das Beenden wirklich passiert
