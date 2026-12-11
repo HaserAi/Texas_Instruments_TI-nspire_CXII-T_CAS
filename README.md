@@ -63,6 +63,10 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 
 Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T):
 
+<img src="docs/bilder/rechner-steuern.png" alt="Rechner steuern: Bildschirm und Tasten im Gehäuse des CX II-T CAS" width="560">
+
+
+- Bildschirm und Tasten sitzen in einem **Gehäuse wie beim CX II-T CAS**, das sich der Fenstergröße anpasst.
 - **Live-Bildschirm** des Rechners, in der Anzeige immer geglättet vergrößert.
   „Bild kopieren“ und „Bild speichern“ liefern 1280 × 960 Pixel. Der Rechner selbst zeigt unverändert 320 × 240.
 - **Aufnehmen:** Video des Bildschirms (MP4, 1280 × 960, ohne Ton); beim Stoppen wählst du, wohin es gespeichert wird.
@@ -74,7 +78,7 @@ Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. S
   Tastenfeld für den nächsten Tastendruck auf die Zweitfunktionen um (z. B. von x² auf √).
 - **Tippen mit der Computertastatur:** auf den Bildschirm klicken. Enter, Escape, Tab, Pfeile und Löschtaste
   entsprechen den Tasten des Rechners; ⌘C/⌘X/⌘Z (Windows: Strg) wirken wie ctrl auf dem Rechner.
-- **Formel schreiben:** Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und
+- **Formel schreiben** (Knopf oben, öffnet eine Leiste neben dem Rechner): Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und
   Vorzeichen richtig gesetzt (z. B. `x=(-b+√(b^2-4ac))/(2a)`), im Modus *Text* wird genau so getippt (für Notes).
   Häufige Formeln lassen sich mit „Merken“ speichern.
 

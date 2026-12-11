@@ -65,7 +65,7 @@ const KEYPAD = (() => {
     [{ label: 'π ▸', cls: 'pi', main: { pick: [['π', { t: 'π' }], ['i', 'IMAGINARY'], ['θ', { t: 'θ' }], ['∞', { t: '∞' }], ['°', { t: '°' }]] } }, ...[...'hijklmn'].map(letter),
      { label: '⚑', main: 'FLAG', ctrl: 'CTRL_FLAG' }],
     [{ label: ',', main: { t: ',' } }, ...[...'opqrstu'].map(letter), { label: '↵', main: 'NEW_LINE' }],
-    [null, letter('v'), letter('w'), { ...letter('x'), dark: true }, { ...letter('y'), dark: true }, { ...letter('z'), dark: true },
+    [null, letter('v'), letter('w'), letter('x'), letter('y'), letter('z'),
      { label: '⎵', main: { t: ' ' }, ctrl: 'CTRL_SPACE', ctrlLabel: '_', title: 'Leerzeichen · ctrl: Unterstrich', span: 2 }]
   ];
 

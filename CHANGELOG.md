@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.6.1 – 11. Dezember 2026
+
+### Rechner steuern
+- Bildschirm und Tasten sitzen in einem Gehäuse wie beim TI-Nspire CX II-T CAS (schwarz mit roten Seiten,
+  graue Zifferntasten, dunkles Touchpad). Es passt sich der Fenstergröße an.
+- „Formel schreiben“ ist ein Knopf oben und öffnet eine Leiste neben dem Rechner.
+- Die π-Taste war höher als die anderen Tasten; alle Tasten einer Reihe sind jetzt gleich groß.
+
 ## 1.6.0 – 9. Dezember 2026
 
 ### Neu: Einfügen und Bearbeiten

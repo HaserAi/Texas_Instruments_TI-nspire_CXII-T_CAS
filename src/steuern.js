@@ -249,12 +249,14 @@ const CTL = (() => {
   $('#screenbox').addEventListener('mousedown', e => { e.preventDefault(); focusKbd(); });
 
   $('#mathbox').addEventListener('click', () => { press(['CTRL_M']); focusKbd(); });
-  for (const t of document.querySelectorAll('#tabs button')) t.addEventListener('click', () => {
+  // „Formel schreiben“ als Leiste neben dem Rechner; die Tasten bleiben immer am Gehäuse
+  function showFormula(on){
     closePick();
-    for (const o of document.querySelectorAll('#tabs button')) o.classList.toggle('on', o === t);
-    $('#padwrap').hidden = t.dataset.tab !== 'pad'; $('#fbox').hidden = t.dataset.tab !== 'formula';
-    if (t.dataset.tab === 'pad') focusKbd(); else area.focus();
-  });
+    $('#tools').hidden = !on; $('#ftoggle').classList.toggle('on', on);
+    if (on) area.focus(); else focusKbd();
+  }
+  $('#ftoggle').addEventListener('click', () => showFormula($('#tools').hidden));
+  $('#fclose').addEventListener('click', () => showFormula(false));
 
   /* ---------- Formel schreiben ---------- */
   const opts = () => ({ mode: $('#fmode').value, enterAtEnd: $('#fenter').checked });

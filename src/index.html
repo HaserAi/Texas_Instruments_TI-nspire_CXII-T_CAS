@@ -229,39 +229,47 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
 #ctltitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media (max-width:1060px){#ctltitle{display:none}#screenpane .phdr .btn{padding:5px 9px}}
 @media (max-width:900px){#screenpane .phdr{gap:5px;padding-right:8px}#screenpane .phdr .wide{display:none}#screenpane .phdr .verb::first-letter{text-transform:uppercase}#screenpane .phdr .verb{display:inline-block}}
-#screenarea{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;padding:12px;container-type:size;
+#screenarea{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:10px 12px 8px;container-type:size;
   background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%)}
-#screenbox{cursor:pointer;touch-action:none;position:relative;width:min(100cqw - 36px,(100cqh - 76px) * 4 / 3);aspect-ratio:4/3;background:#000;
-  border:9px solid #101114;border-radius:18px;box-sizing:content-box;box-shadow:0 0 0 .5px var(--rim),var(--shadow2);transition:box-shadow .15s}
-#screenbox.focus{box-shadow:0 0 0 3px var(--accent),var(--shadow2)}
-#screen{display:block;width:100%;height:100%;border-radius:9px}
+/* Gehäuse wie der TI-Nspire CX II-T CAS: schwarz mit roten Seiten, oben der Bildschirm, darunter die Tasten.
+   Alles in em; die Schriftgröße passt das ganze Gehäuse in den freien Platz (34 × 80 em). */
+#device{flex:none;width:34em;font-size:max(6px,min((100cqw - 4px) / 34,(100cqh - 30px) / 80));display:flex;flex-direction:column;align-items:stretch;
+  padding:1.1em 1.9em 1.6em;border-radius:2.6em 2.6em 3.4em 3.4em;
+  background:linear-gradient(90deg,#b3121d,#e0242f .55em,#9c0f18 1.15em,#141518 1.2em,#1b1c20 50%,#141518 calc(100% - 1.2em),#9c0f18 calc(100% - 1.15em),#e0242f calc(100% - .55em),#b3121d);
+  box-shadow:0 0 0 .5px var(--rim),inset 0 1px 0 rgba(255,255,255,.12),var(--shadow2)}
+#devname{display:flex;align-items:baseline;justify-content:space-between;height:2.3em;padding:0 .3em;color:#f1f1f3;font:500 1.15em/2 -apple-system,"Segoe UI",sans-serif;letter-spacing:.02em}
+#devname i{font-family:Georgia,'Times New Roman',serif;font-size:1.15em;letter-spacing:0}
+#devname b{font-weight:800;font-size:1.05em}
+#screenbox{cursor:pointer;touch-action:none;position:relative;width:100%;aspect-ratio:4/3;background:#000;
+  border:.75em solid #050506;border-radius:.9em;box-sizing:border-box;box-shadow:0 0 0 1px #2c2d33;transition:box-shadow .15s}
+#screenbox.focus{box-shadow:0 0 0 .3em var(--accent)}
+#screen{display:block;width:100%;height:100%;border-radius:.2em}
 #screenbox.stale #screen{opacity:.25}
 #screenmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;font-size:13px}
 #screenmsg[hidden]{display:none}
 #kbd{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}
 .hint{color:var(--muted);text-align:center;font-size:12px}
-#screenbox:not(.focus) ~ .hint .on,#screenbox.focus ~ .hint .off{display:none}
+#screenarea:not(:has(#screenbox.focus)) .hint .on,#screenarea:has(#screenbox.focus) .hint .off{display:none}
 .ripple{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #ffb300;border-radius:50%;pointer-events:none;animation:ripple .45s ease-out forwards}
 @keyframes ripple{from{transform:scale(.3);opacity:1}to{transform:scale(1.3);opacity:0}}
 #rec.on{background:#e0383e;color:#fff;font-variant-numeric:tabular-nums}
-#tools{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--side)}
+#tools{width:340px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--side)}
+#tools[hidden]{display:none}
+#ftoggle.on{background:var(--accent);color:var(--on-accent)}
+#tabs span:first-child{padding-left:6px}
 /* Umschalter wie ein Segment-Regler */
-#tabs{justify-content:center}
-#tabs .seg{display:flex;padding:3px;border-radius:999px;background:var(--fill);-webkit-app-region:no-drag}
-#tabs button{height:26px;padding:0 16px;border:0;border-radius:999px;background:none;font-size:12.5px;font-weight:500}
-#tabs button.on{background:var(--seg);font-weight:600;box-shadow:inset 0 1px 0 var(--rim),0 1px 4px rgba(0,0,0,.18)}
 
 /* Tastenfeld wie auf dem Rechner; alles in em, damit es sich der Fenstergröße anpasst */
-#padwrap{flex:1;min-height:0;container-type:size;display:flex;justify-content:center;align-items:flex-start;padding:6px;overflow:auto}
-#padwrap[hidden],#fbox[hidden]{display:none}
-#pad{flex:none;box-shadow:0 0 0 .5px var(--rim),var(--shadow);width:30em;font-size:max(6.5px,min(100cqw / 30,100cqh / 51));background:#0c0d10;border-radius:1.6em;padding:1em 1.1em 1.3em}
-#pad button{font:inherit;font-weight:700;color:#14161a;background:#fff;border:1px solid #c9cdd4;border-radius:.55em;padding:0;white-space:nowrap;overflow:hidden;min-width:0;width:100%;cursor:pointer}
-#pad button:hover{background:#d9e8fb}
-#pad button:active{background:#9fc2ee;transform:translateY(1px)}
-#pad button.dark{background:#50545c;border-color:#c9cdd4;color:#fff}
-#pad button.dark:hover{background:#62708a}
+#pad{flex:none;margin-top:1.2em}
+#pad button{font:inherit;font-weight:700;color:#f4f4f6;background:linear-gradient(#2a2b30,#1a1b1f);border:1px solid #3d3f46;border-radius:.55em;padding:0;white-space:nowrap;overflow:hidden;min-width:0;width:100%;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .12em 0 #000}
+#pad button:hover{background:linear-gradient(#3a3c43,#26282d)}
+#pad button:active{background:#4a6f9e;transform:translateY(1px)}
+/* Zifferntasten hell wie am Rechner */
+#pad button.dark{background:linear-gradient(#e6e7ea,#c9cbd0);border-color:#9fa2a9;color:#111216}
+#pad button.dark:hover{background:linear-gradient(#f2f3f5,#d8dade)}
 #pad button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-#pad button.ctrlkey{background:#e0555c;border-color:#e0555c;color:#fff}
+#pad button.ctrlkey{background:linear-gradient(#e8333d,#c51f29);border-color:#e8333d;color:#fff}
 #pad button.ctrlkey.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 #pad button svg{width:1.7em;height:1.35em;vertical-align:middle}
 #pad .red{display:block;height:1.35em;line-height:1.35em;font-size:.82em;color:#ef6a70;text-align:center;white-space:nowrap;font-weight:600}
@@ -276,15 +284,16 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
 .kcol{display:flex;flex-direction:column;justify-content:space-between;gap:.2em}
 .kcol button{height:2.7em;font-size:1.05em}
 .touch{position:relative}
-.touch .face{position:absolute;left:2.7em;right:2.7em;top:1.4em;bottom:1.4em;background:#fff;border-radius:1.65em}
-#pad .face button{position:absolute;width:3.6em;height:3em;border:0;background:none}
-#pad .face button:hover{background:#d9e8fb}
+.touch .face{position:absolute;left:2.7em;right:2.7em;top:1.4em;bottom:1.4em;background:radial-gradient(circle at 50% 50%,#26272c,#141518 75%);
+  border:.22em solid #8d9098;border-radius:1.65em;box-shadow:0 0 0 .1em #000,inset 0 .1em .3em rgba(0,0,0,.6)}
+#pad .face button{position:absolute;width:3.6em;height:3em;border:0;background:none;box-shadow:none;color:#e6e7ea}
+#pad .face button:hover{background:rgba(255,255,255,.12)}
 #pad .face button:not(.t-click) .key-main{font-size:.72em}
 #pad .face .t-up{top:.1em;left:calc(50% - 1.8em)}
 #pad .face .t-down{bottom:.1em;left:calc(50% - 1.8em)}
 #pad .face .t-left{left:.1em;top:calc(50% - 1.5em)}
 #pad .face .t-right{right:.1em;top:calc(50% - 1.5em)}
-#pad .face .t-click{left:calc(50% - 2.1em);top:calc(50% - 2.1em);width:4.2em;height:4.2em;border:2px solid #14161a;border-radius:1em;font-size:1em}
+#pad .face .t-click{left:calc(50% - 2.1em);top:calc(50% - 2.1em);width:4.2em;height:4.2em;border:.15em solid #8d9098;border-radius:1em;font-size:1em;background:#111215}
 .tred{position:absolute;width:2.4em}
 .tred.r-up{top:0;left:calc(50% - 1.2em)}
 .tred.r-down{bottom:0;left:calc(50% - 1.2em)}
@@ -293,11 +302,11 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
 #pad .face .t-click .red{height:1.4em;line-height:1.4em;color:#d9474e}
 .kmid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:.55em;row-gap:.2em;margin-top:.7em;align-items:end}
 .kmid button{height:2.7em;font-size:1.1em}
-.kmid button.dark{font-size:1.35em}
+.kmid button.dark .key-main{font-size:1.22em}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px}
 #pad .pair .kw:first-child button{border-radius:.55em 0 0 .55em}
 #pad .pair .kw:last-child button{border-radius:0 .55em .55em 0}
-#pad button.pi{font-family:'Times New Roman',serif;font-size:1.25em}
+#pad button.pi .key-main{font-family:'Times New Roman',serif;font-size:1.2em;line-height:1}
 #pad .delete-label{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
 #pad .delete-label svg{width:1.2em;height:.45em}
 .kabc{display:grid;grid-template-columns:repeat(9,1fr);column-gap:.55em;row-gap:.5em;margin-top:1.1em}
@@ -535,17 +544,20 @@ body.plain :is(#side,#tools){background:var(--win)}
   <div class="pane" id="screenpane">
     <div class="phdr dragbar">
       <button class="btn" id="ctlback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button> <span id="ctltitle">Rechner steuern</span> <span class="grow"></span>
-      <button class="btn" id="rec">● Aufnehmen</button><button class="btn" id="shotcopy" title="Bild kopieren"><span class="wide">Bild </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bild speichern"><span class="wide">Bild </span><span class="verb">speichern …</span></button>
+      <button class="btn" id="ftoggle" title="Text oder Rechnung am Computer schreiben und an den Rechner senden">Formel<span class="wide"> schreiben</span></button><button class="btn" id="rec">● Aufnehmen</button><button class="btn" id="shotcopy" title="Bild kopieren"><span class="wide">Bild </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bild speichern"><span class="wide">Bild </span><span class="verb">speichern …</span></button>
     </div>
     <div id="screenarea">
-      <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
+      <div id="device">
+        <div id="devname"><span>TI-<i>nspire</i> CX II-T</span><b>CAS</b></div>
+        <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
+        <div id="pad" role="group" aria-label="Tastenfeld des TI-Nspire CX II-T CAS"></div>
+      </div>
       <div class="hint"><span class="on">Tastatur und Maus gehen an den Rechner: klicken, ziehen oder scrollen, Rechtsklick = Kontextmenü.</span><span class="off">Auf den Bildschirm klicken, um auf dem Rechner zu tippen.</span></div>
     </div>
   </div>
-  <div class="pane" id="tools">
-    <div class="phdr dragbar" id="tabs"><div class="seg"><button class="on" data-tab="pad">Tasten</button><button data-tab="formula">Formel schreiben</button></div></div>
-    <div id="padwrap"><div id="pad" role="group" aria-label="Tastenfeld des TI-Nspire CX II-T CAS"></div></div>
-    <div id="fbox" hidden>
+  <div class="pane" id="tools" hidden>
+    <div class="phdr dragbar" id="tabs"><span>Formel schreiben</span><span class="grow"></span><button class="btn" id="fclose" title="Schließen">✕</button></div>
+    <div id="fbox">
       <textarea id="formula" spellcheck="false" placeholder="z. B.  x=(-b+√(b^2-4ac))/(2a)"></textarea>
       <div class="frow">
         <select id="fmode" title="Rechnung: Potenzen und Vorzeichen werden richtig gesetzt. Text: genau so tippen."><option value="math">Rechnung</option><option value="text">Text</option></select>
