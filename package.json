@@ -1,8 +1,8 @@
 {
   "name": "nspire-datei-manager",
-  "productName": "Nspire Datei-Manager",
-  "version": "1.7.0",
-  "description": "Datei-Manager für den TI-Nspire CX II: Dateien auf dem Computer und direkt auf dem Rechner verwalten",
+  "productName": "Cal-Nspire",
+  "version": "1.8.0",
+  "description": "Cal-Nspire: Dateien und Bildschirm des TI-Nspire CX II am Computer (macOS, Windows)",
   "main": "electron/main.js",
   "author": "HaserAi",
   "license": "GPL-3.0-or-later",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test:geteilt": "node tools/geteilt-server-test.js",
-    "test": "node --test tools/usbstatus-test.js tools/updates-test.js tools/seiten-test.js tools/bausteine-test.js && node tools/selftest.js",
+    "test": "node --test tools/usbstatus-test.js tools/updates-test.js tools/umzug-test.js tools/seiten-test.js tools/bausteine-test.js && node tools/selftest.js",
     "perf": "node tools/perf.js",
     "test:calc": "node tools/calctest.js",
     "test:usb": "node tools/usbtest.js",
@@ -24,8 +24,8 @@
   },
   "build": {
     "appId": "io.github.haserai.nspire-datei-manager",
-    "productName": "Nspire Datei-Manager",
-    "artifactName": "Nspire-Datei-Manager-${version}-${os}-${arch}.${ext}",
+    "productName": "Cal-Nspire",
+    "artifactName": "Cal-Nspire-${version}-${os}-${arch}.${ext}",
     "files": [
       "electron/**",
       "src/**",
@@ -37,7 +37,7 @@
       "output": "dist",
       "buildResources": "assets"
     },
-    "icon": "assets/icon.png",
+    "icon": "assets/icon/icon.icns",
     "mac": {
       "category": "public.app-category.education",
       "target": [
@@ -50,10 +50,11 @@
         }
       ],
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "icon": "assets/icon/icon.icns"
     },
     "dmg": {
-      "title": "Nspire Datei-Manager"
+      "title": "Cal-Nspire"
     },
     "win": {
       "target": [
@@ -63,7 +64,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "assets/icon/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -71,7 +73,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Nspire Datei-Manager",
+      "shortcutName": "Cal-Nspire",
       "language": "1031"
     },
     "asarUnpack": [

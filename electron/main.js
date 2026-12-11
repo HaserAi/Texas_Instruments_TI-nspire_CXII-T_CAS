@@ -1,4 +1,4 @@
-// Nspire Datei-Manager – Desktop-App für macOS und Windows (Electron).
+// Cal-Nspire (bis 1.7: „Nspire Datei-Manager“) – Desktop-App für macOS und Windows (Electron).
 // Die Oberfläche (src/index.html) ruft über window.nspire.call() die Befehle unten auf.
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, ClipboardItem, nativeImage, nativeTheme, net, screen } = require('electron');
@@ -9,11 +9,14 @@ const os = require('os');
 const { CalcHost, HostError } = require('./host');
 const { textToStrokes } = require('./keys');
 const crypto = require('crypto');
-const { findUpdate } = require('./updates');
+const { findUpdate, RELEASES } = require('./updates');
 const updater = require('./updater');
 const geteilt = require('./geteilt');
+const umzug = require('./umzug');
 
 const IS_MAC = process.platform === 'darwin';
+const APP_NAME = 'Cal-Nspire';
+const OLD_NAME = 'Nspire Datei-Manager';          // Name bis Version 1.7
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
 let floatWin = null;                                   // „Rechner steuern“: eigenes, rahmenloses Fenster in Rechnerform
@@ -34,6 +37,15 @@ function saveSettings(patch){
 const SELFTEST_ROOT = process.env.NSPIRE_SELFTEST_ROOT || null;
 // Selbsttest mit eigenem Profil, damit er neben der geöffneten App laufen kann
 if (SELFTEST_ROOT) app.setPath('userData', path.join(SELFTEST_ROOT, '..', path.basename(SELFTEST_ROOT) + '-profil'));
+else migrateUserData();
+
+// Ab 1.8 heisst die App „Cal-Nspire“: Einstellungen aus dem alten Ordner übernehmen (electron/umzug.js)
+function migrateUserData(){
+  try {
+    const now = app.getPath('userData');
+    if (umzug.migrateUserData(now, path.join(path.dirname(now), OLD_NAME))) console.log('[umzug] Einstellungen übernommen');
+  } catch (e) { console.error('[umzug]', e.message); }
+}
 function rootDir(){
   if (SELFTEST_ROOT) return path.resolve(SELFTEST_ROOT);
   const saved = loadSettings().root;
@@ -220,6 +232,17 @@ const handlers = {
   async menuState(a){ return menuState(a); },
   async checkUpdates(){ return lookForUpdate(true); },
   async appVersion(){ return app.getVersion(); },
+  // Einstellungsfenster: Werte für den Bereich „Updates“; Erscheinungsbild und Arbeitsordner haben eigene Befehle
+  async settings(){
+    return { version: app.getVersion(), autoUpdate: autoUpdate(), lastUpdateCheck: loadSettings().lastUpdateCheck || null,
+      update: UPD.status, busy: UPD.busy, packaged: app.isPackaged,
+      selfUpdate: !!updater.installTarget({ exePath: app.getPath('exe'), isPackaged: app.isPackaged }) };
+  },
+  async setSettings(a){
+    if (typeof a.autoUpdate === 'boolean') saveSettings({ autoUpdate: a.autoUpdate });
+    return handlers.settings();
+  },
+  async openReleases(){ await shell.openExternal(RELEASES); return true; },
   // Nur im Selbsttest: USB-Hintergrundprozess abschießen, um den Neustart zu prüfen
   ...(SELFTEST_ROOT ? {
     async debugKillHost(){ calc.kill(); return true; },
@@ -412,7 +435,7 @@ const handlers = {
     if (isCalc(a.path) || isShared(a.path)) {
       // Kopie in einen temporären Ordner laden und dort öffnen
       const file = await bytesOf(a.path);
-      const dir = path.join(os.tmpdir(), 'Nspire-Datei-Manager', String(Date.now()));
+      const dir = path.join(os.tmpdir(), 'Cal-Nspire', String(Date.now()));
       await fsp.mkdir(dir, { recursive: true });
       const t = path.join(dir, file.name);
       await fsp.writeFile(t, file.data);
@@ -594,10 +617,11 @@ ipcMain.handle('bridge', async (_e, cmd, args) => {
    Rückfrage laden, mit der SHA-256-Prüfsumme prüfen und beim nächsten Beenden installieren. Unten rechts steht
    dann „Update … wird beim Beenden installiert“; ein Klick darauf startet sofort neu.
    „Hilfe → Nach Updates suchen“ fragt wie bisher nach. Abschalten lässt sich das im Dialog dort. */
-const UPD = { busy: false, pending: null, relaunch: false };
+const UPD = { busy: false, pending: null, relaunch: false, status: null };
 const updateDir = () => path.join(app.getPath('userData'), 'Update');
 const mb = n => Math.round(n / 1048576) + ' MB';
 function updateStatus(s){
+  if (!s || s.state !== 'note') UPD.status = s;   // Zustand fürs Einstellungsfenster (Hinweise zählen nicht)
   if (win && !win.isDestroyed()) {
     win.webContents.send('update', s);
     win.setProgressBar(s && s.state === 'download' && s.total ? s.done / s.total : -1);
@@ -622,6 +646,7 @@ async function lookForUpdate(manual){
       if (manual) throw new UserError('Die Suche nach Updates ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.');
       return;
     }
+    saveSettings({ lastUpdateCheck: Date.now() });
     const checkbox = { checkboxLabel: 'Updates automatisch laden und installieren', checkboxChecked: autoUpdate() };
     if (!update) {
       if (!manual) return;
@@ -659,7 +684,9 @@ async function lookForUpdate(manual){
       const file = await updater.download(update.asset, updateDir(), (url, options) => net.fetch(url, options),
         done => updateStatus({ state: 'download', version: update.version, done, total }));
       UPD.pending = target.kind === 'mac'
-        ? { kind: 'mac', version: update.version, bundle: target.bundle, dir: updateDir(), staged: await updater.prepareMac(file, target.bundle, update.version) }
+        ? { kind: 'mac', version: update.version, bundle: target.bundle, dir: updateDir(), staged: await updater.prepareMac(file, target.bundle, update.version),
+            // die App heisst seit 1.8 „Cal-Nspire.app“; eine noch alt benannte wird beim Austausch umbenannt
+            target: path.join(path.dirname(target.bundle), `${APP_NAME}.app`) }
         : { kind: 'win', version: update.version, file };
     } catch (e) {
       updateStatus(null);
@@ -714,9 +741,10 @@ function buildMenu(){
   const theme = savedTheme();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: app.name, submenu: [
-      { role: 'about', label: 'Über Nspire Datei-Manager' }, sep,
-      { role: 'hide', label: 'Nspire Datei-Manager ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, sep,
-      { role: 'quit', label: 'Nspire Datei-Manager beenden' } ] },
+      { role: 'about', label: `Über ${APP_NAME}` }, sep,
+      cmd('settings', 'Einstellungen …', 'Cmd+,'), sep,
+      { role: 'hide', label: `${APP_NAME} ausblenden` }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, sep,
+      { role: 'quit', label: `${APP_NAME} beenden` } ] },
     { label: 'Ablage', submenu: [
       cmd('newFolder', 'Neuer Ordner', 'Shift+Cmd+N'), cmd('open', 'Öffnen'), cmd('sortPages', 'Dokument ansehen …', 'Cmd+P'), cmd('reveal', 'Im Finder zeigen'), sep,
       cmd('docSave', 'Sichern', 'Cmd+S'), cmd('docSaveCopy', 'Als Kopie sichern', 'Shift+Cmd+S'), cmd('docBackups', 'Sicherungen zeigen'), sep,
@@ -767,7 +795,7 @@ function openFloat(){
   floatWin = new BrowserWindow({
     width: w, height: h, x: fits ? saved.x : Math.round(wa.x + (wa.width - w) / 2), y: fits ? saved.y : Math.round(wa.y + (wa.height - h) / 2),
     minWidth: 220, minHeight: 480, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: true,
-    fullscreenable: false, maximizable: false, title: 'Rechner – Nspire Datei-Manager', show: false,
+    fullscreenable: false, maximizable: false, title: `Rechner – ${APP_NAME}`, show: false,
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false }
   });
@@ -788,7 +816,7 @@ function createWindow(){
   const b = loadSettings().bounds || {};
   win = new BrowserWindow({
     width: b.width || 1120, height: b.height || 720, x: b.x, y: b.y, minWidth: 780, minHeight: 460,
-    title: 'Nspire Datei-Manager', show: false,
+    title: APP_NAME, show: false,
     // macOS: Titelleiste in der Oberfläche und das durchscheinende Fenstermaterial des Systems
     ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 22, y: 22 }, ...(effectsOn() ? { vibrancy: 'sidebar' } : {}), visualEffectState: 'followWindow', backgroundColor: '#00000000' }
       : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#262628' : '#ececef' }),
@@ -820,7 +848,7 @@ function createWindow(){
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { const w = front(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
-  app.setAboutPanelOptions({ applicationName: 'Nspire Datei-Manager', copyright: 'Dateiverwaltung für TI-Nspire-Dokumente' });
+  app.setAboutPanelOptions({ applicationName: APP_NAME, copyright: 'Dateien und Bildschirm des TI-Nspire CX II am Computer. Nicht mit Texas Instruments verbunden.' });
   app.whenReady().then(() => {
     nativeTheme.themeSource = savedTheme();
     buildMenu(); createWindow();
