@@ -240,6 +240,7 @@ hochlädt, sehen alle, die denselben Code eingegeben haben, und können es auf i
 | **1.9** ✓ | KI-Leiste mit API-Schlüsseln (Claude, ChatGPT, Gemini) · Notes/Python aus KI-Antworten |
 | **1.10** ✓ | KI-Leiste: Streaming · Ordner KI-Dateien und KI-Ergebnisse · sauberere Knöpfe |
 | **1.11** ✓ | Tabellen bearbeiten · Bilder ersetzen · Hilfsmittel-Reiter (Vorlagen, Befehle, Symbole) |
+| **1.12** | KI fragen am Rechner: Aufgabe hineinkopieren, Bildschirm geht mit, die KI findet den Eingabefehler, kennt die Anleitungen, die App prüft die Eingabe, „Ausrechnen & prüfen“ vergleicht mit dem echten Ergebnis |
 | **später** | „Sign in with ChatGPT“, sobald OpenAI die App freischaltet · neue Bilder einfügen |
 
 ## Offene Entscheidungen

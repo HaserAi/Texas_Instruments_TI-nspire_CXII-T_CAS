@@ -67,7 +67,7 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 
 Knopf **Rechner steuern** (oder Menü *Rechner → Rechner steuern*, ⌘T bzw. Strg+T) öffnet den Rechner als eigenes,
 rahmenloses Fenster, das frei auf dem Bildschirm schwebt; die App ist so lange ausgeblendet. Die Leiste oben am
-Gehäuse: **‹ Zurück** zur App, ƒ(x) (Formel schreiben – das Fenster liegt dann dort, wo sonst die Tasten sind), ● Video, Foto kopieren, − / + für die Größe. Verschieben lässt
+Gehäuse: **‹ Zurück** zur App, ✦ KI (KI fragen, siehe unten), ƒ(x) (Formel schreiben – das Fenster liegt dann dort, wo sonst die Tasten sind), ● Video, Foto kopieren, − / + für die Größe. Verschieben lässt
 sich der Rechner an dieser Leiste.
 
 <img src="docs/bilder/rechner-steuern.png" alt="Rechner steuern: Bildschirm und Tasten im Gehäuse des CX II-T CAS" width="560">
@@ -88,6 +88,33 @@ sich der Rechner an dieser Leiste.
 - **Formel schreiben** (Knopf oben, öffnet eine Leiste neben dem Rechner): Text eingeben und mit ⌘↩ an den Rechner senden. Im Modus *Rechnung* werden Potenzen und
   Vorzeichen richtig gesetzt (z. B. `x=(-b+√(b^2-4ac))/(2a)`), im Modus *Text* wird genau so getippt (für Notes).
   Häufige Formeln lassen sich mit „Merken“ speichern. **Vorlagen ▾** fügt Bruch, Wurzel, Integral, `solve` und Symbole ein.
+
+### KI fragen: Fehler in der Eingabe finden
+
+**✦ KI** oben am Gehäuse (⌘K / Strg+K) macht das Fenster breiter und öffnet rechts neben dem Rechner eine KI-Leiste.
+Sie nutzt denselben Anbieter und Schlüssel wie die KI-Leiste der App.
+
+- Aufgabe in das Feld kopieren (ein Foto der Aufgabe geht mit ⌘V / Strg+V) und abschicken.
+- **Rechner-Bildschirm mitschicken** ist angehakt: Das aktuelle Bild des Rechners geht mit, die Vorschau zeigt es.
+  Bei langen Rechnungen am Rechner hochblättern, **+ Bild festhalten** drücken und weiterblättern (bis zu 3 zusätzliche Bilder).
+- Steht in „Formel schreiben“ etwas, kann der Text mitgeschickt werden.
+- Die Antwort hat immer dieselben Teile: *Das hast du eingegeben*, *Hier liegt der Fehler*, *So ist es richtig*,
+  *Ergebnis zur Kontrolle*. Darunter steht die richtige Eingabe mit **Ins Formelfeld** und **Auf dem Rechner tippen**
+  (ohne Enter – erst ansehen, dann am Rechner bestätigen). Getippt wird nur auf Klick.
+- **Ausrechnen & prüfen** tippt die richtige Eingabe mit Enter, wartet, bis der Rechner fertig ist, und schickt das
+  Bild vom Ergebnis an die KI. Sie vergleicht es mit ihrem *Ergebnis zur Kontrolle* – der Rechner hat das letzte Wort.
+
+Damit die Antworten stimmen:
+
+- Die KI bekommt eine Kurzanleitung zum TI-Nspire CX II-T CAS mit: Bedienung, Dokumenteinstellungen und Menüpfade
+  aus den Anleitungen der Schule, die Aufrufformen der wichtigen Befehle und die Fehlermeldungen des Rechners
+  (nach dem TI-Referenzhandbuch, in eigenen Worten). Sie soll keine Befehle oder Menüpfade erfinden.
+- Bevor die richtige Eingabe erscheint, prüft die App sie selbst: Lässt sie sich tippen? Sind alle Klammern zu?
+  Gibt es den Befehl auf dem TI-Nspire (über 330 Namen)? Stimmt die Anzahl Argumente? Komma statt Dezimalpunkt?
+  Fehlt ein Malzeichen wie in x(x+1)? Findet sie ein Problem, bittet sie die KI einmal automatisch um eine bessere
+  Eingabe. **✓ Von der App geprüft** steht dann unter der Eingabe; bleibt ein Problem, steht dort eine Warnung.
+- Ob das Ergebnis mathematisch stimmt, zeigt erst der Rechner – dafür gibt es **Ausrechnen & prüfen**.
+- Rückfragen gehen im selben Gespräch. Die Uhr oben zeigt frühere „KI fragen“-Gespräche.
 
 Gut zu wissen:
 
@@ -190,6 +217,8 @@ Gemini hat ein kostenloses Kontingent; Claude und ChatGPT rechnen pro Anfrage ü
 - Enthält die Antwort ein Dokument, zeigt eine Karte die Seiten. **In „…“ speichern** legt die .tns-Datei in
   den offenen Ordner, **Auf den Rechner** direkt auf den angeschlossenen Rechner.
 - Über die Uhr oben öffnest du frühere Gespräche; dort lässt sich der Verlauf auch löschen.
+- Fotos lassen sich auch mit ⌘V / Strg+V ins Eingabefeld einfügen.
+- Am Rechner gibt es eine eigene KI-Leiste, die Fehler in der Eingabe findet (siehe *Rechner steuern → KI fragen*).
 
 Im Arbeitsordner legt die App zwei Ordner an: **KI-Dateien** (hier legst du Material ab; die Leiste zeigt diese Dateien
 zum Anhängen mit einem Klick) und **KI-Ergebnisse** (hierhin speichert „In KI-Ergebnisse speichern“ die fertigen Dokumente).

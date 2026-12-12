@@ -21,6 +21,7 @@ const OLD_NAME = 'Nspire Datei-Manager';          // Name bis Version 1.7
 const SKIP = new Set(['desktop.ini', 'thumbs.db']);
 let win = null;
 let floatWin = null;                                   // „Rechner steuern“: eigenes, rahmenloses Fenster in Rechnerform
+let floatRatio = 0, floatExtra = 0, floatShift = 0;   // Seitenverhältnis des Gehäuses; Verbreiterung für „KI fragen“
 const alive = w => !!w && !w.isDestroyed();
 const front = () => alive(floatWin) ? floatWin : win;  // Fenster für Dialoge und Menübefehle
 const calc = new CalcHost((event, data) => { for (const w of [win, floatWin]) if (alive(w)) w.webContents.send(event === 'status' ? 'calc' : event, data); });
@@ -323,6 +324,15 @@ const handlers = {
     try { return await ki.modelle(a.anbieter); } catch (e) { throw new UserError(e.message); }
   },
   async kiAnhaengen(a){ return kiLesen(Array.isArray(a.paths) ? a.paths : []); },
+  // Bild direkt aus der Oberfläche: Rechner-Bildschirm oder mit ⌘V eingefügtes Foto (data:-URL)
+  async kiBild(a){
+    if (typeof a.url !== 'string' || a.url.length > 15 * 1024 * 1024) throw new UserError('Das Bild ist zu groß (höchstens etwa 10 MB).');
+    let bild;
+    try { bild = KI.bildAnhang(a.name, a.url); } catch (e) { throw new UserError(e.message); }
+    const id = crypto.randomUUID();
+    kiAnh.set(id, bild);
+    return { id, name: bild.name, art: bild.art, groesse: bild.groesse };
+  },
   async kiDateiWaehlen(){
     const o = await kiOrdner();
     const r = await dialog.showOpenDialog(front(), { title: 'Datei für die KI anhängen', buttonLabel: 'Anhängen', properties: ['openFile', 'multiSelections'],
@@ -330,7 +340,7 @@ const handlers = {
       filters: [{ name: 'PDF, Bilder, Word, Text, TI-Nspire', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'docx', 'txt', 'md', 'py', 'csv', 'tns'] }] });
     return r.canceled ? [] : kiLesen(r.filePaths);
   },
-  async kiSenden(a){
+  async kiSenden(a, sender){
     if (kiLaeuft) throw new UserError('Es läuft schon eine Anfrage.');
     const s = kiSettings(), anbieter = s.anbieter, model = s.modelle[anbieter] || KI.ANBIETER[anbieter].standard;
     if (!model) throw new UserError(`Für ${KI.ANBIETER[anbieter].name} ist noch kein Modell gewählt. Öffne die KI-Einstellungen (Zahnrad).`);
@@ -341,18 +351,22 @@ const handlers = {
     if (gesamt > 30 * 1024 * 1024) throw new UserError('Die Anhänge sind zusammen größer als 30 MB.');
     const v = kiVerlauf();
     let g = a.gespraech && v.find(x => x.id === a.gespraech);
-    if (!g) g = { id: crypto.randomUUID(), titel: (text || kiAnh.get(ids[0]).name).slice(0, 60), nachrichten: [] };
+    if (!g) g = { id: crypto.randomUUID(), titel: (text || kiAnh.get(ids[0]).name).slice(0, 60), nachrichten: [], modus: a.modus === 'fehler' ? 'fehler' : 'dokument' };
+    // Ein Gespräch behält seinen Modus: „fehler“ = KI am Rechner (Eingabefehler finden), sonst Dokumente bauen
+    const modus = g.modus === 'fehler' ? 'fehler' : 'dokument';
     const frage = { rolle: 'user', text, anhaenge: ids.map(id => ({ id, name: kiAnh.get(id).name })), zeit: Date.now() };
     // Verlauf für das Modell: Anhänge aus dem Speicher; nach einem Neustart sind sie weg
     const fuerModell = [...g.nachrichten, frage].map(m => {
-      if (m.rolle === 'assistant') return { rolle: 'assistant', text: m.text + (m.dokument ? `\n[Dokument „${m.dokument.name}“ erstellt]` : '') };
+      if (m.rolle === 'assistant') return { rolle: 'assistant', text: m.text + (m.dokument ? `\n[Dokument „${m.dokument.name}“ erstellt]` : '') + (m.korrektur ? `\n[Richtige Eingabe: ${m.korrektur}]` : '') };
       const da = (m.anhaenge || []).filter(x => kiAnh.has(x.id)), weg = (m.anhaenge || []).filter(x => !kiAnh.has(x.id));
       return { rolle: 'user', text: m.text + (weg.length ? `\n(Anhang nicht mehr verfügbar: ${weg.map(x => x.name).join(', ')})` : ''), anhaenge: da.map(x => kiAnh.get(x.id)) };
     });
     kiLaeuft = new AbortController();
     let r;
     // Zwischenstand an die Leiste schicken, höchstens etwa 20-mal pro Sekunde
-    const anfrage = String(a.anfrage || ''), senden = d => { if (alive(win)) win.webContents.send('ki', { anfrage, ...d }); };
+    // an das Fenster, das gefragt hat (Hauptfenster oder schwebender Rechner)
+    const ziel = sender && !sender.isDestroyed() ? sender : alive(win) ? win.webContents : null;
+    const anfrage = String(a.anfrage || ''), senden = d => { if (ziel && !ziel.isDestroyed()) ziel.send('ki', { anfrage, ...d }); };
     let zuletzt = 0, wartend = null, timer = null;
     const fortschrittMelden = d => {
       wartend = d;
@@ -360,17 +374,17 @@ const handlers = {
       if (jetzt - zuletzt >= 50) { zuletzt = jetzt; senden(wartend); wartend = null; }
       else if (!timer) timer = setTimeout(() => { timer = null; if (wartend) { zuletzt = Date.now(); senden(wartend); wartend = null; } }, 50);
     };
-    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal, fortschrittMelden }); }
+    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal, fortschrittMelden, modus }); }
     catch (e) { throw new UserError(e.message); }
     finally { kiLaeuft = null; clearTimeout(timer); }
-    const antwort = { rolle: 'assistant', text: r.antwort, dokument: r.dokument, anbieter: KI.ANBIETER[anbieter].name, model, zeit: Date.now() };
+    const antwort = { rolle: 'assistant', text: r.antwort, dokument: r.dokument, ...(r.korrektur ? { korrektur: r.korrektur } : {}), ...(r.warnung ? { warnung: r.warnung } : {}), ...(r.nachgebessert ? { nachgebessert: true } : {}), anbieter: KI.ANBIETER[anbieter].name, model, zeit: Date.now() };
     g.nachrichten.push(frage, antwort);
     g.zeit = Date.now();
     kiVerlaufSpeichern([g, ...v.filter(x => x.id !== g.id)]);
-    return { gespraech: g.id, titel: g.titel, frage: kiOhneInhalt(frage), antwort };
+    return { gespraech: g.id, titel: g.titel, modus, frage: kiOhneInhalt(frage), antwort };
   },
   async kiAbbrechen(){ if (kiLaeuft) kiLaeuft.abort(); return true; },
-  async kiVerlauf(){ return kiVerlauf().map(g => ({ id: g.id, titel: g.titel, zeit: g.zeit, anzahl: g.nachrichten.length })); },
+  async kiVerlauf(){ return kiVerlauf().map(g => ({ id: g.id, titel: g.titel, zeit: g.zeit, anzahl: g.nachrichten.length, modus: g.modus === 'fehler' ? 'fehler' : 'dokument' })); },
   async kiGespraech(a){ const g = kiVerlauf().find(x => x.id === a.id); if (!g) throw new UserError('Dieses Gespräch gibt es nicht mehr.'); return { ...g, nachrichten: g.nachrichten.map(kiOhneInhalt) }; },
   async kiLoeschen(a){ kiVerlaufSpeichern(a.alle ? [] : kiVerlauf().filter(x => x.id !== a.id)); return true; },
   // Dokument aus einer Antwort bauen und in einen Ordner (Computer, Rechner, geteilt) legen
@@ -440,19 +454,39 @@ const handlers = {
   // Seitenverhältnis des Gehäuses (aus der Oberfläche gemessen): Fenster passend machen und beim Ziehen festhalten
   async floatFit(a){
     if (!alive(floatWin) || !(a.ratio > 0.2 && a.ratio < 2)) return false;
-    const b = floatWin.getBounds(), w = Math.round(b.height * a.ratio);
-    floatWin.setAspectRatio(a.ratio);
+    floatRatio = a.ratio;
+    const b = floatWin.getBounds(), w = Math.round(b.height * a.ratio) + floatExtra;
+    floatWin.setAspectRatio(floatExtra ? 0 : a.ratio);
     floatWin.setBounds({ x: b.x + Math.round((b.width - w) / 2), y: b.y, width: w, height: b.height });
     return true;
   },
   // Größer/kleiner um die Mitte, innerhalb des Bildschirms
   async floatZoom(a){
     if (!alive(floatWin)) return false;
-    const b = floatWin.getBounds(), wa = screen.getDisplayMatching(b).workArea, ratio = b.width / b.height;
-    const h = Math.max(480, Math.min(wa.height, Math.round(b.height * (a.dir > 0 ? 1.12 : 1 / 1.12)))), w = Math.round(h * ratio);
+    const b = floatWin.getBounds(), wa = screen.getDisplayMatching(b).workArea, ratio = (b.width - floatExtra) / b.height;
+    const h = Math.max(480, Math.min(wa.height, Math.round(b.height * (a.dir > 0 ? 1.12 : 1 / 1.12)))), w = Math.round(h * ratio) + floatExtra;
     const x = Math.max(wa.x, Math.min(wa.x + wa.width - w, Math.round(b.x + (b.width - w) / 2)));
     const y = Math.max(wa.y, Math.min(wa.y + wa.height - h, Math.round(b.y + (b.height - h) / 2)));
     floatWin.setBounds({ x, y, width: w, height: h });
+    return true;
+  },
+  // „KI fragen“ im schwebenden Rechner: Fenster um die Leiste verbreitern bzw. wieder schmal machen.
+  // Das Gehäuse bleibt, wo es ist; nur wenn rechts kein Platz ist, rückt das Fenster nach links (und beim Schließen zurück).
+  async floatSide(a){
+    if (!alive(floatWin)) return false;
+    const b = floatWin.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+    if (a.on && !floatExtra) {
+      const extra = Math.max(200, Math.min(600, Math.round(Number(a.width) || 376)));
+      const w = Math.min(wa.width, b.width + extra), x = Math.max(wa.x, Math.min(b.x, wa.x + wa.width - w));
+      floatShift = b.x - x; floatExtra = w - b.width;
+      floatWin.setAspectRatio(0);
+      floatWin.setBounds({ x, y: b.y, width: w, height: b.height });
+    } else if (!a.on && floatExtra) {
+      const w = Math.max(220, b.width - floatExtra), x = Math.min(b.x + floatShift, wa.x + wa.width - w);
+      floatExtra = 0; floatShift = 0;
+      floatWin.setBounds({ x, y: b.y, width: w, height: b.height });
+      if (floatRatio) floatWin.setAspectRatio(floatRatio);
+    }
     return true;
   },
 
@@ -772,7 +806,7 @@ const CODES = { ENOENT: 'Datei oder Ordner wurde nicht gefunden.', EACCES: 'Kein
 ipcMain.handle('bridge', async (_e, cmd, args) => {
   const h = Object.prototype.hasOwnProperty.call(handlers, cmd) && handlers[cmd];
   if (!h) return { ok: false, error: 'Unbekannter Befehl: ' + cmd };
-  try { return { ok: true, value: await h(args || {}) }; }
+  try { return { ok: true, value: await h(args || {}, _e.sender) }; }
   catch (e) { return { ok: false, code: e.code, error: CODES[e.code] || e.message }; }
 });
 
@@ -967,9 +1001,9 @@ function openFloat(){
   fw.webContents.on('will-navigate', e => e.preventDefault());
   fw.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   fw.once('ready-to-show', () => { fw.show(); fw.focus(); if (alive(win)) win.hide(); });
-  fw.on('close', () => { if (!SELFTEST_ROOT) saveSettings({ floatBounds: fw.getBounds() }); });
+  fw.on('close', () => { if (!SELFTEST_ROOT) { const b = fw.getBounds(); saveSettings({ floatBounds: { ...b, x: b.x + floatShift, width: b.width - floatExtra } }); } });
   fw.on('closed', () => {
-    if (floatWin === fw) floatWin = null;
+    if (floatWin === fw) { floatWin = null; floatExtra = 0; floatShift = 0; }
     calc.call('release').catch(() => {});
     if (alive(win)) { win.show(); win.focus(); win.webContents.send('menu', { id: 'refresh', key: false }); }
   });

@@ -285,8 +285,38 @@ body.mac #screenpane .phdr{padding-left:78px}   /* neben den Ampelknöpfen */
   box-shadow:0 0 0 .5px var(--rim),inset 0 1px 0 rgba(255,255,255,.12),var(--shadow2)}
 /* ---------- KI-Leiste ---------- */
 #ki{grid-area:ki;display:none;flex-direction:column;width:380px;min-height:0;background:var(--content);border-left:.5px solid var(--sep)}
-body.kiopen #ki{display:flex}
-body.ctl #ki,body.srt #ki,body.float #ki{display:none!important}
+body.kiopen:not(.ctl) #ki{display:flex}
+body.ctl.kictl #ki{display:flex}
+body.srt #ki{display:none!important}
+/* KI am Rechner: eigene Leiste neben dem Rechner (im schwebenden Fenster dort, wo sonst die Tasten sind) */
+body.ctl #ki{width:380px;flex:none;border:.5px solid var(--edge);border-radius:18px;overflow:hidden;box-shadow:inset 0 1px 0 var(--rim),var(--shadow)}
+body.ctl.kictl #kifrag,#devbar #fki.on{background:var(--accent);color:var(--on-accent)}
+@media (max-width:1100px){body.ctl #ki{width:330px}}
+/* Schwebender Rechner: das Fenster wird breiter (electron/main.js floatSide), die Leiste steht rechts neben dem Gehäuse */
+body.float #ki{position:fixed;z-index:20;top:9px;right:9px;bottom:9px;width:360px;border-radius:14px;border:0;box-shadow:0 0 0 .5px var(--edge),var(--shadow2)}
+body.float #kihdr{height:40px}
+body.float.kictl #control{padding-right:376px}
+#kibild{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+#kibild[hidden]{display:none}
+.kbrow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.kbrow label,.kbformel{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;color:var(--muted)}
+.kbformel[hidden]{display:none}
+.kbadd{border:0;border-radius:7px;background:var(--fill);color:var(--text);font:inherit;font-size:11.5px;padding:3px 8px;cursor:pointer}
+.kbadd:disabled{opacity:.45;cursor:default}
+.kbthumbs{display:flex;gap:6px;flex-wrap:wrap}
+.kbthumbs figure{position:relative;margin:0;width:96px}
+.kbthumbs canvas,.kbthumbs img{display:block;width:96px;height:72px;border-radius:5px;background:#000;image-rendering:pixelated;box-shadow:0 0 0 .5px var(--edge)}
+.kbthumbs figcaption{font-size:10.5px;color:var(--muted);text-align:center;margin-top:1px}
+.kbthumbs .x{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;border:0;background:var(--text);color:var(--content);font-size:11px;line-height:18px;padding:0;cursor:pointer}
+#kibild.aus .kbthumbs{opacity:.35}
+.kkor{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--fill)}
+.kkor .kkt{font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.kkor pre{margin:0 0 6px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;user-select:text}
+.kkor .kda{display:flex;gap:6px;flex-wrap:wrap}
+.kkor .kda .btn{min-width:0;font-size:12px;padding:4px 10px}
+.kkor small{color:var(--muted)}
+.kkor .kok{font-size:11.5px;color:#2f8a4a;margin:-2px 0 6px}
+.kkor .kwarn{font-size:12px;color:var(--warn);margin:0 0 6px}.kkor .kwarn ul{margin:3px 0;padding-left:18px}
 #kihdr{gap:6px;padding:0 8px 0 12px}
 #kihdr select{font:inherit;font-weight:600;border:0;background:var(--fill);border-radius:8px;padding:3px 6px;color:var(--text);-webkit-app-region:no-drag}
 .kib{-webkit-app-region:no-drag;display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;flex:none}
@@ -728,6 +758,11 @@ body.plain :is(#side,#tools){background:var(--win)}
   <div id="kiquick"></div>
   <div id="kiein"></div>
   <div id="kiinput">
+    <div id="kibild" hidden>
+      <div class="kbrow"><label title="Das Bild vom Rechner-Bildschirm geht mit der Nachricht an die KI"><input type="checkbox" id="kibildan" checked> Rechner-Bildschirm mitschicken</label><span class="grow"></span><button class="kbadd" id="kifest" title="Aktuellen Bildschirm festhalten – z. B. bevor du am Rechner hochblätterst. Höchstens 3 zusätzliche Bilder.">+ Bild festhalten</button></div>
+      <div class="kbthumbs" id="kithumbs"><figure class="kblive"><canvas id="kilive" width="320" height="240"></canvas><figcaption>jetzt</figcaption></figure></div>
+      <label class="kbformel" id="kiformelrow" hidden><input type="checkbox" id="kiformel" checked> Text aus „Formel schreiben“ mitschicken</label>
+    </div>
     <div id="kianh" hidden></div>
     <textarea id="kitext" rows="3" placeholder="Was soll entstehen? Dateien hierher ziehen …" spellcheck="true"></textarea>
     <div class="kirow"><button class="kib" id="kiclip" title="Datei anhängen (PDF, Bild, Word, Text, .tns)" aria-label="Datei anhängen"><svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><span id="kimodel" title="Modell (in den KI-Einstellungen wählbar)"></span><span class="grow"></span><button class="btn pri" id="kisend">Senden</button></div>
@@ -738,11 +773,11 @@ body.plain :is(#side,#tools){background:var(--win)}
   <div class="pane" id="screenpane">
     <div class="phdr dragbar">
       <button class="btn" id="ctlback" title="Zurück zu den Dateien">‹<span class="wide"> Dateien</span></button> <span id="ctltitle">Rechner steuern</span> <span class="grow"></span>
-      <button class="btn" id="ftoggle" title="Text oder Rechnung am Computer schreiben und an den Rechner senden">Formel<span class="wide"> schreiben</span></button><button class="btn" id="rec" title="Video vom Rechner-Bildschirm aufnehmen (wird als Datei gespeichert)">● Video aufnehmen</button><button class="btn" id="shotcopy" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren (zum Einfügen in Word, Chat …)"><span class="wide">Bildschirmfoto </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bildschirmfoto vom Rechner als PNG-Datei speichern"><span class="wide">Bildschirmfoto </span><span class="verb">speichern …</span></button>
+      <button class="btn" id="kifrag" title="KI fragen: Aufgabe hineinkopieren, die KI findet den Fehler in deiner Eingabe (⌘K)">✦ KI<span class="wide"> fragen</span></button><button class="btn" id="ftoggle" title="Text oder Rechnung am Computer schreiben und an den Rechner senden">Formel<span class="wide"> schreiben</span></button><button class="btn" id="rec" title="Video vom Rechner-Bildschirm aufnehmen (wird als Datei gespeichert)">● Video aufnehmen</button><button class="btn" id="shotcopy" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren (zum Einfügen in Word, Chat …)"><span class="wide">Bildschirmfoto </span><span class="verb">kopieren</span></button><button class="btn" id="shotsave" title="Bildschirmfoto vom Rechner als PNG-Datei speichern"><span class="wide">Bildschirmfoto </span><span class="verb">speichern …</span></button>
     </div>
     <div id="screenarea">
       <div id="device">
-        <div id="devbar"><button id="fback" title="Zurück zur App">‹ Zurück</button><span class="grow"></span><button id="fformel" title="Formel am Computer schreiben und an den Rechner senden">ƒ(x)</button><button id="frec" title="Video vom Rechner-Bildschirm aufnehmen">● Video</button><button id="fshot" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren">Foto kopieren</button><button id="fsmall" title="Kleiner">−</button><button id="fbig" title="Größer">+</button></div>
+        <div id="devbar"><button id="fback" title="Zurück zur App">‹ Zurück</button><span class="grow"></span><button id="fki" title="KI fragen: Fehler in der Eingabe finden">✦ KI</button><button id="fformel" title="Formel am Computer schreiben und an den Rechner senden">ƒ(x)</button><button id="frec" title="Video vom Rechner-Bildschirm aufnehmen">● Video</button><button id="fshot" title="Bildschirmfoto vom Rechner in die Zwischenablage kopieren">Foto kopieren</button><button id="fsmall" title="Kleiner">−</button><button id="fbig" title="Größer">+</button></div>
         <div id="devname"><span>TI-<i>nspire</i> CX II-T</span><b>CAS</b></div>
         <div id="screenbox"><canvas id="screen" width="320" height="240"></canvas><div id="screenmsg" hidden></div><textarea id="kbd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tastatur an den Rechner"></textarea></div>
         <div id="pad" role="group" aria-label="Tastenfeld des TI-Nspire CX II-T CAS"></div>

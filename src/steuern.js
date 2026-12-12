@@ -22,6 +22,7 @@ const CTL = (() => {
     document.body.classList.add('ctl'); view.hidden = false;
     updateToolbar();
     setMsg('Verbinde …'); renderSaved(); check(); status(); focusKbd();
+    if (typeof KIUI !== 'undefined') KIUI.ort(true);
     live(++gen);
   }
   async function hide(){
@@ -33,6 +34,7 @@ const CTL = (() => {
     api('calcRelease').catch(() => {});
     if (FLOAT) return api('floatClose').catch(() => window.close());
     document.body.classList.remove('ctl'); view.hidden = true;
+    if (typeof KIUI !== 'undefined') KIUI.ort(false);
     load(true);
   }
   const focusKbd = () => { if (open && !document.querySelector('.modal')) kbd.focus({ preventScroll: true }); };
@@ -76,8 +78,11 @@ const CTL = (() => {
       const v = pixels[i * 2] | (pixels[i * 2 + 1] << 8);          // RGB565
       d[o] = ((v >> 11) * 527 + 23) >> 6; d[o + 1] = (((v >> 5) & 63) * 259 + 33) >> 6; d[o + 2] = ((v & 31) * 527 + 23) >> 6; d[o + 3] = 255;
     }
-    ctx.putImageData(img, 0, 0); lastImage = img; hasFrame = true; paint();
+    ctx.putImageData(img, 0, 0); lastImage = img; hasFrame = true; lastDraw = Date.now(); paint();
+    for (const fn of frameHooks) try { fn(source); } catch {}
   }
+  const frameHooks = [];
+  let lastDraw = 0;
   const paint = () => renderView(source);
   // Anzeige in der echten Auflösung des Computerbildschirms (Retina)
   new ResizeObserver(() => requestAnimationFrame(() => {
@@ -308,12 +313,53 @@ const CTL = (() => {
   }
   async function send(){
     if ($('#fsend').disabled) return;
+    await typeText(area.value, opts(), 'Auf dem Rechner eingetippt.');
+  }
+  async function typeText(text, o, fertig){
+    if (typing) return false;
     typing = true; queue = []; bar.value = 0; bar.hidden = false; status(); active();
+    let ok = false;
     try {
-      const r = await api('calcType', { text: area.value, ...opts() });
-      toast(r.stopped ? `Gestoppt nach ${r.done} von ${r.total} Tasten.` : 'Auf dem Rechner eingetippt.');
+      const r = await api('calcType', { text, ...o });
+      toast(r.stopped ? `Gestoppt nach ${r.done} von ${r.total} Tasten.` : fertig);
+      ok = !r.stopped;
     } catch (e) { error(e); }
     typing = false; bar.hidden = true; status(); active(); focusKbd();
+    return ok;
+  }
+  /* ---------- Für „KI fragen“ (ki.js) ---------- */
+  // Rechner-Bildschirm als PNG in doppelter Größe, Pixel scharf (gut lesbar für die KI)
+  function snap(){
+    if (!hasFrame) throw new Error('Es ist noch kein Bild vom Rechner da.');
+    const c = document.createElement('canvas'); c.width = source.width * 2; c.height = source.height * 2;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  }
+  // Korrektur der KI ins Formelfeld legen (Modus „Rechnung“)
+  function toFormula(text){
+    if (!open) return;
+    showFormula(true); area.value = text; $('#fmode').value = 'math'; check(); area.focus();
+  }
+  // Korrektur direkt tippen – ohne Enter, damit man sie am Rechner noch ansehen kann
+  async function typeForKi(text){
+    if (!calcReady()) throw new Error('Kein Rechner angeschlossen.');
+    const r = await api('calcCheck', { text, mode: 'math' });
+    if (r.bad.length) throw new Error('Diese Zeichen kann der Rechner nicht tippen: ' + r.bad.join(' '));
+    if (typing) throw new Error('Es wird gerade schon getippt.');
+    return typeText(text, { mode: 'math', enterAtEnd: false }, 'Auf dem Rechner eingetippt – ansehen und mit Enter bestätigen.');
+  }
+  // Korrektur mit Enter ausrechnen lassen, warten bis der Bildschirm ruhig ist, dann Bild für die KI
+  async function runForKi(text){
+    if (!calcReady()) throw new Error('Kein Rechner angeschlossen.');
+    const r = await api('calcCheck', { text, mode: 'math' });
+    if (r.bad.length) throw new Error('Diese Zeichen kann der Rechner nicht tippen: ' + r.bad.join(' '));
+    if (typing) throw new Error('Es wird gerade schon getippt.');
+    if (!await typeText(text, { mode: 'math', enterAtEnd: true }, 'Auf dem Rechner ausgerechnet – die KI prüft das Ergebnis.')) return null;
+    const t0 = Date.now();
+    lastDraw = Math.max(lastDraw, t0);
+    // Bildschirm gilt als fertig, wenn 1.5 s kein neues Bild kam (der Rechner meldet nur Änderungen); höchstens 20 s
+    while (Date.now() - lastDraw < 1500 && Date.now() - t0 < 20000) { active(); await sleep(200); }
+    return snap();
   }
   if (ELECTRON && window.nspire.onTyping) window.nspire.onTyping(p => { bar.max = p.total; bar.value = p.done; active(); });
   area.addEventListener('input', check);
@@ -352,6 +398,8 @@ const CTL = (() => {
   /* ---------- Leiste oben am schwebenden Rechner ---------- */
   $('#fback').addEventListener('click', hide);
   $('#fformel').addEventListener('click', () => $('#ftoggle').click());
+  $('#kifrag').addEventListener('click', () => KIUI.toggle());
+  $('#fki').addEventListener('click', () => KIUI.toggle());
   $('#frec').addEventListener('click', () => $('#rec').click());
   $('#fshot').addEventListener('click', () => $('#shotcopy').click());
   $('#fsmall').addEventListener('click', () => api('floatZoom', { dir: -1 }).catch(() => {}));
@@ -407,5 +455,8 @@ const CTL = (() => {
 
   document.addEventListener('visibilitychange', () => { if (open && document.hidden && !recorder.active) { queue = []; api('calcRelease').catch(() => {}); } });
 
-  return { show, hide, get open(){ return open; }, statusChanged(){ if (!open) return; if (!calcReady()) { queue = []; setMod(null); } status(); } };
+  return { show, hide, get open(){ return open; }, snap, toFormula, typeForKi, runForKi, placeTools, onFrame: fn => { frameHooks.push(fn); if (hasFrame) fn(source); },
+    formula: () => $('#tools').hidden ? '' : area.value.trim(),
+    _draw: draw,   // nur für Tests: ein Bild einspielen, als käme es vom Rechner
+    statusChanged(){ if (!open) return; if (!calcReady()) { queue = []; setMod(null); } status(); } };
 })();

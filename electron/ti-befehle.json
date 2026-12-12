@@ -1,0 +1,648 @@
+{
+ "quelle": "Befehlsnamen, Aufrufformen und Fehlermeldungen nach dem TI-Nspire CX CAS Referenzhandbuch (Fakten, kein Fliesstext).",
+ "namen": [
+  "√",
+  "∫",
+  "►approxFraction",
+  "►Base10",
+  "►Base16",
+  "►Base2",
+  "►cos",
+  "►Cylind",
+  "►DD",
+  "►Decimal",
+  "►DMS",
+  "►exp",
+  "►Grad",
+  "►list",
+  "►mat",
+  "►Polar",
+  "►Rad",
+  "►Rect",
+  "►sin",
+  "►Sphere",
+  "►tmpCnv",
+  "abs",
+  "amortTbl",
+  "and",
+  "angle",
+  "ANOVA",
+  "ANOVA2way",
+  "Ans",
+  "approx",
+  "approxRational",
+  "arccos",
+  "arccosh",
+  "arccot",
+  "arccoth",
+  "arccsc",
+  "arccsch",
+  "arcLen",
+  "arcsec",
+  "arcsech",
+  "arcsin",
+  "arcsinh",
+  "arctan",
+  "arctanh",
+  "augment",
+  "avgRC",
+  "bal",
+  "binomCdf",
+  "binomPdf",
+  "c22way",
+  "c2GOF",
+  "ceiling",
+  "centralDiff",
+  "cFactor",
+  "char",
+  "charPoly",
+  "ClearAZ",
+  "ClrErr",
+  "colAugment",
+  "colDim",
+  "colNorm",
+  "comDenom",
+  "completeSquare",
+  "conj",
+  "constructMat",
+  "CopyVar",
+  "corrMat",
+  "cos",
+  "cos⁻¹",
+  "cosh",
+  "cosh⁻¹",
+  "cot",
+  "cot⁻¹",
+  "coth",
+  "coth⁻¹",
+  "count",
+  "countIf",
+  "cPolyRoots",
+  "crossP",
+  "csc",
+  "csc⁻¹",
+  "csch",
+  "csch⁻¹",
+  "cSolve",
+  "CubicReg",
+  "cumulativeSum",
+  "Cycle",
+  "cZeros",
+  "d",
+  "dbd",
+  "Define",
+  "DelVar",
+  "delVoid",
+  "derivative",
+  "deSolve",
+  "det",
+  "diag",
+  "dim",
+  "Disp",
+  "DispAt",
+  "domain",
+  "dominantTerm",
+  "dotP",
+  "DrawArc",
+  "eff",
+  "eigVc",
+  "eigVl",
+  "Else",
+  "ElseIf",
+  "EndFor",
+  "EndFunc",
+  "EndIf",
+  "EndLoop",
+  "EndPrgm",
+  "EndTry",
+  "EndWhile",
+  "euler",
+  "exact",
+  "Exit",
+  "exp",
+  "exp►list",
+  "expand",
+  "expr",
+  "ExpReg",
+  "factor",
+  "FCdf",
+  "Fill",
+  "FiveNumSummary",
+  "floor",
+  "fMax",
+  "fMin",
+  "For",
+  "format",
+  "fPart",
+  "FPdf",
+  "freqTable►list",
+  "frequency",
+  "Func",
+  "gcd",
+  "geomCdf",
+  "geomPdf",
+  "getDenom",
+  "getKey",
+  "getLangInfo",
+  "getLockInfo",
+  "getMode",
+  "getNum",
+  "getType",
+  "getVarInfo",
+  "GInt",
+  "Goto",
+  "GPrn",
+  "identity",
+  "If",
+  "ifFn",
+  "imag",
+  "impDif",
+  "inString",
+  "int",
+  "intDiv",
+  "invBinom",
+  "invBinomN",
+  "invF",
+  "invNorm",
+  "invt",
+  "iPart",
+  "irr",
+  "isPrime",
+  "isVoid",
+  "Lbl",
+  "lcm",
+  "left",
+  "libShortcut",
+  "lim",
+  "limit",
+  "LinRegBx",
+  "LinRegMx",
+  "linSolve",
+  "list►mat",
+  "ln",
+  "LnReg",
+  "Local",
+  "Lock",
+  "log",
+  "Logistic",
+  "LogisticD",
+  "Loop",
+  "LU",
+  "mat►list",
+  "max",
+  "mean",
+  "median",
+  "MedMed",
+  "mid",
+  "min",
+  "mirr",
+  "mod",
+  "mRow",
+  "mRowAdd",
+  "MultReg",
+  "MultRegIntervals",
+  "MultRegTests",
+  "nand",
+  "nCr",
+  "nDerivative",
+  "newList",
+  "newMat",
+  "nfMax",
+  "nfMin",
+  "nInt",
+  "nom",
+  "nor",
+  "norm",
+  "normalLine",
+  "normCdf",
+  "normPdf",
+  "not",
+  "nPr",
+  "npv",
+  "nSolve",
+  "OneVar",
+  "or",
+  "ord",
+  "P►Rx",
+  "P►Ry",
+  "PassErr",
+  "piecewise",
+  "poissCdf",
+  "poissPdf",
+  "polyCoeffs",
+  "polyDegree",
+  "polyEval",
+  "polyGcd",
+  "polyQuotient",
+  "polyRemainder",
+  "polyRoots",
+  "PowerReg",
+  "Prgm",
+  "prodSeq",
+  "product",
+  "propFrac",
+  "QR",
+  "QuadReg",
+  "QuartReg",
+  "R►Pr",
+  "rand",
+  "randInt",
+  "randMat",
+  "randNorm",
+  "randPoly",
+  "randSamp",
+  "RandSeed",
+  "real",
+  "ref",
+  "RefreshProbeVars",
+  "remain",
+  "Request",
+  "RequestStr",
+  "Return",
+  "right",
+  "rk23",
+  "root",
+  "rotate",
+  "round",
+  "rowAdd",
+  "rowDim",
+  "rowNorm",
+  "rowSwap",
+  "rref",
+  "sec",
+  "sec⁻¹",
+  "sech",
+  "sech⁻¹",
+  "seq",
+  "seqGen",
+  "seqn",
+  "series",
+  "setMode",
+  "shift",
+  "sign",
+  "simult",
+  "sin",
+  "sin⁻¹",
+  "sinh",
+  "sinh⁻¹",
+  "SinReg",
+  "solve",
+  "sqrt",
+  "stdDev",
+  "stdDevPop",
+  "stdDevSamp",
+  "Stop",
+  "string",
+  "subMat",
+  "sum",
+  "sumIf",
+  "sumSeq",
+  "system",
+  "tan",
+  "tan⁻¹",
+  "tangentLine",
+  "tanh",
+  "tanh⁻¹",
+  "taylor",
+  "tCdf",
+  "tCollect",
+  "tExpand",
+  "Text",
+  "Then",
+  "tInterval",
+  "tmpCnv",
+  "tPdf",
+  "trace",
+  "Try",
+  "tTest",
+  "tvmFV",
+  "tvmI",
+  "tvmN",
+  "tvmPmt",
+  "tvmPV",
+  "TwoVar",
+  "unitV",
+  "unLock",
+  "varPop",
+  "varSamp",
+  "Wait",
+  "warnCodes",
+  "when",
+  "While",
+  "xor",
+  "zeros",
+  "zInterval",
+  "zTest",
+  "Δlist",
+  "Π",
+  "χ²2way",
+  "χ²Cdf",
+  "χ²GOF",
+  "χ²Pdf"
+ ],
+ "syntax": {
+  "solve": [
+   "solve(Gleichung, Var)",
+   "solve(Gleichung, Var=Schätzwert)",
+   "solve(Ungleichung, Var)",
+   "solve(Gl1 and Gl2 [and …], Var1, Var2 [, …])",
+   "solve({Gl1, Gl2 [, …]}, {Var1, Var2 [, …]})"
+  ],
+  "zeros": [
+   "zeros(Ausdr, Var)",
+   "zeros(Ausdr, Var=Schätzwert)",
+   "zeros({Ausdr1, Ausdr2}, {Var1, Var2 [, …]})"
+  ],
+  "cSolve": [
+   "cSolve(Gleichung, Var)",
+   "cSolve(Gleichung, Var=Schätzwert)"
+  ],
+  "nSolve": [
+   "nSolve(Gleichung, Var[=Schätzwert])",
+   "nSolve(Gleichung, Var[=Schätzwert], UntereGrenze[, ObereGrenze])"
+  ],
+  "linSolve": [
+   "linSolve({LinGl1, LinGl2, …}, Var1, Var2, …)",
+   "linSolve(LinGl1 and LinGl2 and …, Var1, Var2, …)"
+  ],
+  "factor": [
+   "factor(Ausdr[, Var])"
+  ],
+  "expand": [
+   "expand(Ausdr[, Var])"
+  ],
+  "comDenom": [
+   "comDenom(Ausdr[, Var])"
+  ],
+  "propFrac": [
+   "propFrac(Ausdr[, Var])"
+  ],
+  "completeSquare": [
+   "completeSquare(AusdrOderGl, Var)"
+  ],
+  "domain": [
+   "domain(Ausdr, Var)"
+  ],
+  "approx": [
+   "approx(Ausdr)"
+  ],
+  "exact": [
+   "exact(Ausdr[, Toleranz])"
+  ],
+  "►approxFraction": [
+   "Ausdr►approxFraction([Tol])"
+  ],
+  "fMax": [
+   "fMax(Ausdr, Var)",
+   "fMax(Ausdr, Var, UntereGrenze, ObereGrenze)"
+  ],
+  "fMin": [
+   "fMin(Ausdr, Var)",
+   "fMin(Ausdr, Var, UntereGrenze, ObereGrenze)"
+  ],
+  "nfMax": [
+   "nfMax(Ausdr, Var[, UntereGrenze[, ObereGrenze]])"
+  ],
+  "nfMin": [
+   "nfMin(Ausdr, Var[, UntereGrenze[, ObereGrenze]])"
+  ],
+  "tangentLine": [
+   "tangentLine(Ausdr, Var, Punkt)",
+   "tangentLine(Ausdr, Var=Punkt)"
+  ],
+  "normalLine": [
+   "normalLine(Ausdr, Var, Punkt)",
+   "normalLine(Ausdr, Var=Punkt)"
+  ],
+  "d": [
+   "d(Ausdr, Var[, Ordnung])"
+  ],
+  "nDerivative": [
+   "nDerivative(Ausdr, Var=Wert[, Ordnung])"
+  ],
+  "∫": [
+   "∫(Ausdr, Var[, Konstante])",
+   "∫(Ausdr, Var, Untere, Obere)"
+  ],
+  "nInt": [
+   "nInt(Ausdr, Var, Untere, Obere)"
+  ],
+  "limit": [
+   "limit(Ausdr, Var, Stelle[, Richtung])"
+  ],
+  "taylor": [
+   "taylor(Ausdr, Var, Ordnung[, Punkt])"
+  ],
+  "arcLen": [
+   "arcLen(Ausdr, Var, Start, Ende)"
+  ],
+  "sqrt": [
+   "sqrt(Ausdr)"
+  ],
+  "root": [
+   "root(Ausdr)",
+   "root(Ausdr, n)"
+  ],
+  "abs": [
+   "abs(Ausdr)"
+  ],
+  "ln": [
+   "ln(Ausdr)"
+  ],
+  "log": [
+   "log(Ausdr[, Basis])"
+  ],
+  "exp": [
+   "exp(Ausdr)"
+  ],
+  "sin": [
+   "sin(Ausdr)"
+  ],
+  "cos": [
+   "cos(Ausdr)"
+  ],
+  "tan": [
+   "tan(Ausdr)"
+  ],
+  "sin⁻¹": [
+   "sin⁻¹(Ausdr)"
+  ],
+  "cos⁻¹": [
+   "cos⁻¹(Ausdr)"
+  ],
+  "tan⁻¹": [
+   "tan⁻¹(Ausdr)"
+  ],
+  "arcsin": [
+   "arcsin(Ausdr)"
+  ],
+  "arccos": [
+   "arccos(Ausdr)"
+  ],
+  "arctan": [
+   "arctan(Ausdr)"
+  ],
+  "nCr": [
+   "nCr(n, k)"
+  ],
+  "nPr": [
+   "nPr(n, k)"
+  ],
+  "gcd": [
+   "gcd(Zahl1, Zahl2)"
+  ],
+  "lcm": [
+   "lcm(Zahl1, Zahl2)"
+  ],
+  "mod": [
+   "mod(Ausdr1, Ausdr2)"
+  ],
+  "round": [
+   "round(Ausdr[, Stellen])"
+  ],
+  "iPart": [
+   "iPart(Zahl)"
+  ],
+  "floor": [
+   "floor(Ausdr)"
+  ],
+  "ceiling": [
+   "ceiling(Ausdr)"
+  ],
+  "isPrime": [
+   "isPrime(Zahl)"
+  ],
+  "sum": [
+   "sum(Liste[, Start[, Ende]])"
+  ],
+  "seq": [
+   "seq(Ausdr, Var, Von, Bis[, Schritt])"
+  ],
+  "mean": [
+   "mean(Liste[, Häufigkeitsliste])"
+  ],
+  "median": [
+   "median(Liste[, Häufigkeitsliste])"
+  ],
+  "stdDevSamp": [
+   "stdDevSamp(Liste[, Häufigkeitsliste])"
+  ],
+  "varSamp": [
+   "varSamp(Liste[, Häufigkeitsliste])"
+  ],
+  "max": [
+   "max(Ausdr1, Ausdr2)",
+   "max(Liste)"
+  ],
+  "min": [
+   "min(Ausdr1, Ausdr2)",
+   "min(Liste)"
+  ],
+  "norm": [
+   "norm(Vektor)"
+  ],
+  "unitV": [
+   "unitV(Vektor)"
+  ],
+  "dotP": [
+   "dotP(Vektor1, Vektor2)"
+  ],
+  "crossP": [
+   "crossP(Vektor1, Vektor2)"
+  ],
+  "angle": [
+   "angle(Ausdr)"
+  ],
+  "det": [
+   "det(Quadratmatrix[, Toleranz])"
+  ],
+  "simult": [
+   "simult(KoeffMatrix, KonstVektor[, Tol])"
+  ],
+  "rref": [
+   "rref(Matrix[, Tol])"
+  ],
+  "piecewise": [
+   "piecewise(Ausdr1[, Bedingung1[, Ausdr2[, Bedingung2[, …]]]])"
+  ],
+  "when": [
+   "when(Bedingung, wahr[, falsch[, unbekannt]])"
+  ],
+  "binomPdf": [
+   "binomPdf(n, p[, XWert])"
+  ],
+  "binomCdf": [
+   "binomCdf(n, p, UntereGrenze, ObereGrenze)",
+   "binomCdf(n, p, ObereGrenze)"
+  ],
+  "normPdf": [
+   "normPdf(XWert[, μ[, σ]])"
+  ],
+  "normCdf": [
+   "normCdf(UntereGrenze, ObereGrenze[, μ[, σ]])"
+  ],
+  "invNorm": [
+   "invNorm(Fläche[, μ[, σ]])"
+  ],
+  "polyRoots": [
+   "polyRoots(Poly, Var)",
+   "polyRoots(KoeffListe)"
+  ],
+  "DelVar": [
+   "DelVar Var1[, Var2] …"
+  ],
+  "Define": [
+   "Define Var=Ausdr",
+   "Define Funktion(Param1, …)=Ausdr"
+  ],
+  "►Rad": [
+   "Winkel►Rad"
+  ],
+  "►DD": [
+   "Winkel►DD"
+  ],
+  "►DMS": [
+   "Winkel►DMS"
+  ],
+  "►Polar": [
+   "Vektor►Polar"
+  ],
+  "►Rect": [
+   "Vektor►Rect"
+  ],
+  "►Decimal": [
+   "Ausdr►Decimal"
+  ]
+ },
+ "fehler": {
+  "40": "Argumentfehler",
+  "50": "Argumente passen nicht",
+  "190": "Zirkuläre Definition",
+  "200": "Zusammengesetzter Ausdruck ungültig",
+  "230": "Dimension",
+  "250": "Division durch Null",
+  "260": "Bereichsfehler",
+  "270": "Variablenname doppelt vergeben",
+  "320": "1. Argument von Löse oder cLöse muss Gleichung/Ungleichung sein",
+  "380": "Undefinierte Antw",
+  "390": "Zuweisung ungültig",
+  "430": "Ungültig für aktuelle Modus-Einstellungen",
+  "440": "Implizierte Multiplikation ungültig",
+  "450": "In Funktion oder aktuellem Ausdruck ungültig",
+  "680": "fehlt (",
+  "690": "fehlt )",
+  "710": "fehlt ]",
+  "720": "fehlt }",
+  "750": "Name verweist nicht auf Funktion oder Programm",
+  "780": "Keine Lösung gefunden",
+  "800": "Nicht-reelles Ergebnis",
+  "830": "Überlauf",
+  "870": "Reservierter Name oder Systemvariable",
+  "910": "Syntaxfehler",
+  "930": "Zu wenig Argumente",
+  "940": "Zu viele Argumente",
+  "960": "Variable ist nicht definiert",
+  "990": "Ungültiger Variablenname",
+  "1100": "Nicht-reelle Berechnung"
+ }
+}

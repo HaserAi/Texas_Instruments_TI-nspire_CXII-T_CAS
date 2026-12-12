@@ -1,5 +1,28 @@
 # Änderungen
 
+## 1.12.0 – 12. Dezember 2026
+
+### KI fragen am Rechner
+- Neuer Knopf **✦ KI** am schwebenden Rechner (⌘K / Strg+K): Das Fenster wird breiter und rechts neben dem Gehäuse
+  öffnet sich eine KI-Leiste. Aufgabe hineinkopieren (oder ein Foto mit ⌘V einfügen), abschicken – die KI sagt,
+  wo der Fehler in der Eingabe liegt, und gibt die richtige Eingabe.
+- Der Rechner-Bildschirm geht als Bild mit (abschaltbar, mit Vorschau). „+ Bild festhalten“ nimmt ältere Zeilen
+  mit, bevor man am Rechner hochblättert. Text aus „Formel schreiben“ kann mitgehen.
+- Antworten haben feste Teile: Das hast du eingegeben · Hier liegt der Fehler · So ist es richtig · Ergebnis zur Kontrolle.
+  Die richtige Eingabe lässt sich **ins Formelfeld** legen oder **auf dem Rechner tippen** (ohne Enter, nur auf Klick).
+- **Ausrechnen & prüfen**: tippt die richtige Eingabe mit Enter und schickt das Ergebnis vom Bildschirm an die KI,
+  die es mit ihrem Ergebnis zur Kontrolle vergleicht.
+- Die KI kennt jetzt die Anleitungen: Bedienung, Einstellungen und Menüpfade aus den Schul-Anleitungen, die
+  Aufrufformen der wichtigen Befehle und die Fehlermeldungen des Rechners (nach dem TI-Referenzhandbuch).
+- Die App prüft jede vorgeschlagene Eingabe (tippbar, Klammern, Befehl vorhanden, Anzahl Argumente, Komma statt Punkt,
+  fehlendes Malzeichen) und lässt sie bei Problemen einmal automatisch nachbessern. Unter der Eingabe steht
+  „✓ Von der App geprüft“ oder eine Warnung.
+- Gespräche am Rechner und in der KI-Leiste der App sind getrennt; beide stehen im Verlauf.
+
+### KI-Leiste
+- Fotos lassen sich mit ⌘V / Strg+V ins Eingabefeld einfügen.
+- Wer direkt nach dem Öffnen der Leiste sendet, verliert die Nachricht nicht mehr.
+
 ## 1.11.0 – 11. Dezember 2026
 
 ### Tabellen bearbeiten

@@ -135,3 +135,158 @@ test('Nachrichten je Anbieter: PDF, Bild und Text an der richtigen Stelle', () =
   assert.strictEqual(g[0].parts[0].inlineData.mimeType, 'application/pdf');
   assert.strictEqual(g[1].role, 'model');
 });
+
+/* ---------- KI fragen (am Rechner): Fehler finden ---------- */
+const PNG = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64');
+
+test('Fehler finden: Testmodus liefert Erklärung und tippbare Korrektur, kein Dokument', async () => {
+  const bild = KI.bildAnhang('Rechner-Bildschirm', PNG);
+  const r = await ki.fragen({ anbieter: 'claude', model: 'x', modus: 'fehler', verlauf: [{ rolle: 'user', text: 'Aufgabe: (−2)²+3', anhaenge: [bild] }] });
+  assert.strictEqual(r.dokument, null);
+  assert.strictEqual(r.korrektur, '(-2)^2+3');
+  assert.match(r.antwort, /\*\*Hier liegt der Fehler:\*\*/);
+  assert.match(r.antwort, /1 Bild\)/);
+  const { textToStrokes } = require('../electron/keys');
+  assert.deepStrictEqual(textToStrokes(r.korrektur, { mode: 'math' }).bad, []);
+});
+
+test('Fehler finden: Claude bekommt eigene Anleitung, eigenes Schema und das Bild', async () => {
+  const json = JSON.stringify({ antwort: '**Hier liegt der Fehler:** Klammer fehlt', korrektur: '```\n"(-2)^2"\n```' });
+  let gesendet = null;
+  const sse = [
+    ['message_start', { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 0 } } }],
+    ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+    ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: json } }],
+    ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+    ['message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 9 } }],
+    ['message_stop', { type: 'message_stop' }]
+  ].map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+  const k = KI.create({ fetch: null, Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: async () => 'sk-test', mock: false,
+    claudeFetch: async (url, init) => { gesendet = JSON.parse(init.body); return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } }); } });
+  const r = await k.fragen({ anbieter: 'claude', model: 'claude-opus-5-5', modus: 'fehler', verlauf: [{ rolle: 'user', text: 'Wo ist der Fehler?', anhaenge: [KI.bildAnhang('Rechner-Bildschirm', PNG)] }] });
+  assert.deepStrictEqual(r, { antwort: '**Hier liegt der Fehler:** Klammer fehlt', dokument: null, korrektur: '(-2)^2' });
+  assert.strictEqual(gesendet.system, KI._test.FEHLER_SYSTEM);
+  assert.deepStrictEqual(gesendet.output_config.format.schema.required, ['antwort', 'korrektur']);
+  assert.strictEqual(gesendet.output_config.effort, 'high');
+  assert.deepStrictEqual(gesendet.messages[0].content.map(b => b.type), ['image', 'text']);
+  assert.strictEqual(gesendet.messages[0].content[0].source.media_type, 'image/png');
+});
+
+test('Fehler finden: ChatGPT und Gemini mit eigenem Schema', async () => {
+  const json = JSON.stringify({ antwort: 'Alles richtig.', korrektur: '' });
+  const ev = list => list.map(o => `data: ${JSON.stringify(o)}\n\n`).join('');
+  let body = null;
+  const mit = text => KI.create({ fetch: async (url, init) => { body = JSON.parse(init.body); return new Response(text, { status: 200 }); }, Anthropic: null, schluessel: async () => 'k', mock: false });
+  const v = [{ rolle: 'user', text: 'x', anhaenge: [] }];
+  const o = await mit(ev([{ type: 'response.completed', response: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: json }] }] } }]))
+    .fragen({ anbieter: 'openai', model: 'm', verlauf: v, modus: 'fehler' });
+  assert.deepStrictEqual(o, { antwort: 'Alles richtig.', dokument: null, korrektur: '' });
+  assert.strictEqual(body.text.format.name, 'nspire_fehler');
+  assert.strictEqual(body.instructions, KI._test.FEHLER_SYSTEM);
+  await mit(ev([{ candidates: [{ content: { parts: [{ text: json }] }, finishReason: 'STOP' }] }])).fragen({ anbieter: 'gemini', model: 'm', verlauf: v, modus: 'fehler' });
+  assert.strictEqual(body.systemInstruction.parts[0].text, KI._test.FEHLER_SYSTEM);
+  assert.ok(body.generationConfig.responseJsonSchema.properties.korrektur);
+  // ohne modus bleibt alles beim Alten (Dokumente)
+  await mit(ev([{ candidates: [{ content: { parts: [{ text: JSON.stringify({ antwort: 'a', dokument: { name: '', probleme: [] } }) }] }, finishReason: 'STOP' }] }])).fragen({ anbieter: 'gemini', model: 'm', verlauf: v });
+  assert.ok(body.generationConfig.responseJsonSchema.properties.dokument);
+});
+
+test('Korrektur wird aufgeräumt; zu lange Antworten fallen weg', () => {
+  const k = KI._test.korrektur;
+  assert.strictEqual(k('  „solve(x^2-4=0,x)“ '), 'solve(x^2-4=0,x)');
+  assert.strictEqual(k('```nspire\na:=3\n\nb:=4\n```'), 'a:=3\nb:=4');
+  assert.strictEqual(k(''), '');
+  assert.strictEqual(k(null), '');
+  assert.strictEqual(k('1\n2\n3\n4\n5\n6'), '');
+  assert.strictEqual(k('x'.repeat(301)), '');
+});
+
+test('Bilder aus der Oberfläche: nur echte PNG/JPEG/GIF/WebP', () => {
+  const a = KI.bildAnhang('Rechner-Bildschirm 1', PNG);
+  assert.deepStrictEqual([a.name, a.art, a.mime], ['Rechner-Bildschirm 1.png', 'bild', 'image/png']);
+  assert.strictEqual(KI.bildAnhang('foto.JPG', 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString('base64')).name, 'foto.jpg');
+  assert.strictEqual(KI.bildAnhang('a/b:c', PNG).name, 'a b c.png');
+  assert.throws(() => KI.bildAnhang('x', 'data:image/png;base64,' + Buffer.from('kein Bild').toString('base64')), /beschädigt/);
+  assert.throws(() => KI.bildAnhang('x', 'data:text/html;base64,PGI+'), /nicht anhängen/);
+  assert.throws(() => KI.bildAnhang('x', 'https://example.com/a.png'), /nicht anhängen/);
+});
+
+test('Die Beispiele in der Anleitung kann der Rechner tippen', () => {
+  const { textToStrokes } = require('../electron/keys');
+  for (const t of ['(-2)^2+3', 'solve(x^2-4=0,x)', 'log(8,2)', 'Define f(x)=x^2-1', 'approx(√(2))', 'a:=3', '2E-3'])
+    assert.deepStrictEqual(textToStrokes(t, { mode: 'math' }).bad, [], t);
+});
+
+/* ---------- Wissen aus den Anleitungen: Befehlsliste, Kurzanleitung, Prüfung der Korrektur ---------- */
+const W = require('../electron/ti-wissen'), BEFEHLE = require('../electron/ti-befehle.json');
+
+test('Befehlsliste: jede Aufrufform gehört zu einem bekannten Befehl', () => {
+  const namen = new Set(BEFEHLE.namen.map(n => n.toLowerCase()));
+  assert.ok(BEFEHLE.namen.length > 300);
+  for (const n of ['solve', 'zeros', 'nCr', 'fMax', 'nfMax', 'tangentLine', 'completeSquare', 'domain', 'DelVar', 'Define', 'norm', 'unitV', 'sin⁻¹', '∫', '►Rad'])
+    assert.ok(namen.has(n.toLowerCase()), n);
+  for (const n of Object.keys(BEFEHLE.syntax)) assert.ok(namen.has(n.toLowerCase()), n);
+  assert.strictEqual(BEFEHLE.fehler['910'], 'Syntaxfehler');
+  const st = W._test.stellen;
+  assert.deepStrictEqual(st('solve(Gleichung, Var)'), { min: 2, max: 2 });
+  assert.deepStrictEqual(st('log(Ausdr[, Basis])'), { min: 1, max: 2 });
+  assert.deepStrictEqual(st('solve(Gl1 and Gl2 [and …], Var1, Var2 [, …])'), { min: 3, max: Infinity });
+  assert.deepStrictEqual(st('nfMax(Ausdr, Var[, UntereGrenze[, ObereGrenze]])'), { min: 2, max: 4 });
+  assert.deepStrictEqual(st('approx([Tol])'), { min: 0, max: 1 });
+  assert.strictEqual(st('Ausdr►Rad'), null);
+});
+
+test('Korrektur-Prüfung: richtige Eingaben gehen durch', () => {
+  for (const t of ['(-2)^2+3', 'sin(30°)', 'solve(1/(2*x)=4,x)', 'solve(x+y=1 and x-y=3,x,y)', 'solve({x+y=1,x-y=3},{x,y})', 'solve(x^2=4,x)|x>0',
+    'f(x):=x^2+2*x\nf(3)', 'Define g(t)=2*t\ng(1)', 'fMax(x^3-3*x,x,-2,0)', 'nCr(42,6)', '[1;2;3]', 'log(8,2)', '√(2*25)', 'approx(1/3)', 'r:=17\nr^2*π',
+    'tangentLine(x^2,x,1)', 'f1(x)', '∫(x^2,x,0,1)', 'd(x^3,x)', 'DelVar x', '10→r', 'sin⁻¹(0.5)', '30►Rad', 'binomCdf(10,0.5,3)', '2E-3', ''])
+    assert.deepStrictEqual(W.pruefen(t), [], t);
+});
+
+test('Korrektur-Prüfung: typische Fehler werden gefunden', () => {
+  const fall = (t, re) => { const p = W.pruefen(t); assert.ok(p.length && re.test(p.join(' ')), `${t} → ${p.join(' / ')}`); };
+  fall('solve(x(x+1)=0,x)', /Malzeichen fehlt/);
+  fall('sin(0,5)', /zu viele Argumente\. Komma statt Dezimalpunkt/);
+  fall('3,5*2', /Komma statt Dezimalpunkt/);
+  fall('solve(x^2-4,x)', /muss eine Gleichung sein/);
+  fall('solve(x^2-4=0)', /braucht mehr Argumente.*solve\(Gleichung, Var\)/);
+  fall('simplify(x^2)', /„simplify“ gibt es auf dem TI-Nspire nicht/);
+  fall('sqrt((2+3)', /schliessende Klammer/);
+  fall('2^3)', /öffnende Klammer/);
+  fall('nCr(42;6)', /braucht mehr Argumente/);
+  fall('x😀2', /Zeichen „😀“/);
+  assert.match(W.nachfrage(['A']), /Automatische Prüfung der App[\s\S]*- A/);
+});
+
+test('Systemprompt enthält Kurzanleitung, Aufrufformen und Fehlermeldungen; Beispiele darin sind gültig', () => {
+  const s = KI._test.FEHLER_SYSTEM;
+  assert.match(s, /doc ▸ 7 Einstellungen ▸ 2 Dokumenteinstellungen/);
+  assert.match(s, /solve\(Gleichung, Var\)/);
+  assert.match(s, /910: Syntaxfehler/);
+  assert.match(s, /Erfinde keine Befehle/);
+  assert.ok(s.length < 16000, 'Prompt bleibt kompakt: ' + s.length);
+  for (const t of ['solve(x^2=4,x)|x>0', 'solve(Gl1 and Gl2,x,y)'.replace('Gl1', 'x+y=1').replace('Gl2', 'x-y=3'), 'fMax(f(x),x,0,1)', 'completeSquare(f(x),x)', 'tangentLine(f(x),x,a)', 'domain(Term,x)', 'nCr(n,k)', 'log(x,b)', 'root(x,n)', 'sin(30°)', 'r:=17'])
+    assert.deepStrictEqual(W.pruefen(t), [], t);
+});
+
+test('Fehler finden: ungültige Korrektur wird einmal automatisch nachgebessert', async () => {
+  const meldungen = [];
+  const r = await ki.fragen({ anbieter: 'claude', model: 'x', modus: 'fehler', fortschrittMelden: m => meldungen.push(m.text), verlauf: [{ rolle: 'user', text: 'PRUEF (−2)²+3', anhaenge: [] }] });
+  assert.strictEqual(r.korrektur, '(-2)^2+3');
+  assert.strictEqual(r.nachgebessert, true);
+  assert.strictEqual(r.warnung, undefined);
+  assert.ok(meldungen.some(t => /prüft die Eingabe/.test(t)));
+  // Ohne Problem keine zweite Anfrage
+  const r2 = await ki.fragen({ anbieter: 'claude', model: 'x', modus: 'fehler', verlauf: [{ rolle: 'user', text: '(−2)²+3', anhaenge: [] }] });
+  assert.strictEqual(r2.nachgebessert, undefined);
+});
+
+test('Fehler finden: bleibt die Korrektur falsch, kommt eine Warnung mit', async () => {
+  let n = 0;
+  const falsch = JSON.stringify({ antwort: 'x', korrektur: 'simplify(x)' });
+  const k = KI.create({ fetch: async () => { n++; return new Response(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: falsch }] }, finishReason: 'STOP' }] })}\n\n`, { status: 200 }); }, Anthropic: null, schluessel: async () => 'k', mock: false });
+  const r = await k.fragen({ anbieter: 'gemini', model: 'm', modus: 'fehler', verlauf: [{ rolle: 'user', text: 'x', anhaenge: [] }] });
+  assert.strictEqual(n, 2, 'genau eine Nachfrage');
+  assert.strictEqual(r.korrektur, 'simplify(x)');
+  assert.match(r.warnung.join(' '), /simplify/);
+});
