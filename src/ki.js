@@ -105,7 +105,7 @@ const KIUI = (() => {
       out.push(amRechner()
         ? `<div class="kiwelcome"><b>KI fragen</b><p>Kopiere die Aufgabe hier hinein (oder füge ein Foto mit ⌘V ein) und schick sie ab. Der Rechner-Bildschirm geht als Bild mit. Die KI sagt dir, wo der Fehler in deiner Eingabe liegt, und gibt dir die richtige Eingabe.</p><p><small>Lange Rechnung? Am Rechner hochblättern, „+ Bild festhalten“ drücken, weiterblättern.</small></p>`
         : `<div class="kiwelcome"><b>KI-Leiste</b><p>Zieh PDFs, Fotos von Arbeitsblättern, Word- oder .tns-Dateien hierher und schreib, was entstehen soll. Ergebnisse kommen als fertiges Dokument für den Rechner.</p>`);
-      out.push((a && !a.schluessel ? `<p class="warn">Für ${esc(a.name)} fehlt noch ein API-Schlüssel. <a data-act="set">Einstellungen öffnen</a></p>` : '') + '</div>');
+      out.push((a && !a.schluessel ? `<p class="warn">${a.neuEintragen ? `Die App fragt nicht mehr nach dem Schlüsselbund-Passwort. Trag deinen ${esc(a.name)}-Schlüssel dafür bitte einmal neu ein.` : `Für ${esc(a.name)} fehlt noch ein API-Schlüssel.`} <a data-act="set">Einstellungen öffnen</a></p>` : '') + '</div>');
     }
     z.nachrichten.forEach((m, i) => {
       if (m.rolle === 'user') out.push(`<div class="kmsg ku">${(m.anhaenge || []).map(x => `<span class="kchip">${esc(x.name)}</span>`).join('')}${m.text ? `<div>${md(m.text)}</div>` : ''}</div>`);
@@ -371,12 +371,12 @@ const KIUI = (() => {
   /* ---------- Einstellungen: Schlüssel und Modelle ---------- */
   async function einstellungen(){
     st = await api('kiStatus');
-    const block = a => `<div class="kset" data-id="${a.id}"><div class="kshd"><b>${esc(a.name)}</b><span class="${a.schluessel ? 'ok' : 'warn'}">${a.schluessel ? '✓ Schlüssel gespeichert' : 'Kein Schlüssel'}</span></div>
+    const block = a => `<div class="kset" data-id="${a.id}"><div class="kshd"><b>${esc(a.name)}</b><span class="${a.schluessel ? 'ok' : 'warn'}">${a.schluessel ? '✓ Schlüssel gespeichert' : a.neuEintragen ? 'Bitte neu eintragen' : 'Kein Schlüssel'}</span></div>
       ${a.schluessel ? '' : `<p class="kanl">${esc(a.anleitung)}</p>`}
       <div class="ksrow"><input type="password" placeholder="${a.schluessel ? 'Neuen Schlüssel einfügen' : 'API-Schlüssel einfügen'}" autocomplete="off" spellcheck="false"><button class="btn" data-k="save">Prüfen und speichern</button></div>
       <div class="ksrow"><label>Modell <select data-k="model"><option>${esc(a.model || '–')}</option></select></label><span class="grow"></span>${a.schluessel ? '<button class="btn" data-k="del">Schlüssel entfernen</button>' : ''}<a data-k="link">Schlüssel holen ↗</a></div></div>`;
     const pr = dialog({ title: 'KI-Einstellungen', html: (st.verschluesselung ? '' : '<p class="warn">Auf diesem Computer kann die App Schlüssel nicht sicher ablegen.</p>')
-      + st.liste.map(block).join('') + '<p class="hint">Schlüssel werden verschlüsselt im Schlüsselbund (Mac) bzw. mit Windows-Datenschutz gespeichert und verlassen den Computer nur zum jeweiligen Anbieter. Gemini hat ein kostenloses Kontingent; Claude und ChatGPT rechnen pro Anfrage ab (meist wenige Cent).</p>',
+      + st.liste.map(block).join('') + '<p class="hint">Schlüssel werden verschlüsselt auf diesem Computer gespeichert (Mac: im App-Profil, nur für deinen Benutzer lesbar; Windows: mit Windows-Datenschutz) und verlassen ihn nur zum jeweiligen Anbieter. Gemini hat ein kostenloses Kontingent; Claude und ChatGPT rechnen pro Anfrage ab (meist wenige Cent).</p>',
       buttons: [{ label: 'Fertig', value: true, primary: true }] });
     const dlg = document.querySelector('.modal .dlg'); dlg.classList.add('kidlg');
     for (const a of st.liste) {

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.12.1 – 12. Dezember 2026
+
+### Kein Schlüsselbund-Passwort mehr (Mac)
+- Die App fragt nicht mehr nach dem Passwort für „Cal-Nspire Safe Storage“. API-Schlüssel verschlüsselt sie auf
+  dem Mac jetzt selbst (AES-256); der Code dafür liegt im App-Profil und ist nur für den eigenen Benutzer lesbar.
+- Einmalig: Einen schon gespeicherten Schlüssel bitte in den KI-Einstellungen neu eintragen – die Leiste weist darauf hin.
+- Windows bleibt unverändert (Windows-Datenschutz fragt nie nach einem Passwort).
+- Die KI-Leiste öffnet schneller, weil sie nicht mehr auf den Schlüsselbund wartet.
+
 ## 1.12.0 – 12. Dezember 2026
 
 ### KI fragen am Rechner

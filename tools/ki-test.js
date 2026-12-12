@@ -290,3 +290,38 @@ test('Fehler finden: bleibt die Korrektur falsch, kommt eine Warnung mit', async
   assert.strictEqual(r.korrektur, 'simplify(x)');
   assert.match(r.warnung.join(' '), /simplify/);
 });
+
+/* ---------- Schlüsselablage ohne Schlüsselbund (Mac) ---------- */
+test('Tresor: Mac verschlüsselt selbst, fragt nie den Schlüsselbund', async () => {
+  const os = require('os'), Tresor = require('../electron/tresor');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tresor-'));
+  try {
+    const nie = new Proxy({}, { get: () => { throw new Error('Schlüsselbund benutzt'); } });
+    const t = Tresor.create({ dir, safeStorage: nie, eigen: true });
+    assert.strictEqual(await t.verfuegbar(), true);
+    const w1 = await t.verschluesseln('AIza-test-123'), w2 = await t.verschluesseln('AIza-test-123');
+    assert.match(w1, /^v2:/); assert.notStrictEqual(w1, w2, 'jedes Mal neuer Zufallswert');
+    assert.ok(!w1.includes('AIza'));
+    assert.deepStrictEqual(await t.entschluesseln(w1), { text: 'AIza-test-123', neu: false });
+    assert.strictEqual((fs.statSync(path.join(dir, 'schluessel.bin')).mode & 0o777), 0o600);
+    // neue Instanz (App neu gestartet) liest denselben Wert
+    assert.strictEqual((await Tresor.create({ dir, safeStorage: nie, eigen: true }).entschluesseln(w1)).text, 'AIza-test-123');
+    // verändert oder alter Schlüsselbund-Eintrag: nicht lesbar, ohne nachzufragen
+    assert.strictEqual(await t.entschluesseln(w1.slice(0, -4) + 'AAAA'), null);
+    assert.strictEqual(t.passt('djEwAAAA'), false);
+    assert.strictEqual(await t.entschluesseln('djEwAAAA'), null);
+    assert.strictEqual(t.passt(w1), true);
+    assert.strictEqual(t.passt(undefined), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Tresor: Windows bleibt bei safeStorage', async () => {
+  const Tresor = require('../electron/tresor');
+  const fake = { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async s => Buffer.from('X' + s), decryptStringAsync: async b => ({ result: b.toString().slice(1), shouldReEncrypt: true }) };
+  const t = Tresor.create({ dir: '/gibt/es/nicht', safeStorage: fake, eigen: false });
+  const w = await t.verschluesseln('k');
+  assert.strictEqual(w, Buffer.from('Xk').toString('base64'));
+  assert.deepStrictEqual(await t.entschluesseln(w), { text: 'k', neu: true });
+  assert.strictEqual(t.passt(w), true);
+  assert.strictEqual(t.passt('v2:abc'), false);
+});

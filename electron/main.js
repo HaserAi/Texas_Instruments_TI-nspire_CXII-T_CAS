@@ -14,6 +14,7 @@ const updater = require('./updater');
 const geteilt = require('./geteilt');
 const umzug = require('./umzug');
 const KI = require('./ki');
+const Tresor = require('./tresor');
 
 const IS_MAC = process.platform === 'darwin';
 const APP_NAME = 'Cal-Nspire';
@@ -40,6 +41,10 @@ const SELFTEST_ROOT = process.env.NSPIRE_SELFTEST_ROOT || null;
 // Selbsttest mit eigenem Profil, damit er neben der geöffneten App laufen kann
 if (SELFTEST_ROOT) app.setPath('userData', path.join(SELFTEST_ROOT, '..', path.basename(SELFTEST_ROOT) + '-profil'));
 else migrateUserData();
+// Mac: Chromium soll für seine eigene Verschlüsselung (Cookies) nicht den Schlüsselbund benutzen – sonst fragt macOS
+// bei einer nicht bei Apple registrierten App nach jedem Update nach dem Passwort für „Cal-Nspire Safe Storage“.
+// Die API-Schlüssel verschlüsselt die App auf dem Mac selbst (electron/tresor.js).
+if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain');
 
 // Ab 1.8 heisst die App „Cal-Nspire“: Einstellungen aus dem alten Ordner übernehmen (electron/umzug.js)
 function migrateUserData(){
@@ -225,20 +230,21 @@ function rescueRecording(){
 }
 
 /* ---------- KI-Leiste ----------
-   Schlüssel verschlüsselt in den Einstellungen (safeStorage), Gespräche in ki-verlauf.json, Anhänge nur im Speicher. */
+   Schlüssel verschlüsselt in den Einstellungen (electron/tresor.js), Gespräche in ki-verlauf.json, Anhänge nur im Speicher. */
 const KI_MOCK = !!process.env.NSPIRE_KI_MOCK;
 const kiSettings = () => ({ anbieter: 'claude', modelle: {}, schluessel: {}, hinweis: false, ...(loadSettings().ki || {}) });
 const kiSave = patch => saveSettings({ ki: { ...kiSettings(), ...patch } });
+let tresorObj = null;
+const tresor = () => tresorObj || (tresorObj = Tresor.create({ dir: app.getPath('userData'), safeStorage }));
 async function kiKey(anbieter){
   const enc = kiSettings().schluessel[anbieter];
-  if (!enc) return null;
-  try {
-    const r = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'));
-    if (r.shouldReEncrypt) kiSave({ schluessel: { ...kiSettings().schluessel, [anbieter]: (await safeStorage.encryptStringAsync(r.result)).toString('base64') } });
-    return r.result;
-  } catch { return null; }
+  if (!enc || !tresor().passt(enc)) return null;
+  const r = await tresor().entschluesseln(enc);
+  if (!r) return null;
+  if (r.neu) kiSave({ schluessel: { ...kiSettings().schluessel, [anbieter]: await tresor().verschluesseln(r.text) } });
+  return r.text;
 }
-const kiSicher = async () => { try { return await safeStorage.isAsyncEncryptionAvailable(); } catch { return false; } };
+const kiSicher = () => tresor().verfuegbar();
 const ki = KI.create({ fetch: (url, options) => net.fetch(url, options), Anthropic: require('@anthropic-ai/sdk').Anthropic, schluessel: kiKey, mock: KI_MOCK });
 const kiAnh = new Map();          // Kennung → Anhang (mit Inhalt); nur solange die App läuft
 let kiLaeuft = null;              // AbortController der laufenden Anfrage
@@ -250,7 +256,7 @@ function kiVerlaufSpeichern(v){
 async function kiStatus(){
   const s = kiSettings();
   return { anbieter: s.anbieter, hinweis: !!s.hinweis, test: KI_MOCK, verschluesselung: KI_MOCK || await kiSicher(),
-    liste: Object.entries(KI.ANBIETER).map(([id, a]) => ({ id, name: a.name, url: a.schluesselUrl, anleitung: a.anleitung, schluessel: KI_MOCK || !!s.schluessel[id], model: s.modelle[id] || a.standard || '' })) };
+    liste: Object.entries(KI.ANBIETER).map(([id, a]) => ({ id, name: a.name, url: a.schluesselUrl, anleitung: a.anleitung, schluessel: KI_MOCK || tresor().passt(s.schluessel[id]), neuEintragen: !KI_MOCK && !!s.schluessel[id] && !tresor().passt(s.schluessel[id]), model: s.modelle[id] || a.standard || '' })) };
 }
 async function kiLesen(paths){
   const out = [];
@@ -316,7 +322,7 @@ const handlers = {
     try { ids = await ki.modelle(id, key); } catch (e) { throw new UserError(e.message); }
     if (!ids.length) throw new UserError('Mit diesem Schlüssel steht kein passendes Modell zur Verfügung.');
     const model = s.modelle[id] && ids.includes(s.modelle[id]) ? s.modelle[id] : ki.vorschlag(id, ids);
-    kiSave({ schluessel: { ...s.schluessel, [id]: (await safeStorage.encryptStringAsync(key)).toString('base64') }, modelle: { ...s.modelle, [id]: model }, anbieter: id });
+    kiSave({ schluessel: { ...s.schluessel, [id]: await tresor().verschluesseln(key) }, modelle: { ...s.modelle, [id]: model }, anbieter: id });
     return kiStatus();
   },
   async kiModelle(a){

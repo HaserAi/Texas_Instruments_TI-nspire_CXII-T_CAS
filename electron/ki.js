@@ -1,6 +1,6 @@
 // KI-Leiste: Claude, ChatGPT und Gemini mit eigenem API-Schlüssel.
 //
-// - Schlüssel liegen verschlüsselt (Electron safeStorage: Schlüsselbund bzw. DPAPI) im Profil; die Oberfläche sieht sie nie.
+// - Schlüssel liegen verschlüsselt im Profil (electron/tresor.js: Mac eigene AES-Verschlüsselung, Windows DPAPI); die Oberfläche sieht sie nie.
 // - Jede Antwort ist festes JSON: { antwort, dokument: { name, probleme: [{ name, seiten: [{ typ, titel, text, name, parameter }] }] } }.
 //   Aus „dokument“ baut bauen() mit den Seiten-Bausteinen ein .tns (Notes, Python, TI-Basic-Programm).
 // - Anhänge (PDF, Bilder, Text, Word, .tns) liest die App selbst; .tns und Word gehen als Text an das Modell.

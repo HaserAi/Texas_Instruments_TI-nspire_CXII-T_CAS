@@ -92,7 +92,7 @@ Das ist der wichtigste Punkt, weil es nicht bei allen Anbietern geht:
 1. **Start mit API-Schlüsseln für alle drei** (eigener Schlüssel pro Anbieter, einmal einfügen).
    - Funktioniert sofort, offiziell erlaubt, die App bekommt das Ergebnis direkt und kann daraus .tns bauen.
    - Kosten pro Zusammenfassung meist im Cent-Bereich; Gemini hat ein kostenloses Kontingent.
-   - Schlüssel werden mit `safeStorage` im Schlüsselbund (Mac) bzw. DPAPI (Windows) verschlüsselt,
+   - Schlüssel werden verschlüsselt (Mac: eigene AES-Verschlüsselung im Profil, seit 1.12.1 ohne Schlüsselbund; Windows: DPAPI),
      nie im Klartext und nie im Renderer.
    - Eine Anleitung „Schlüssel in 2 Minuten holen“ pro Anbieter direkt in der Leiste.
 2. **„Sign in with ChatGPT“ beantragen.** Sobald OpenAI freischaltet, kommt der Knopf „Mit ChatGPT
