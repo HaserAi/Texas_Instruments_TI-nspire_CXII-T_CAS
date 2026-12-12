@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.12.1 – 12. Dezember 2026
+## 1.12.2 – 12. Dezember 2026
 
 ### Kein Schlüsselbund-Passwort mehr (Mac)
 - Die App fragt nicht mehr nach dem Passwort für „Cal-Nspire Safe Storage“. API-Schlüssel verschlüsselt sie auf

@@ -303,7 +303,7 @@ test('Tresor: Mac verschlüsselt selbst, fragt nie den Schlüsselbund', async ()
     assert.match(w1, /^v2:/); assert.notStrictEqual(w1, w2, 'jedes Mal neuer Zufallswert');
     assert.ok(!w1.includes('AIza'));
     assert.deepStrictEqual(await t.entschluesseln(w1), { text: 'AIza-test-123', neu: false });
-    assert.strictEqual((fs.statSync(path.join(dir, 'schluessel.bin')).mode & 0o777), 0o600);
+    if (process.platform !== 'win32') assert.strictEqual((fs.statSync(path.join(dir, 'schluessel.bin')).mode & 0o777), 0o600);   // Windows kennt diese Rechte nicht
     // neue Instanz (App neu gestartet) liest denselben Wert
     assert.strictEqual((await Tresor.create({ dir, safeStorage: nie, eigen: true }).entschluesseln(w1)).text, 'AIza-test-123');
     // verändert oder alter Schlüsselbund-Eintrag: nicht lesbar, ohne nachzufragen
