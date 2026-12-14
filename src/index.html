@@ -1005,6 +1005,7 @@ async function init(){
   S.cwd = S.root.path; S.expanded.add(S.root.path);
   if (ELECTRON && !FLOAT) S.ki = await api('kiOrdner').catch(() => null);
   try { S.calc = await api('calcStatus'); } catch (e) {}
+  geraetName();
   if (S.calc.root) S.expanded.add(S.calc.root.path);
   if (ELECTRON && !FLOAT) try { S.shared = await api('sharedFolders'); } catch (e) {}
   if (ELECTRON && window.nspire.onCalc) window.nspire.onCalc(onCalcStatus);
@@ -1053,8 +1054,17 @@ async function onCalcStatus(st){
     S.hist = S.hist.filter(x => !isCalcPath(x));
     if (isCalcPath(S.cwd)) { S.cwd = S.root.path; return load(); }
   }
+  geraetName();
   renderStatus(); updateToolbar();
   await renderTree();
+}
+
+// Name über dem Tastenfeld: zeigt das angeschlossene Modell (älterer CX oder CX II), sonst den CX II-T
+function geraetName(){
+  const d = document.getElementById('devname'); if (!d) return;
+  const i = S.calc.state === 'ready' && S.calc.info || {};
+  const alt = i.model === 'cx', cas = alt ? /CAS/i.test(i.name || '') : true;
+  d.innerHTML = '<span>TI-<i>nspire</i> ' + (alt ? 'CX' : 'CX II-T') + '</span><b>' + (cas ? 'CAS' : '') + '</b>';
 }
 
 function cmp(a, b){
@@ -1188,7 +1198,7 @@ async function renderTree(){
     if (st === 'ready') await add(S.calc.root.path, S.calc.root.name, 0, true, true);
     else if (st === 'connecting') out.push('<div class="tinfo"><span class="spin"></span>Verbinde mit dem Rechner …</div>');
     else if (st === 'error') out.push('<div class="tinfo err">' + esc(S.calc.message || 'Verbindung fehlgeschlagen.') + '<br><a data-act="reconnect">Erneut versuchen</a></div>');
-    else out.push('<div class="tinfo">Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II per USB an und schalte ihn ein.</div>');
+    else out.push('<div class="tinfo">Kein Rechner angeschlossen.<br>Schließe deinen TI-Nspire CX II oder CX per USB an und schalte ihn ein.</div>');
   }
   if (ELECTRON) {
     out.push('<div class="tsec">Geteilt</div>');
@@ -1445,7 +1455,7 @@ async function showCalcInfo(){
 }
 async function showAbout(){
   const v = ELECTRON ? await api('appVersion').catch(() => '') : '';
-  return dialog({title:'Über Cal-Nspire', html:'<b>Cal-Nspire' + (v ? ' ' + esc(v) : '') + '</b><br>Dateien und Bildschirm des TI-Nspire CX II am Computer. Kostenlos und Open Source.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code><p class="hint">TI-Nspire ist eine Marke von Texas Instruments. Cal-Nspire ist unabhängig und nicht mit Texas Instruments verbunden. Bis Version 1.7 hiess die App „Nspire Datei-Manager“.</p>',
+  return dialog({title:'Über Cal-Nspire', html:'<b>Cal-Nspire' + (v ? ' ' + esc(v) : '') + '</b><br>Dateien und Bildschirm des TI-Nspire CX II und CX am Computer. Kostenlos und Open Source.<br><br>Arbeitsordner:<br><code>' + esc(S.root.path) + '</code><p class="hint">TI-Nspire ist eine Marke von Texas Instruments. Cal-Nspire ist unabhängig und nicht mit Texas Instruments verbunden. Bis Version 1.7 hiess die App „Nspire Datei-Manager“.</p>',
     buttons:[{label:'OK', value:true, primary:true}]});
 }
 
@@ -1481,7 +1491,7 @@ const PANES = {
   async rechner(){
     const ok = calcReady(), i = S.calc.info || {};
     const state = ok ? `<b>${esc(S.calc.root.name)}</b> ist verbunden${i.os ? ` · OS ${esc(i.os)}` : ''}`
-      : esc(S.calc.message || 'Kein Rechner verbunden. TI-Nspire CX II per USB anschliessen und einschalten.');
+      : esc(S.calc.message || 'Kein Rechner verbunden. TI-Nspire CX II oder CX per USB anschliessen und einschalten.');
     return '<h3>Rechner</h3>'
       + row('Verbindung', state, `<button class="btn" data-pa="reconnect"${ELECTRON ? '' : ' disabled'}>Erneut verbinden</button>`)
       + row('Rechner-Informationen', 'Speicher, Betriebssystem, Boot-Versionen.', `<button class="btn" data-pa="calcinfo"${ok ? '' : ' disabled'}>Anzeigen</button>`)

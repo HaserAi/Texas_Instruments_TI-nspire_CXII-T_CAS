@@ -380,7 +380,9 @@ const handlers = {
       if (jetzt - zuletzt >= 50) { zuletzt = jetzt; senden(wartend); wartend = null; }
       else if (!timer) timer = setTimeout(() => { timer = null; if (wartend) { zuletzt = Date.now(); senden(wartend); wartend = null; } }, 50);
     };
-    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal, fortschrittMelden, modus }); }
+    const ci = calc.status.state === 'ready' && calc.status.info;
+    const rechner = ci ? { model: ci.model, name: ci.name, os: ci.os } : null;
+    try { r = await ki.fragen({ anbieter, model, verlauf: fuerModell, signal: kiLaeuft.signal, fortschrittMelden, modus, rechner }); }
     catch (e) { throw new UserError(e.message); }
     finally { kiLaeuft = null; clearTimeout(timer); }
     const antwort = { rolle: 'assistant', text: r.antwort, dokument: r.dokument, ...(r.korrektur ? { korrektur: r.korrektur } : {}), ...(r.warnung ? { warnung: r.warnung } : {}), ...(r.nachgebessert ? { nachgebessert: true } : {}), anbieter: KI.ANBIETER[anbieter].name, model, zeit: Date.now() };
@@ -1053,7 +1055,7 @@ function createWindow(){
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { const w = front(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
-  app.setAboutPanelOptions({ applicationName: APP_NAME, copyright: 'Dateien und Bildschirm des TI-Nspire CX II am Computer. Nicht mit Texas Instruments verbunden.' });
+  app.setAboutPanelOptions({ applicationName: APP_NAME, copyright: 'Dateien und Bildschirm des TI-Nspire CX II und CX am Computer. Nicht mit Texas Instruments verbunden.' });
   app.whenReady().then(() => {
     nativeTheme.themeSource = savedTheme();
     buildMenu(); createWindow();

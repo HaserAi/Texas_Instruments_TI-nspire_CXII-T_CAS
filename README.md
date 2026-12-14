@@ -6,7 +6,9 @@
 
 Eigene App für **macOS und Windows**, mit der du TI-Nspire-Dateien (`.tns` usw.) verwaltest:
 auf dem Computer **und direkt auf dem Rechner** über USB.
-Gedacht für den **TI-Nspire CX II-T CAS** (funktioniert mit allen CX-II-Modellen).
+Gedacht für den **TI-Nspire CX II-T CAS** (funktioniert mit allen CX-II-Modellen). Seit 1.13 auch mit dem älteren
+**TI-Nspire CX und CX CAS** (ohne „II“): Dateien, Rechner-Informationen, Bildschirm und Tasten. Auf dem älteren CX
+gibt es kein Python; die KI weiss das, wenn er angeschlossen ist.
 Die Oberfläche passt sich dem System an: auf dem Mac mit durchscheinender Seitenleiste, Glasflächen und den Menüs
 oben am Bildschirm, in Hell oder Dunkel (automatisch, oder fest unter *Darstellung → Erscheinungsbild*; unter
 Windows im Menü *Ansicht*). Die App verwendet in beiden Darstellungen einen blauen Akzent.
@@ -62,6 +64,12 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
    *Gerät deinstallieren*, dann Kabel neu einstecken.
 3. Nur wenn früher mit [Zadig](https://zadig.akeo.ie) ein anderer Treiber (z. B. *libusb-win32*) eingerichtet wurde und
    es trotzdem nicht klappt: In Zadig den Rechner wählen und **WinUSB** einrichten.
+
+**Älterer TI-Nspire CX (ohne „II“) unter Windows:** Er meldet sich nicht von selbst als WinUSB-Gerät. Ist die
+TI-Nspire-Software installiert, gehört er deren Treiber, und die App kommt nicht an ihn heran. Dann in
+[Zadig](https://zadig.akeo.ie) den Eintrag *TI-Nspire(tm) Handheld* wählen und **WinUSB** einrichten (danach
+verbindet sich die TI-Software nicht mehr mit diesem Rechner, bis ihr Treiber wieder eingerichtet wird).
+Auf dem Mac ist nichts nötig. *Unter Windows mit dem älteren CX noch nicht selbst getestet.*
 
 ## Rechner steuern
 
@@ -264,7 +272,7 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 | `electron/usb-host.js`, `electron/calcops.js` | USB-Hintergrundprozess und seine Befehle |
 | `electron/keys.js` | Tasten des Rechners, Text → Tastendrücke |
 | `electron/calc.js` | Rechner-Verbindung verwalten, Übertragungen Computer ⇄ Rechner |
-| `electron/nspire.js` | USB-Protokoll des TI-Nspire CX II (Portierung aus [libnspire](https://github.com/Vogtinator/libnspire)) |
+| `electron/nspire.js` | USB-Protokoll des TI-Nspire CX II und des älteren CX (Portierung aus [libnspire](https://github.com/Vogtinator/libnspire)) |
 | `electron/preload.js` | Sichere Verbindung zwischen Oberfläche und Dateibefehlen |
 | `.github/workflows/build.yml` | Baut die Installer automatisch auf GitHub |
 

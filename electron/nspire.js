@@ -1,4 +1,4 @@
-// USB-Verbindung zum TI-Nspire CX II (NavNet über NavNet SE).
+// USB-Verbindung zum TI-Nspire CX II (NavNet über NavNet SE) und zum älteren TI-Nspire CX (NavNet direkt über USB).
 //
 // JavaScript-Portierung des Protokolls aus libnspire von Fabian Vogt und Mitwirkenden
 // (https://github.com/Vogtinator/libnspire), lizenziert unter GPL-3.0-or-later.
@@ -9,6 +9,8 @@ const { KEYS } = require('./keys');
 
 const VID = 0x0451, PID_CX2 = 0xE022, PID_CX = 0xE012;
 const NNSE_HDR = 12, NNSE_MAX = NNSE_HDR + 1472, NAV_HDR = 16, NAV_MAX_DATA = 1440;
+const CX_MAX_DATA = 254;            // älterer CX: höchstens 254 Byte Daten pro Paket, keine großen Pakete
+const CX_TIMEOUT = 10000;
 // Lesepuffer als Vielfaches der USB-Paketgröße (512): sonst kann libusb unter Windows einen Überlauf melden
 const RX_LEN = 1536;
 const HANDSHAKE_MS = 5000;
@@ -61,8 +63,11 @@ const DEBUG = !!process.env.NSPIRE_DEBUG;
 const dbg = (...a) => { if (DEBUG) console.error('[nspire]', ...a); };
 
 class Calculator {
-  constructor(dev){
+  // model: 'cx2' (CX II, NavNet in NNSE-Hülle) oder 'cx' (älterer CX/CX CAS, NavNet direkt)
+  constructor(dev, model = 'cx2'){
     this.dev = dev;
+    this.cx2 = model !== 'cx';
+    this.seq = 1;                     // älterer CX: Paketnummer (1…255), steigt nach jeder Bestätigung
     this.nnseSeq = 0;
     this.ready = false;               // NNSE-Handshake fertig
     this.pending = [];                // Stream-Daten, die vor einem ACK ankamen
@@ -92,6 +97,7 @@ class Calculator {
     try { if (process.platform === 'linux' && iface.isKernelDriverActive()) iface.detachKernelDriver(); } catch {}
     try { iface.claim(); } catch (e) { try { d.close(); } catch {} throw usbError(e); }
     this.iface = iface;
+    if (!this.cx2) return this.openCx();
 
     // Der Rechner merkt sich eine sauber beendete Verbindung und meldet sich danach nicht von selbst neu an.
     // SET_INTERFACE versucht, den Handshake neu zu starten. WinUSB kann den USB-Port nicht zurücksetzen.
@@ -110,6 +116,71 @@ class Calculator {
     // NavNet-Adresse anfordern (wie libnspire nspire_init)
     await this.dataWrite(Buffer.from([0x64, 0x01, 0xFF, 0x00]));
     this.hostSid = 0x8000;
+  }
+
+  /* ---------- Älterer TI-Nspire CX: NavNet direkt über USB (wie libnspire ohne is_cx2) ---------- */
+  async openCx(){
+    this.inEp = this.iface.endpoints.find(e => e.direction === 'in');
+    this.outEp = this.iface.endpoints.find(e => e.direction === 'out');
+    if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
+    // Der Rechner beginnt mit einer Adressanfrage. Kommt keine (alte Verbindung noch offen), USB zurücksetzen.
+    let req = await this.readCx(2500);
+    if (!req && process.platform !== 'win32') {
+      dbg('CX: keine Adressanfrage – USB-Reset');
+      try { await new Promise((res, rej) => this.dev.reset(e => e ? rej(e) : res())); } catch (e) { dbg('Reset', e.message); }
+      req = await this.readCx(5000);
+    }
+    dbg('CX: Adressanfrage', req ? 'erhalten' : 'fehlt');
+    this.seq = 1;
+    await this.writeCx(this.buildNav({ srcSid: this.hostSid, dstSid: this.devSid, data: Buffer.from([0x64, 0x01, 0xFF, 0x00]), seq: this.seq }));
+    this.hostSid = 0x8000;
+    this.ready = true;
+  }
+  async writeCx(pkt){
+    dbg('OUT', 'cx len=' + pkt.length, 'sid=' + pkt.readUInt16BE(4).toString(16) + '→' + pkt.readUInt16BE(8).toString(16), 'seq=' + pkt[14]);
+    await this.xferOut(pkt);
+  }
+  // Ein NavNet-Paket lesen; null bei Zeitüberschreitung oder kaputtem Paket
+  async readCx(timeout){
+    let b;
+    try { b = await this.xferIn(RX_LEN, timeout); }
+    catch (e) { if (isTimeout(e)) return null; throw usbError(e); }
+    try { const p = this.parseNav(b); dbg('IN ', 'cx sid=' + p.srcSid.toString(16) + '→' + p.dstSid.toString(16), 'seq=' + p.seq, 'len=' + p.data.length); return p; }
+    catch (e) { dbg('CX: ungültiges Paket', b.length); return null; }
+  }
+  // Fremde Pakete: Trennen bestätigen, alles andere ablehnen (libnspire handle_unknown)
+  ackCx(p, nack){
+    return this.writeCx(this.buildNav({ srcSid: nack ? 0xD3 : (p.seq ? 0xFF : 0xFE), dstSid: p.srcSid, data: u16(p.dstSid), ack: 0x0A, seq: p.seq }));
+  }
+  async dataWriteCx(data, srcSid){
+    const von = srcSid ?? this.hostSid;
+    await this.writeCx(this.buildNav({ srcSid: von, dstSid: this.devSid, data, seq: this.seq }));
+    const end = Date.now() + CX_TIMEOUT;
+    while (Date.now() < end) {
+      const p = await this.readCx(Math.max(200, end - Date.now()));
+      if (!p) continue;
+      const fuerUns = p.dstSid === this.hostSid || p.dstSid === von;
+      if (fuerUns && (p.srcSid === 0xFF || p.srcSid === 0xFE)) { this.seq = (this.seq + 1) & 0xFF || 1; return; }
+      if (fuerUns && p.srcSid === 0xD3) throw new NspireError('Der Rechner hat die Daten abgelehnt.', 'BAD_PACKET');
+      if (p.srcSid === 0xFF || p.srcSid === 0xFE || p.srcSid === 0xD3) continue;   // Bestätigungen nie bestätigen
+      // Antwortdaten vor der Bestätigung: der Rechner schickt sie beim nächsten Lesen noch einmal
+      if (p.dstSid !== this.hostSid) await this.ackCx(p, p.dstSid !== SID_DISCONNECT);
+    }
+    throw new NspireError('Der Rechner hat die Daten nicht bestätigt.', 'NO_ACK');
+  }
+  async dataReadCx(){
+    const end = Date.now() + CX_TIMEOUT;
+    while (Date.now() < end) {
+      const p = await this.readCx(Math.max(200, end - Date.now()));
+      if (!p) continue;
+      if (p.srcSid === 0xFF || p.srcSid === 0xFE || p.srcSid === 0xD3) continue;   // verspätete Bestätigung
+      if (p.dstSid === this.hostSid) {
+        await this.ackCx(p, false);
+        return p.data;
+      }
+      await this.ackCx(p, p.dstSid !== SID_DISCONNECT);
+    }
+    throw new NspireError('Zeitüberschreitung beim Warten auf den Rechner.', 'TIMEOUT');
   }
 
   async restartSession(timeout = HANDSHAKE_MS){
@@ -285,7 +356,7 @@ class Calculator {
   buildNav({ srcSid, dstSid, data, ack = 0, seq = 0 }){
     let size, full;
     if (data.length < 0xFF) { size = data.length; full = data; }
-    else if (data.length <= NAV_MAX_DATA) { size = 0xFF; full = Buffer.concat([u32(data.length), data]); }
+    else if (this.cx2 && data.length <= NAV_MAX_DATA) { size = 0xFF; full = Buffer.concat([u32(data.length), data]); }
     else throw new NspireError('Datenpaket zu groß.');
     const h = Buffer.alloc(NAV_HDR);
     h.writeUInt16BE(0x54FD, 0); h.writeUInt16BE(this.hostAddr, 2); h.writeUInt16BE(srcSid, 4);
@@ -307,9 +378,12 @@ class Calculator {
     return { srcSid: b.readUInt16BE(4), dstSid: b.readUInt16BE(8), ack: b[13], seq: b[14], data: Buffer.from(data) };
   }
 
-  dataWrite(data, srcSid){ return this.sendStream(this.buildNav({ srcSid: srcSid ?? this.hostSid, dstSid: this.devSid, data })); }
+  dataWrite(data, srcSid){
+    if (!this.cx2) return this.dataWriteCx(data, srcSid);
+    return this.sendStream(this.buildNav({ srcSid: srcSid ?? this.hostSid, dstSid: this.devSid, data })); }
 
   async dataRead(){
+    if (!this.cx2) return this.dataReadCx();
     for (let i = 0; i < 20; i++) {
       const p = this.parseNav(await this.recvStream());
       if (p.dstSid === this.hostSid) return p.data;
@@ -485,11 +559,11 @@ class Calculator {
       await this.dataWrite(Buffer.concat([u16(0x0301), padStr(path), u32(data.length)]));
       const r = await this.dataRead();
       if (r[0] !== 0x04) throw new NspireError(`„${base(path)}“ konnte nicht auf den Rechner geschrieben werden (zu wenig Speicher oder ungültiger Name?).`, 'FAILED');
-      const max = NAV_MAX_DATA - 1;
+      const max = (this.cx2 ? NAV_MAX_DATA : CX_MAX_DATA) - 1;
       for (let off = 0; off < data.length;) {
         let n = Math.min(max, data.length - off);
         const total = n => NNSE_HDR + NAV_HDR + (n + 1 >= 0xFF ? 4 : 0) + n + 1;
-        if (total(n) % 512 === 0) n -= 1;               // USB: Länge kein Vielfaches von 512
+        if (this.cx2 && total(n) % 512 === 0) n -= 1;   // USB: Länge kein Vielfaches von 512
         await this.dataWrite(Buffer.concat([Buffer.from([0x05]), data.subarray(off, off + n)]));
         off += n;
       }
@@ -550,5 +624,5 @@ function usbError(e){
   return new NspireError('USB-Fehler: ' + m, 'USB');
 }
 
-module.exports = { Calculator, NspireError, VID, PID_CX2, wait, decodeScreen,
+module.exports = { Calculator, NspireError, VID, PID_CX2, PID_CX, wait, decodeScreen,
   _test: { onesSum, navDataChecksum, padStr, readPadStr } };

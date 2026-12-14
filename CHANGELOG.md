@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.13.0 – 14. Dezember 2026
+
+### Älterer TI-Nspire CX und CX CAS
+- Die App verbindet sich jetzt auch mit dem älteren TI-Nspire CX / CX CAS (ohne „II“): Dateien ansehen, hoch- und
+  herunterladen, verschieben und löschen, Rechner-Informationen, Bildschirm sehen und Tasten drücken.
+  Bisher meldete sie „Dieses Modell wird nicht unterstützt“.
+- Der ältere CX spricht das USB-Protokoll ohne die Hülle des CX II und mit kleineren Paketen; die App erkennt das Modell
+  selbst.
+- Über dem Tastenfeld steht das angeschlossene Modell. Die KI erfährt, welcher Rechner angeschlossen ist, und schlägt
+  auf dem älteren CX kein Python vor (das gibt es dort nicht).
+- Windows: Der ältere CX braucht einmal den WinUSB-Treiber (Zadig), siehe README.
+
 ## 1.12.2 – 12. Dezember 2026
 
 ### Kein Schlüsselbund-Passwort mehr (Mac)

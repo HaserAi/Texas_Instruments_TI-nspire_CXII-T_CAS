@@ -254,6 +254,17 @@ function nachrichtenFuer(anbieter, verlauf){
   });
 }
 
+// Älterer TI-Nspire CX / CX CAS (ohne „II“): kein Python, ältere Menüs. Der Hinweis kommt ans Ende des Systemtexts.
+function rechnerHinweis(rechner, modus){
+  if (!rechner || rechner.model !== 'cx') return '';
+  const name = String(rechner.name || 'TI-Nspire CX CAS').replace(/[^\w .+-]/g, '').slice(0, 40);
+  const os = /^[\d.]{1,12}$/.test(rechner.os || '') ? ` mit Betriebssystem ${rechner.os}` : '';
+  return `\n\nWICHTIG – angeschlossener Rechner: ${name}${os}. Das ist das ältere Modell ohne „II“, nicht der CX II.`
+    + '\n- Es gibt dort kein Python und keine Python-Seiten. Schlage nie Python vor.'
+    + (modus === 'fehler' ? '' : ' Für Programme nur Seitentyp „programm“ (TI-Basic) verwenden, nie „python“.')
+    + '\n- Menüs und Befehle sind fast gleich wie beim CX II. Neuere Befehle und Menüpunkte aus Betriebssystem 5 und 6 können fehlen; nenne im Zweifel den Befehl und einen allgemeinen Weg (Katalog-Taste) statt einer genauen Menünummer.';
+}
+
 function create({ fetch, Anthropic, schluessel, mock, claudeFetch }){
   const claude = key => new Anthropic({ apiKey: key, maxRetries: 2, timeout: 15 * 60 * 1000, ...(claudeFetch ? { fetch: claudeFetch } : {}) });
 
@@ -439,12 +450,13 @@ function create({ fetch, Anthropic, schluessel, mock, claudeFetch }){
     vorschlag,
     // fortschrittMelden({ text, seiten }) wird während der Antwort laufend aufgerufen
     // modus: 'dokument' (Standard, KI-Leiste) oder 'fehler' (KI am Rechner: Eingabefehler finden)
-    async fragen({ anbieter, model, verlauf, signal, fortschrittMelden, modus }){
+    // rechner: Angaben zum angeschlossenen Rechner ({ model: 'cx'|'cx2', name, os }) oder null
+    async fragen({ anbieter, model, verlauf, signal, fortschrittMelden, modus, rechner }){
       const neu = snap => { if (fortschrittMelden) fortschrittMelden(fortschritt(snap)); };
       const key = mock ? '' : await schluessel(anbieter);
       if (!mock && !key) throw new KiError(`Für ${ANBIETER[anbieter].name} ist noch kein API-Schlüssel eingetragen. Öffne die KI-Einstellungen (Zahnrad).`);
-      const art = modus === 'fehler' ? { system: FEHLER_SYSTEM, schema: FEHLER_SCHEMA, name: 'nspire_fehler', effort: 'high' }
-        : { system: SYSTEM, schema: SCHEMA, name: 'nspire_antwort', effort: 'medium' };
+      const art = modus === 'fehler' ? { system: FEHLER_SYSTEM + rechnerHinweis(rechner, modus), schema: FEHLER_SCHEMA, name: 'nspire_fehler', effort: 'high' }
+        : { system: SYSTEM + rechnerHinweis(rechner, modus), schema: SCHEMA, name: 'nspire_antwort', effort: 'medium' };
       const roh = vl => mock ? mockFragen(vl, neu, signal, modus) : fragen[anbieter](key, model, vl, signal, neu, art);
       let r = lesen(await roh(verlauf), modus);
       if (modus !== 'fehler') return r;
@@ -532,4 +544,4 @@ function bauen(dokument, { TNS, leer }){
 }
 const dateiname = n => (String(n || 'KI-Dokument').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 60) || 'KI-Dokument') + '.tns';
 
-module.exports = { create, anhang, bildAnhang, erlaubt, bauen, dateiname, KiError, ANBIETER, SCHEMA, _test: { korrektur, FEHLER_SYSTEM, teilAntwort, fortschritt, sse, absaetze, programmRumpf, sauber, wordText, nachrichtenFuer } };
+module.exports = { create, anhang, bildAnhang, erlaubt, bauen, dateiname, KiError, ANBIETER, SCHEMA, _test: { rechnerHinweis, korrektur, FEHLER_SYSTEM, teilAntwort, fortschritt, sse, absaetze, programmRumpf, sauber, wordText, nachrichtenFuer } };

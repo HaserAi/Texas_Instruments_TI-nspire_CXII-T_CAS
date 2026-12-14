@@ -114,7 +114,7 @@ class CalcManager {
     if (await tiRunning()) throw new NspireError(TI_OPEN, 'TI_OPEN');
     const f = Calculator.find();
     if (!f) throw new NspireError('Der Rechner wurde getrennt.', 'GONE');
-    const c = new Calculator(f.dev);
+    const c = new Calculator(f.dev, f.model);
     try { await c.open(); } catch (e) { await c.close().catch(() => {}); throw e; }
     return c;
   }
@@ -149,16 +149,12 @@ class CalcManager {
         return;
       }
       if (Date.now() < this.retryAt) return;
-      if (f.model !== 'cx2') {
-        this.retryAt = Infinity;
-        return this.set({ state: 'error', message: 'Dieses Modell wird nicht unterstützt. Die App funktioniert mit dem TI-Nspire CX II, CX II-T und CX II CAS.' });
-      }
       if (this.state !== 'error') this.set({ state: 'connecting', message: '' });
       this.busy++;
       try {
         const c = await this.connect();
         this.c = c;
-        const info = await c.info();
+        const info = { ...(await c.info()), model: c.cx2 ? 'cx2' : 'cx' };
         this.set({ state: 'ready', info, message: '' });
       } catch (e) {
         this.fail(e instanceof NspireError ? e : new NspireError(e.message, 'USB'));
