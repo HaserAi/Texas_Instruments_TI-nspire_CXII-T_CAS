@@ -6,6 +6,7 @@
 'use strict';
 const { findByIds } = require('usb');
 const { KEYS } = require('./keys');
+const TiTreiber = require('./ti-treiber');
 
 const VID = 0x0451, PID_CX2 = 0xE022, PID_CX = 0xE012;
 const NNSE_HDR = 12, NNSE_MAX = NNSE_HDR + 1472, NAV_HDR = 16, NAV_MAX_DATA = 1440;
@@ -64,8 +65,10 @@ const dbg = (...a) => { if (DEBUG) console.error('[nspire]', ...a); };
 
 class Calculator {
   // model: 'cx2' (CX II, NavNet in NNSE-Hülle) oder 'cx' (älterer CX/CX CAS, NavNet direkt)
-  constructor(dev, model = 'cx2'){
+  // tiPfad: nur Windows, älterer CX über den Treiber von TI (siehe ti-treiber.js) statt über libusb
+  constructor(dev, model = 'cx2', tiPfad = null){
     this.dev = dev;
+    this.tiPfad = model === 'cx' ? tiPfad : null;
     this.cx2 = model !== 'cx';
     this.seq = 1;                     // älterer CX: Paketnummer (1…255), steigt nach jeder Bestätigung
     this.nnseSeq = 0;
@@ -84,15 +87,32 @@ class Calculator {
   static find(){
     const d = findByIds(VID, PID_CX2);
     if (d) return { dev: d, model: 'cx2' };
+    // Windows: Der ältere CX gehört meist dem Treiber der TI-Nspire-Software. Dann über diesen Treiber verbinden.
+    if (process.platform === 'win32') {
+      let ti = null;
+      try { ti = TiTreiber.finden(VID, PID_CX); } catch (e) { dbg('TI-Treiber', e.message); }
+      if (ti) return { dev: null, model: 'cx', ti };
+    }
     const old = findByIds(VID, PID_CX);
     return old ? { dev: old, model: 'cx' } : null;
   }
 
   /* ---------- USB ---------- */
   async open(){
+    if (this.tiPfad) {
+      this.ti = new TiTreiber.TiTreiber(this.tiPfad);
+      try { this.ti.open(); } catch (e) { this.ti = null; throw usbError(e); }
+      dbg('CX über den TI-Treiber:', this.tiPfad);
+      return this.openCx();
+    }
     const d = this.dev;
     try { d.open(); }
-    catch (e) { throw usbError(e); }
+    catch (e) {
+      // Windows ohne passenden Treiber: Der ältere CX meldet sich nicht selbst als WinUSB-Gerät
+      if (!this.cx2 && process.platform === 'win32' && /NOT_SUPPORTED|NOT_FOUND/i.test(String(e && e.message)))
+        throw new NspireError('Für den älteren TI-Nspire CX braucht Windows den USB-Treiber von Texas Instruments. Installiere einmal die kostenlose TI-Nspire-Software (z. B. „TI-Nspire CX Student Software“) und stecke den Rechner danach neu ein. Siehe Abschnitt „Windows“ im README.', 'DRIVER');
+      throw usbError(e);
+    }
     const iface = d.interface(0);
     try { if (process.platform === 'linux' && iface.isKernelDriverActive()) iface.detachKernelDriver(); } catch {}
     try { iface.claim(); } catch (e) { try { d.close(); } catch {} throw usbError(e); }
@@ -120,12 +140,15 @@ class Calculator {
 
   /* ---------- Älterer TI-Nspire CX: NavNet direkt über USB (wie libnspire ohne is_cx2) ---------- */
   async openCx(){
-    this.inEp = this.iface.endpoints.find(e => e.direction === 'in');
-    this.outEp = this.iface.endpoints.find(e => e.direction === 'out');
-    if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
+    if (!this.ti) {
+      this.inEp = this.iface.endpoints.find(e => e.direction === 'in');
+      this.outEp = this.iface.endpoints.find(e => e.direction === 'out');
+      if (!this.inEp || !this.outEp) throw new NspireError('Der Rechner meldet keine passenden USB-Endpunkte.');
+    }
     // Der Rechner beginnt mit einer Adressanfrage. Kommt keine (alte Verbindung noch offen), USB zurücksetzen.
-    let req = await this.readCx(2500);
-    if (!req && process.platform !== 'win32') {
+    // Über den TI-Treiber geht kein Reset; der Rechner nimmt die Anmeldung dann auch ohne neue Anfrage an (ChatLink).
+    let req = await this.readCx(this.ti ? 1500 : 2500);
+    if (!req && !this.ti && process.platform !== 'win32') {
       dbg('CX: keine Adressanfrage – USB-Reset');
       try { await new Promise((res, rej) => this.dev.reset(e => e ? rej(e) : res())); } catch (e) { dbg('Reset', e.message); }
       req = await this.readCx(5000);
@@ -209,8 +232,9 @@ class Calculator {
     this.inflight.clear();
     return (this.shut = new Promise(resolve => {
       let done = false, limit = null;
-      const finish = () => { if (done) return; done = true; clearTimeout(limit); try { this.dev.close(); } catch {} resolve(); };
+      const finish = () => { if (done) return; done = true; clearTimeout(limit); try { if (this.dev && !this.ti) this.dev.close(); } catch {} resolve(); };
       limit = setTimeout(finish, 1500);
+      if (this.ti) { try { this.ti.close(); } catch {} return finish(); }
       try { if (this.iface) this.iface.release(true, finish); else finish(); } catch { finish(); }
     }));
   }
@@ -229,9 +253,12 @@ class Calculator {
     });
   }
   xferIn(len, timeout){
+    // TI-Treiber: höchstens ein NavNet-Paket (16 + 1444 Byte) pro Lesevorgang anfordern, wie ChatLink
+    if (this.ti) return this.xfer(cb => { this.ti.lesen(Math.min(len, NAV_HDR + 4 + NAV_MAX_DATA), timeout).then(d => cb(null, d), cb); }, timeout);
     return this.xfer(cb => { this.inEp.timeout = timeout; this.inEp.transfer(len, cb); }, timeout);
   }
   xferOut(buf){
+    if (this.ti) return this.xfer(cb => { this.ti.schreiben(buf, 2000).then(() => cb(null), cb); }, 2000).catch(e => { throw usbError(e); });
     return this.xfer(cb => { this.outEp.timeout = 2000; this.outEp.transfer(buf, cb); }, 2000).catch(e => { throw usbError(e); });
   }
 

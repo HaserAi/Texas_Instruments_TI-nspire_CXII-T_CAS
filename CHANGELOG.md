@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.13.1 – 14. Dezember 2026
+
+### Älterer TI-Nspire CX unter Windows ohne Zadig
+- Die App verbindet sich unter Windows mit dem älteren TI-Nspire CX direkt über den USB-Treiber von Texas Instruments
+  (kommt mit der TI-Nspire-Software). Kein Zadig, keine Administratorrechte, die TI-Software bleibt nutzbar.
+- Fehlt der TI-Treiber, sagt die App, was zu tun ist. Ein schon eingerichteter WinUSB-Treiber funktioniert weiterhin.
+- Neu dabei: koffi (MIT-Lizenz) für die Windows-Aufrufe; es wird nur unter Windows geladen.
+
 ## 1.13.0 – 14. Dezember 2026
 
 ### Älterer TI-Nspire CX und CX CAS

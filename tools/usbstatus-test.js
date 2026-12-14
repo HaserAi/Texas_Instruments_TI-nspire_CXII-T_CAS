@@ -93,22 +93,24 @@ test('Windows accepts a delayed handshake on the same claim and bounds a missing
   } finally { await silent.close(); }
 });
 
-// Älterer TI-Nspire CX (PID 0xE012): NavNet direkt über USB, jedes Paket wird einzeln bestätigt, höchstens 254 Byte Daten
-test('old TI-Nspire CX speaks plain NavNet with per-packet acks', async t => {
+// Älterer TI-Nspire CX (PID 0xE012): NavNet direkt über USB, jedes Paket wird einzeln bestätigt, höchstens 254 Byte Daten.
+// Einmal über libusb (Mac, Linux, Windows mit WinUSB) und einmal über den TI-Treiber (Windows, ti-treiber.js).
+async function alterCx(t, viaTi){
+  const TiTreiber = require('../electron/ti-treiber');
   const fromDev = [], seen = [], file = [];
   const iface = { claim() {}, release(_, done){ done(); }, setAltSetting(_, done){ done(); },
     endpoints: [{ direction: 'in', timeout: 0 }, { direction: 'out', timeout: 0 }] };
   const dev = { open() {}, interface(){ return iface; }, close() {}, reset(done){ done(); } };
-  const c = new Calculator(dev, 'cx');
+  const c = viaTi ? new Calculator(null, 'cx', '\\\\?\\usb#vid_0451&pid_e012#test') : new Calculator(dev, 'cx');
   const pkt = (srcSid, dstSid, data, seq = 1, ack = 0) => c.buildNav({ srcSid, dstSid, data: Buffer.from(data), seq, ack });
   fromDev.push(pkt(0x4003, 0x4003, [0x64, 0x01, 0xFF, 0x00]));              // Adressanfrage des Rechners
   let devSeq = 1;
   const reply = (to, data) => fromDev.push(pkt(0x4020, to, data, ++devSeq));
-  t.mock.method(c, 'xferIn', async () => {
+  const lesen = async () => {
     if (!fromDev.length) { const e = new Error('LIBUSB_ERROR_TIMEOUT'); e.errno = -7; throw e; }
     return fromDev.shift();
-  });
-  t.mock.method(c, 'xferOut', async b => {
+  };
+  const schreiben = async b => {
     const p = c.parseNav(b);
     seen.push({ ...p, len: b.length });
     if (p.srcSid === 0xFF || p.srcSid === 0xFE || p.srcSid === 0xD3) return;   // Bestätigung vom Computer
@@ -118,7 +120,18 @@ test('old TI-Nspire CX speaks plain NavNet with per-packet acks', async t => {
     else if (p.dstSid === 0x4020 && p.data[0] === 0x03) reply(p.srcSid, Buffer.from('\xff.tns\0.tcc\0', 'latin1'));
     else if (p.dstSid === 0x4060 && p.data.readUInt16BE(0) === 0x0301) reply(p.srcSid, [0x04]);
     else if (p.dstSid === 0x4060 && p.data[0] === 0x05) { file.push(p.data.subarray(1)); if (Buffer.concat(file).length === 600) reply(p.srcSid, [0xFF, 0x00]); }
-  });
+  };
+  let geschlossen = false;
+  if (viaTi) {
+    const T = TiTreiber.TiTreiber.prototype;
+    t.mock.method(T, 'open', () => {});
+    t.mock.method(T, 'lesen', async len => { assert.ok(len <= 1460, 'TI driver reads at most one NavNet packet'); return lesen(); });
+    t.mock.method(T, 'schreiben', async b => schreiben(b));
+    t.mock.method(T, 'close', () => { geschlossen = true; });
+  } else {
+    t.mock.method(c, 'xferIn', lesen);
+    t.mock.method(c, 'xferOut', schreiben);
+  }
   await c.open();
   const info = await c.info();
   assert.equal(info.name, 'TI-Nspire CX CAS');
@@ -132,4 +145,20 @@ test('old TI-Nspire CX speaks plain NavNet with per-packet acks', async t => {
   assert.deepEqual(seqs, seqs.map((_, i) => seqs[0] + i), 'sequence number rises with every acknowledged packet');
   assert.ok(seen.some(p => p.srcSid === 0xFF && p.dstSid === 0x4020), 'device replies are acknowledged');
   await c.close();
+  if (viaTi) assert.ok(geschlossen, 'TI driver handle is closed');
+}
+test('old TI-Nspire CX speaks plain NavNet with per-packet acks', t => alterCx(t, false));
+test('old TI-Nspire CX over the TI driver (Windows) uses the same protocol', t => alterCx(t, true));
+
+test('TI driver lookup', () => {
+  const TiTreiber = require('../electron/ti-treiber');
+  if (process.platform !== 'win32') {
+    assert.equal(TiTreiber.verfuegbar(), false, 'koffi is only loaded on Windows');
+    assert.equal(TiTreiber.finden(0x0451, 0xE012), null);
+    return;
+  }
+  // Windows: echte Aufrufe über koffi (SetupAPI). Ohne angeschlossenen Rechner gibt es keine Schnittstelle.
+  assert.equal(TiTreiber.verfuegbar(), true, 'koffi and the Windows functions load');
+  assert.equal(TiTreiber.finden(0x0451, 0xE012), null);
+  assert.equal(TiTreiber._test.winFehler(5).message.startsWith('LIBUSB_ERROR_BUSY'), true);
 });

@@ -114,7 +114,7 @@ class CalcManager {
     if (await tiRunning()) throw new NspireError(TI_OPEN, 'TI_OPEN');
     const f = Calculator.find();
     if (!f) throw new NspireError('Der Rechner wurde getrennt.', 'GONE');
-    const c = new Calculator(f.dev, f.model);
+    const c = new Calculator(f.dev, f.model, f.ti);
     try { await c.open(); } catch (e) { await c.close().catch(() => {}); throw e; }
     return c;
   }

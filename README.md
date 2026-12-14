@@ -65,11 +65,15 @@ Falls die App „Windows hat den Rechner noch nicht eingerichtet“ meldet:
 3. Nur wenn früher mit [Zadig](https://zadig.akeo.ie) ein anderer Treiber (z. B. *libusb-win32*) eingerichtet wurde und
    es trotzdem nicht klappt: In Zadig den Rechner wählen und **WinUSB** einrichten.
 
-**Älterer TI-Nspire CX (ohne „II“) unter Windows:** Er meldet sich nicht von selbst als WinUSB-Gerät. Ist die
-TI-Nspire-Software installiert, gehört er deren Treiber, und die App kommt nicht an ihn heran. Dann in
-[Zadig](https://zadig.akeo.ie) den Eintrag *TI-Nspire(tm) Handheld* wählen und **WinUSB** einrichten (danach
-verbindet sich die TI-Software nicht mehr mit diesem Rechner, bis ihr Treiber wieder eingerichtet wird).
-Auf dem Mac ist nichts nötig. *Unter Windows mit dem älteren CX noch nicht selbst getestet.*
+**Älterer TI-Nspire CX (ohne „II“) unter Windows:** Er meldet sich nicht selbst als WinUSB-Gerät, sondern verwendet
+den USB-Treiber von Texas Instruments, den die TI-Nspire-Software mitbringt. Seit 1.13.1 spricht die App den Rechner
+**direkt über diesen TI-Treiber** an: kein Zadig, keine Administratorrechte, und die TI-Software funktioniert weiter
+(nur nicht gleichzeitig mit der App). Die Idee stammt aus [ChatLink](https://github.com/DroppingAnvil/ChatLink).
+- Voraussetzung: Die TI-Nspire-Software (z. B. *TI-Nspire CX Student Software*) war auf dem PC einmal installiert, und
+  der Rechner steht im *Geräte-Manager* als *TI-Nspire(tm) Handheld* ohne Warnzeichen.
+- Fehlt der TI-Treiber, meldet die App das. Wer schon mit Zadig **WinUSB** eingerichtet hat, kann das so lassen:
+  Die App verbindet sich auch darüber.
+- Auf dem Mac ist nichts nötig. *Unter Windows mit einem echten älteren CX noch nicht selbst getestet.*
 
 ## Rechner steuern
 
@@ -273,6 +277,7 @@ npm run dist:win     # Windows-Installer bauen (am besten auf Windows)
 | `electron/keys.js` | Tasten des Rechners, Text → Tastendrücke |
 | `electron/calc.js` | Rechner-Verbindung verwalten, Übertragungen Computer ⇄ Rechner |
 | `electron/nspire.js` | USB-Protokoll des TI-Nspire CX II und des älteren CX (Portierung aus [libnspire](https://github.com/Vogtinator/libnspire)) |
+| `electron/ti-treiber.js` | Windows: älterer CX über den TI-Treiber `tinspusb.sys` (Windows-Aufrufe über [koffi](https://koffi.dev)) |
 | `electron/preload.js` | Sichere Verbindung zwischen Oberfläche und Dateibefehlen |
 | `.github/workflows/build.yml` | Baut die Installer automatisch auf GitHub |
 
@@ -292,4 +297,4 @@ GitHub baut dann die Installer für Mac und Windows und legt ein neues Release a
 
 ## Lizenz
 
-GPL-3.0-or-later, siehe [LICENSE](LICENSE). Das USB-Protokoll stammt aus libnspire von Fabian Vogt und Mitwirkenden.
+GPL-3.0-or-later, siehe [LICENSE](LICENSE). Das USB-Protokoll stammt aus libnspire von Fabian Vogt und Mitwirkenden. Der Weg über den TI-Treiber unter Windows folgt [ChatLink](https://github.com/DroppingAnvil/ChatLink) (GPL-3.0). Für die Windows-Aufrufe nutzt die App [koffi](https://koffi.dev) (MIT).
